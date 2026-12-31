@@ -95,7 +95,7 @@ def run(browser, origin, runtime):
         assert qualifying == [names()['secondFemaleCat']], out
         # The built pets wait at the Family Room's Petz door, where RunUpdate reaches them.
         if page.locator(DIALOG).count() == 0:
-            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             out['admitted'] = admit(page, poll, tick, [native(page, CAT_ID, names()['secondFemaleCat'])], done=lambda: page.locator(DIALOG).count() > 0)[0]
         try: poll("()=>document.querySelector('[data-native-dialog-id=\"235\"]')!==null", timeout=480)
         except AssertionError:

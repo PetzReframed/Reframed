@@ -99,7 +99,7 @@ MENUS = ['File', 'Options', 'Help']
 GOTO = '[data-native-track-popup="true"]'
 SUBMENU = '[data-native-submenu-panel]'
 TRAVELS = ['Family Room', 'Adoption Center', 'Family Room', 'Wild West', 'Adoption Center']
-GOTO_BUTTONS = {'Adoption Center': ('global66aacc', 0x3c90)}  # Sprite_Adpt's Go To; elsewhere Sprite_Case's
+GOTO_BUTTONS = {}  # Sprite_Case owns Go To in every room, including Adoption Center
 CASE_GOTO = ('global66ab54', 0x3ca4)
 # Rectangles on the screen. The frame is the stage below the game's menu bar.
 JS = r"""

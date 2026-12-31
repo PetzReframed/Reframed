@@ -55,7 +55,7 @@ def run(browser, origin, runtime):
         assert ('worker' if application_worker(page) else 'main')==runtime
         native(page,"R=>{R.owners.world.forceNativeSouthSeasThemedToy='Treasure Chest';return true;}")
         tick=lambda:page.evaluate(SNAPSHOT)['tick']
-        entry=travel(page,poll,tick,'global66aacc',0x3c90,'South Seas')
+        entry=travel(page,poll,tick,'global66ab54', 0x3ca4,'South Seas')
         first=native(page,STATE,True);print(json.dumps({'stage':'chest-entry','state':first}),flush=True)
         assert first['count']==1 and first['inArea'] and first['state']==0 and not first['held'],first
         case_moves=[]

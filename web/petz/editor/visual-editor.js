@@ -81,7 +81,7 @@ export class VisualPetEditor {
     scope = root; tr = t;
     this.commit = commit;
     this.source = preview;
-    this.models = createPreviewModels(preview);
+    this.models = createPreviewModels(preview, { looseTextures: true });
     this.selection = null;
     this.preview = null;
     this.fields = null;
@@ -559,7 +559,7 @@ export class VisualPetEditor {
     const definitions = previewDefinitions({ appearance: {
       adult: { text: appearance?.adult ?? fields.text }, juvenile: { text: appearance?.juvenile ?? fields.text },
       ballColors: appearance?.ballColors, groupColors: appearance?.groupColors, eyelidOverride: appearance?.eyelidOverride ?? null,
-    } });
+    } }, { looseTextures: true });
     const result = await this.models.load({ breed, ...definitions, animation: this.animation, signal });
     signal.throwIfAborted();
     result.warnings = [];

@@ -247,8 +247,14 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
       const container=module?.container;
       if(!container)return;
       const trial=trialOverrides?.has(container);
-      if(!trial&&records.get(module)?.itemInstalled)return;
-      const rows=(trial?trialOverrides:appearanceOverrides)?.get(container);
+      if(trial){
+        const rows=trialOverrides.get(container);
+        return rows instanceof Map?rows.get('ADJ'):rows?.find(row=>row.type==='ADJ')?.values;
+      }
+      const record=records.get(module);
+      if(record?.itemAdjectives)return record.itemAdjectives;
+      if(record?.itemInstalled)return;
+      const rows=appearanceOverrides?.get(container);
       return rows instanceof Map?rows.get('ADJ'):rows?.find(row=>row.type==='ADJ')?.values;
     },
     restoredRoomModule(name) {
@@ -452,19 +458,19 @@ function sharedToyLnzRow(state,template){
 }
 // A file may be a range of a shared transport packet. Read the verified
 // records directly, without consulting personal appearances or the Test Pen.
-export function nativeItemTemplateResources(registry,container){
+export function nativeItemTemplateResources(registry,container,{readonly=false}={}){
   const state=moduleRegistries.get(registry),template=state?.modules.get(container.toLowerCase());
   const result=[];
   for(const {resource:{type,name,language},bytes} of itemTemplate(state,template).resources.values()){
     if(!itemAppearance.has(type))continue;
     if(!bytes)fail('unloaded item appearance');
-    result.push({type,name,language,bytes:bytes.slice()});
+    result.push({type,name,language,bytes:readonly?bytes:bytes.slice()});
   }
   const shared=sharedToyLnzRow(state,template);
   if(shared){
     if(!shared.bytes)fail('unloaded item appearance');
     const {type,name,language}=shared.resource;
-    result.push({type,name,language,bytes:shared.bytes.slice()});
+    result.push({type,name,language,bytes:readonly?shared.bytes:shared.bytes.slice()});
   }
   return result;
 }
@@ -472,7 +478,7 @@ export function nativeItemTemplateResources(registry,container){
 // Only appearance rows from the item's reader can enter the registry. A
 // separate item borrows its template's original data, never an installed
 // replacement or trial. The stock snapshot remains available for verification.
-export function installNativeItemResources(registry,template,{container,id,originalId,kind},edits){
+export function installNativeItemResources(registry,template,{container,id,originalId,kind,adjectives},edits){
   const state=moduleRegistries.get(registry),owner=itemTemplate(state,template);
   const descriptor=owner.resources.get('10:1003')?.bytes;
   if(!descriptor||descriptor.length<76)fail('item descriptor required');
@@ -525,6 +531,7 @@ export function installNativeItemResources(registry,template,{container,id,origi
     if(owner.itemInstalled)fail('item already replaced');
     for(const [key,bytes] of changes)owner.resources.get(key).itemBytes=bytes;
     owner.itemPictures=pictures;
+    owner.itemAdjectives=adjectives;
     owner.itemInstalled=true;
     return template;
   }
@@ -534,7 +541,9 @@ export function installNativeItemResources(registry,template,{container,id,origi
     resources.push({metadata:Object.freeze({...resource,container,offset:null,sha256:null,size:value.length,port:true}),bytes:value});
   }
   registerNativeResourceModules(registry,[{module,resources}]);
-  state.records.get(module).itemPictures=pictures;
+  const record=state.records.get(module);
+  record.itemPictures=pictures;
+  record.itemAdjectives=adjectives;
   state.itemIds.add(id);
   return module;
 }
@@ -553,10 +562,11 @@ export function detachNativeItemResources(registry,module,id){
   for(const row of owner.resources.values()){
     if(row.itemBytes){previous.push([row,row.itemBytes]);delete row.itemBytes;}
   }
-  const pictures=owner.itemPictures;
+  const pictures=owner.itemPictures,adjectives=owner.itemAdjectives;
   delete owner.itemPictures;
+  delete owner.itemAdjectives;
   owner.itemInstalled=false;
-  return ()=>{for(const [row,bytes] of previous)row.itemBytes=bytes;owner.itemPictures=pictures;owner.itemInstalled=true;};
+  return ()=>{for(const [row,bytes] of previous)row.itemBytes=bytes;owner.itemPictures=pictures;owner.itemAdjectives=adjectives;owner.itemInstalled=true;};
 }
 
 // The canonical module registered for container and the metadata of its

@@ -1,4 +1,4 @@
-import {showGrabTip} from "./closet.mjs";
+import {createHandSampler, showGrabTip} from "./closet.mjs";
 import {nativeAngleTrig} from "../shared/texture-orientation.js";
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
 import {dropInCrib, finishCribLift, liftFromCrib, restoreFeedingPhysics, restoreFeedingToy} from "./crib-toys.mjs";
@@ -114,16 +114,15 @@ function dropServing(scene, portion, point) {
 // A serving taken from a Spoon or from a baby has the same grip, mouth and drop targets.
 function holdServing(doc, {portion, hit, event, point, roomPoint, restore}) {
   const scene = portion.closest(".scene");
-  let hand = point, previousHand = point, handTick = -1;
+  const handSampler = createHandSampler();
+  let hand = point, previousHand = point;
   const [left, top, right, bottom] = portion.dataset.drawRect.split(",").map(Number);
   const center = [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)];
   const {pointerId} = event;
   function follow(e) {
     if (e.pointerId !== pointerId) return;
     const at = roomPoint(e) ?? hand;
-    const tick = Math.floor(e.timeStamp / 30);
-    if (tick !== handTick) previousHand = hand;
-    handTick = tick;
+    previousHand = handSampler.sample(e, at);
     hand = at;
     const [x, y] = holdTranslation(at, center);
     portion.setAttribute("transform", `translate(${x} ${y})`);
@@ -178,13 +177,22 @@ export function bindSpoon(doc, clock = globalThis) {
   const svg = first.ownerSVGElement;
   const scene = first.closest(".scene");
   const live = doc.getElementById("spoon-live");
-  const model = live && JSON.parse(live.dataset.model);
-  // The hand needs just one live drawing. Each copy has its own resting poses, food and dip time.
-  live?.remove();
-  const empty = first.cloneNode(true);
   const chest = doc.getElementById("babyz-chest");
-  const frame = chest && doc.getElementById("chest-picture-spoon")?.firstElementChild;
-  const rooms = frame ? Array.from(doc.querySelectorAll(".scene")) : [scene];
+  function readVariant(node, kind) {
+    const liveNode = kind === "spoon" ? live : node.querySelector("[data-spoon-live]");
+    const model = liveNode && JSON.parse(liveNode.dataset.model);
+    // The hand needs just one live drawing. Each copy has its own resting poses, food and dip time.
+    liveNode?.remove();
+    const frame = chest && doc.getElementById("chest-picture-" + kind)?.firstElementChild;
+    return {kind, first: node, svg: node.ownerSVGElement, empty: node.cloneNode(true), model, frame, count: 0};
+  }
+  const variants = new Map([["spoon", readVariant(first, "spoon")]]);
+  for (const node of Array.from(doc.querySelectorAll("[data-spoon-kind]"))) {
+    const kind = node.dataset.spoonKind;
+    if (kind && !variants.has(kind)) variants.set(kind, readVariant(node, kind));
+  }
+  const hasFrame = Array.from(variants.values()).some(variant => variant.frame);
+  const rooms = hasFrame ? Array.from(doc.querySelectorAll(".scene")) : [scene];
   const pushes = new WeakMap();
   for (const room of rooms) {
     // GetHostList(8) visits the high chair's tray. The Watering Can's GetHostList(0) sees only
@@ -211,47 +219,53 @@ export function bindSpoon(doc, clock = globalThis) {
     room.addEventListener("babyz-toy-bump", targets);
     room.addEventListener("babyz-toy-pour", targets);
   }
-  let count = 0;
-  function makeSpoon(take, target = scene, entry = take?.physics) {
+  function makeSpoon(variant, take, target = scene, entry = take?.physics) {
     // InitToyExtraCode clears the food before it checks whether the Spoon is new (Spoon RVA 0x1149).
     // Sprite_Spoon starts the dip time at zero (0x63c729).
-    const spoon = count++ ? empty.cloneNode(true) : first;
-    const view = spoon === first ? svg : svg.cloneNode(false);
-    if (spoon !== first) {
-      spoon.id = `spoon-closet-${count}`;
+    const spoon = variant.count++ ? variant.empty.cloneNode(true) : variant.first;
+    const view = spoon === variant.first ? variant.svg : variant.svg.cloneNode(false);
+    if (spoon !== variant.first) {
+      spoon.id = `${variant.kind}-closet-${variant.count}`;
       // The baby hides one SVG while drawing the toy between the parts of its hand.
       view.removeAttribute("opacity");
       view.append(spoon);
     }
-    if (spoon !== first || target !== scene) target.append(view);
+    if (variant.kind !== "spoon") spoon.dataset.spoonKind = variant.kind;
+    if (spoon !== variant.first || target !== scene) target.append(view);
     spoon.removeAttribute("display");
     restoreFeedingPhysics(spoon, entry, view.viewBox.baseVal.height);
-    pushes.set(spoon, bindSpoonCopy(spoon, {doc, clock, svg: view, live, model, chest, frame}, take));
+    pushes.set(spoon, bindSpoonCopy(spoon, {
+      doc, clock, svg: view, live: variant.model ? live : null, model: variant.model, chest, frame: variant.frame,
+      kind: variant.kind,
+    }, take));
     return spoon;
   }
   doc.addEventListener("babyz-closet-take", event => {
     // SpriteCloset makes a new Spoon (0x660ec8).
-    if (event.detail.toy === "spoon" && !scene.dataset.heldToy) makeSpoon(event.detail);
+    const variant = variants.get(event.detail.toy);
+    if (variant && !scene.dataset.heldToy) makeSpoon(variant, event.detail);
   });
   scene.addEventListener("babyz-spoons-restore", ({detail}) => {
     const {width, height} = svg.viewBox.baseVal;
-    const rect = empty.dataset.drawRect.split(",").map(Number);
     for (const entry of detail) {
+      const variant = variants.get(entry?.kind ?? "spoon");
+      if (!variant) continue;
+      const rect = variant.empty.dataset.drawRect.split(",").map(Number);
       const {tray, at} = entry ?? {};
-      if (frame && Number.isInteger(entry?.chest) && entry.chest >= 0) {
-        const toy = makeSpoon(null, scene, entry);
+      if (variant.frame && Number.isInteger(entry?.chest) && entry.chest >= 0) {
+        const toy = makeSpoon(variant, null, scene, entry);
         toy.dataset.chestSlot = String(entry.chest);
         toy.dispatchEvent(new Event("babyz-chest-sync"));
       } else if (scene.dataset.chairTray && Number.isInteger(tray) && tray >= 0 &&
           tray < (scene.dataset.secondChairTray ? 6 : 3) &&
           !scene.querySelector(`[data-chair-slot="${tray}"]`)) {
-        const toy = makeSpoon(null, scene, entry);
+        const toy = makeSpoon(variant, null, scene, entry);
         toy.dataset.chairSlot = String(tray);
         scene.dispatchEvent(new CustomEvent("babyz-chair-position", {detail: {toy, rect}}));
       } else if (Array.isArray(at) && at.length === 2 && at.every(Number.isSafeInteger) &&
                  at[0] + rect[0] >= 0 && at[0] + rect[2] <= width && at[1] + rect[1] >= 0 && at[1] + rect[3] <= height) {
         const target = rooms.find(room => room.dataset.room === entry.area);
-        restoreFeedingToy(makeSpoon(null, target, entry), rect, at, entry.crib);
+        restoreFeedingToy(makeSpoon(variant, null, target, entry), rect, at, entry.crib);
       }
     }
   });
@@ -272,7 +286,7 @@ function spoonControls(spoon, clock) {
   return {scene, hit, timers, toyTimers: timers.forToy?.()};
 }
 
-function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take) {
+function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame, kind = "spoon"}, take) {
   const {scene: start, timers: roomTimers, toyTimers, hit} = spoonControls(spoon, clock);
   const timers = toyTimers ?? roomTimers;
   let scene = start;
@@ -285,7 +299,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
   const elasticity = spoon.babyzPhysics.elasticity ?? 75 + draw(11);
   let motion = null;
   let pointer = null, previous = null, timer = null, dipWait = 0, bitten = false;
-  let hand = null, handTick = -1, previousHand = null;
+  const handSampler = createHandSampler();
+  let hand = null;
   let updateHand = null, flavor = 13;
   let aim = null, drawn = null, mouth = null, pointTransform;
   const place = ([x, y]) => spoon.setAttribute("transform", `translate(${x} ${y})`);
@@ -406,12 +421,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     if (pointer !== null || dipWait) timer = timers.setTimeout(update, 30);
   }
   function sample(event, point) {
-    // The hand's position at the previous update: the last pointer position of an earlier 30 ms tick.
-    const tick = Math.floor(event.timeStamp / 30);
-    if (tick !== handTick) previousHand = hand ?? point;
-    handTick = tick;
     hand = point;
-    return previousHand;
+    return handSampler.sample(event, point);
   }
   function move(event) {
     if (event.pointerId !== pointer) return;
@@ -448,7 +459,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     hit.setPointerCapture(event.pointerId);
     spoon.dataset.hand = point.join(",");
     hand = null;
-    handTick = -1;
+    handSampler.reset();
     sample(event, point);
     updateHand = point;
     place(holdTranslation(point, pair("holdBall")));
@@ -649,7 +660,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     }
     if (cancel && slot !== undefined) {
       putAway();
-      const detail = {kind: "spoon", slot: Number(slot), physics: spoon.babyzPhysics};
+      const detail = {kind, slot: Number(slot), physics: spoon.babyzPhysics};
       scene.dispatchEvent(new CustomEvent("babyz-cabinet-cancel", {detail}));
       return;
     }
@@ -668,7 +679,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     // A gentle release over the open food closet puts the spoon back (closet.mjs): AlpoSprite::RunClicks takes the
     // hand's move since the previous update below 30 (VA 0x640903-0x640914).
     const at = roomPoint(event), prior = at && sample(event, at);
-    const detail = {kind: "spoon", point, hand: at, scene, physics: spoon.babyzPhysics};
+    const detail = {kind, point, hand: at, scene, physics: spoon.babyzPhysics};
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
     const slow = prior && Math.hypot(at[0] - prior[0], at[1] - prior[1]) < 30;
     if (slow) sound("drop");

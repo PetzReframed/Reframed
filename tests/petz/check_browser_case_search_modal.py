@@ -51,7 +51,7 @@ def run(browser, origin, runtime):
         assert ('worker' if application_worker(page) else 'main') == runtime
         wait = lambda n: poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick() + n, timeout=600)
         place = lambda: page.evaluate(PLACE)
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'); wait(20)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room'); wait(20)
         assert native(page, AREA) == 'Family Room'
         poll("()=>{const r=document.querySelector('[data-case-search=true]');return r&&!r.hidden;}")
         page.mouse.move(5, 5); wait(4)

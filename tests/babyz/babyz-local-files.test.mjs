@@ -13,7 +13,7 @@ import {bindBabyzLocalFiles} from "../../web/babyz/local-files.mjs";
 import {babyBookArchive, babyBookName, BabyzFileError, bookPhotoName, checkBitmap, gameBitmap, gamePalette,
   PHOTO_TAIL, photoName, readBabyBook, writeBabyBook} from "../../web/babyz/local-files-plan.mjs";
 import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
-import {BABYZ_GALLERY_DATABASE} from "../../web/babyz/storage.mjs";
+import {BABYZ_GALLERY_DATABASE, BABYZ_LOCAL_FILES_DATABASE} from "../../web/babyz/storage.mjs";
 import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {unpackArchive} from "../../web/shared/browser-file-archive-worker.js";
 import {createBackupArchiveWriter} from "../../web/shared/browser-file-backup.js";
@@ -25,10 +25,11 @@ import {createBrowserPictureKeeper} from "../../web/shared/browser-picture-keep.
 import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
 import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
 import {localFilesDocument, localFilesIdle, localFilesWindowView} from "../shared/local-files-window-dom.mjs";
-import {authoredBaby, memoryStorage} from "./kept-baby-fixture.mjs";
+import {authoredBaby, fullBaby, memoryStorage} from "./kept-baby-fixture.mjs";
 
 const keeper = createBrowserPictureKeeper({Worker: null, quiet: 0});
 const MODULES = {
+  "browser-picture-keep.js": {browserPictureKeeper: () => keeper},
   "browser-native-photo-storage.js": {...nativePhotos,
     openBrowserNativePhotoStorage: options => nativePhotos.openBrowserNativePhotoStorage({...options, keeper})},
   "browser-game-photo-gallery.js": {createGamePhotoGallery: options =>
@@ -277,23 +278,37 @@ function browserDatabases() {
     model: name => databases.get(name),
     open(name, version) {
       const model = databases.get(name) ?? sharedIndexedDB(), inner = model.indexedDB("tab").open(name, version);
-      const outer = {transaction: {abort() {}}};
+      let aborted = false;
+      const outer = {transaction: {abort() { aborted = true; }}};
       inner.onupgradeneeded = event => {
         outer.result = inner.result;
         outer.onupgradeneeded?.(event);
       };
       inner.onsuccess = () => {
+        if (aborted) {
+          outer.error = new DOMException("The upgrade was aborted.", "AbortError");
+          outer.onerror?.({preventDefault() {}});
+          return;
+        }
         databases.set(name, model);
         outer.result = inner.result;
         outer.onsuccess?.();
       };
       return outer;
     },
+    deleteDatabase(name) {
+      const request = {};
+      queueMicrotask(() => {
+        databases.delete(name);
+        request.onsuccess?.();
+      });
+      return request;
+    },
   };
 }
 
 // The house page's buttons and palette with File Manager bound, and the window once it is open.
-function housePage({books = true, house, confirm, frames = false, records = false} = {}) {
+function housePage({books = true, house, textures, onTexturesChanged, confirm, frames = false, records = false} = {}) {
   const {doc, add} = localFilesDocument();
   const beside = add("babyz-book-open", "button");
   beside.after = node => doc.body.append(node);
@@ -318,7 +333,8 @@ function housePage({books = true, house, confirm, frames = false, records = fals
     };
   }
   const storage = memoryStorage(), indexedDB = browserDatabases(), downloads = [], said = [];
-  const bound = bindBabyzLocalFiles(doc, {storage, indexedDB, load, books, house, confirm, say: text => said.push(text),
+  const bound = bindBabyzLocalFiles(doc, {storage, indexedDB, load, books, house,
+    ...(textures !== undefined ? {textures} : {}), onTexturesChanged, confirm, say: text => said.push(text),
     download: file => downloads.push(file)});
   const layer = doc.body.children.find(node => node.id === "babyz-local-files");
   const view = localFilesWindowView(layer);
@@ -1258,4 +1274,112 @@ test("Baby Books takes a .babybook with its bitmaps, asks before replacing a kep
     assert.deepEqual(readBabyBook(members[0][1]).map(page => [page.reference, page.caption]),
       [[`${OWN}${BABY} - 1.bmp`, "First\nsmile"]]);
     assert.deepEqual(members[1][1], photo);
+  });
+
+test("Textures keeps 8-bit and 16-bit bitmaps, routes a baby's listed textures on upload, and notifies the house live",
+  async () => {
+    await loadBrowserPictureJxl({encoder: true});
+    const hexedSave = fullBaby({
+      role: "source",
+      brains: [99, 47, 50, 3, 4, 5, 6, 7, 100],
+      cacheText: "\\Resource\\Babyz\\wing_fill.bmp 0 32 32\n[Little one]\nAB.lnz\n",
+      matchingCaches: false,
+    });
+    const babyName = readBabySaveParts(hexedSave).name;
+    const members = [{id: "first", name: BABY, away: false, current: true}];
+    const textureUpdates = [];
+    const page = housePage({
+      onTexturesChanged: map => textureUpdates.push(new Map(map)),
+      house: {
+        list: () => members,
+        async add(file) {
+          const added = {id: "second", name: babyName, away: false, current: false, native: true};
+          members.push(added);
+          assert.equal(file.name, babyName + ".baby");
+          return added;
+        },
+        read: member => ({file: new File([hexedSave], member.name + ".baby")}),
+        play() {},
+      },
+    });
+    const {view} = page;
+    await page.open();
+    assert.deepEqual(view.all("[data-local-files-folder]").map(node => node.dataset.localFilesFolder),
+      ["babies", "grandma", "photos", "books", "textures", "palettes"]);
+
+    // Direct upload into Textures accepts both 8-bit indexed and 16-bit XRGB1555 bitmaps, and refuses non-bitmaps.
+    const braidBmp = bitmapFile({width: 8, height: 8, bits: 8, seed: 3});
+    const curlBmp = bitmapFile({width: 6, height: 6, bits: 16, colours: 0, seed: 5});
+    const curlReplacement = bitmapFile({width: 6, height: 6, bits: 16, colours: 0, seed: 9});
+    view.folder("textures").click();
+    view.upload([
+      upload("braid_tile.bmp", braidBmp),
+      upload("curl_tile.bmp", curlBmp),
+      upload("readme.txt", Uint8Array.of(1, 2, 3)),
+    ]);
+    await localFilesIdle(view);
+    assert.deepEqual(view.results().map(line => [line.kind, line.name]), [
+      ["refused", "readme.txt"],
+      ["added", "braid_tile.bmp"],
+      ["added", "curl_tile.bmp"],
+    ]);
+    assert.equal(textureUpdates.length, 1);
+    assert.deepEqual([...textureUpdates.at(-1).keys()].sort(), ["BRAID_TILE", "CURL_TILE"]);
+    assert.deepEqual(textureUpdates.at(-1).get("CURL_TILE"), curlBmp);
+    assert.equal(page.model(BABYZ_LOCAL_FILES_DATABASE).rows("files").length, 2);
+
+    // Download returns the exact 16-bit bitmap bytes, conflict prompts Replace/Skip, and Delete notifies live.
+    view.row("curl_tile.bmp").click();
+    view.button("Download").click();
+    await localFilesIdle(view);
+    assert.deepEqual(await downloaded(page), curlBmp);
+
+    view.upload([upload("CURL_TILE.bmp", curlReplacement)]);
+    await localFilesIdle(view);
+    assert.match(view.question().text, /Replace/);
+    view.question().buttons[0].click();
+    await localFilesIdle(view);
+    assert.deepEqual(view.results().map(line => line.kind), ["replaced"]);
+    assert.deepEqual(textureUpdates.at(-1).get("CURL_TILE"), curlReplacement);
+
+    view.row("braid_tile.bmp").click();
+    view.button("Delete").click();
+    view.question().buttons[0].click();
+    await localFilesIdle(view);
+    assert.equal(view.row("braid_tile.bmp"), null);
+    assert.deepEqual([...textureUpdates.at(-1).keys()], ["CURL_TILE"]);
+
+    // Uploading a .baby file alongside .bmp files routes its [Texture List] bitmaps into Textures and others into Photos.
+    const wingBmp = bitmapFile({width: 8, height: 8, bits: 8, seed: 7});
+    const gardenBmp = bitmapFile({width: 4, height: 4, bits: 8, seed: 11});
+    view.folder("babies").click();
+    view.upload([
+      upload(babyName + ".baby", hexedSave),
+      upload("wing_fill.bmp", wingBmp),
+      upload("Garden.bmp", gardenBmp),
+    ]);
+    await localFilesIdle(view);
+    assert.deepEqual([...textureUpdates.at(-1).keys()].sort(), ["CURL_TILE", "WING_FILL"]);
+    assert.deepEqual(textureUpdates.at(-1).get("WING_FILL"), wingBmp);
+    const galleryItems = await (await page.gallery()).items();
+    assert.deepEqual(galleryItems.map(item => item.name), ["Garden.bmp"]);
+
+    // Palettes accepts modern .palette.json and converts 768-byte .act palettes to .palette.json without JXL re-packing.
+    const actBytes = new Uint8Array(768);
+    for (let i = 0; i < 256; i++) {
+      actBytes[i * 3] = i;
+      actBytes[i * 3 + 1] = 255 - i;
+      actBytes[i * 3 + 2] = (i * 5) & 255;
+    }
+    view.folder("palettes").click();
+    view.upload([upload("neon.act", actBytes)]);
+    await localFilesIdle(view);
+    assert.deepEqual(view.results().map(line => [line.kind, line.name]), [["added", "neon.palette.json"]]);
+    view.row("neon.palette.json").click();
+    view.button("Download").click();
+    await localFilesIdle(view);
+    const downloadedPalette = JSON.parse(new TextDecoder().decode(await downloaded(page)));
+    assert.equal(downloadedPalette.format, "reframed-palette-v1");
+    assert.equal(downloadedPalette.colors[0], "#00ff00");
+    assert.equal(downloadedPalette.colors[255], "#ff00fb");
   });

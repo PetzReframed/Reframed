@@ -156,6 +156,8 @@ tests/petz/native-script-sprite-attachment.test.mjs
 tests/petz/browser-adoption-dialog-gdi.test.mjs
 tests/petz/native-adoption-dialogs.test.mjs
 tests/petz/browser-adoption-name.test.mjs
+tests/petz/browser-adoption-destination.test.mjs
+tests/petz/native-adoption-case-isolation.test.mjs
 tests/petz/browser-app-bootstrap.test.mjs
 tests/petz/browser-asset-trial.test.mjs
 tests/petz/browser-item-file.test.mjs

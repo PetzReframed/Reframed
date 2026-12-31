@@ -163,7 +163,7 @@ def run(browser, origin, runtime, out):
         assert len(result['frames']) > 1, result['frames']
 
         # Go To popup (TrackPopupMenu): its rows have the arrow, as Win32 menus do.
-        goto = native(page, BUTTON, ['global66aacc', 0x3c90])
+        goto = native(page, BUTTON, ['global66ab54', 0x3ca4])
         page.mouse.move(goto['x'], goto['y'], steps=6); ticks(2)
         button = observe('over-goto-button', goto['x'], goto['y'])
         assert button['dom']['cursor'] == button['native']['handle']['css'], button

@@ -12,11 +12,14 @@ import {createNativePetAlertActions} from './native-pet-alert-actions.js';
 // sha256 dc923002d6f710c78dcc4fad59b2dd288dc5594d63dcb3b30734d1b4f9c5955e. HandlePetting
 // 51ef24 calls it with goal 0x22 when the petted pet is a newborn (+47c). It scans the
 // registry 66a85c/66a860 for the pet whose WORD +3694 equals this pet's +4902 (its mother);
-// a missing mother leaves esi 0 and the next read [0+3d50] faults. On the mother: GoalManager
-// +34(-1, 0), Pet +3a0(-1, 666), then the jump table 581ddc/581dc8 (cases 0xa, 0x19, 0x1c,
-// 0x44; every other goal, 0x22 included, takes 581c7a): GoalToken 51a460(goal, 99, Empty,
-// this pet, -1, -1, -1) (the second reference is built first), GoalManager +10, the token
-// destroyed, and last mother +6c0 LookAtSprite1(this pet). Only the 0x22 caller is reached.
+// a missing mother leaves esi 0 and the original's next read [0+3d50] faults (581895). The
+// port returns instead so an edited newborn-aged pet without a mother in the room can be
+// petted (petz/pets/bugs/original/petting-a-newborn-without-a-mother-crashes.md). On the
+// mother: GoalManager +34(-1, 0), Pet +3a0(-1, 666), then the jump table 581ddc/581dc8
+// (cases 0xa, 0x19, 0x1c, 0x44; every other goal, 0x22 included, takes 581c7a): GoalToken
+// 51a460(goal, 99, Empty, this pet, -1, -1, -1) (the second reference is built first),
+// GoalManager +10, the token destroyed, and last mother +6c0 LookAtSprite1(this pet). Only
+// the 0x22 caller is reached.
 export function createNativePetILoveYouMom(world){
  const fail=name=>{throw Error(`Native ILoveYouMom requires ${name}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name](...args);if(value?.then)fail(`synchronous ${name}`);return value;};
@@ -36,7 +39,7 @@ export function createNativePetILoveYouMom(world){
  }
  function* executeTask(actor,goal){
   const mom=mother(actor);
-  if(mom===null)throw Object.assign(Error('Native ILoveYouMom mother access violation.'),{nativeCode:0xc0000005}); //581895 mov ecx,[esi+3d50] with esi 0
+  if(mom===null)return; //581895 mov ecx,[esi+3d50] faults in the original when no active pet matches +4902
   const table=mom.execution.field0;
   yield* managerTask(mom,0x34,-1,0);
   createNativeScriptSpriteAttachment(world).invoke(mom,table,0x3a0,-1,666);

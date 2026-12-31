@@ -84,7 +84,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
    const values=nativePetzInfoTraits(info.field9b0.field0),dependent=!!info.flag5bbb2,pregnant=!nil(info.field5bb90);
    const complete=pregnant /*a female's, or a carrying male's (Affinity Goals' maleLitter, port addition: the game delivers his litter too)*/&&Number.isInteger(info.field5bb8c)&&info.field5bb8c>=1&&info.field5bb8c<=4&&!nil(info.field5bb94)&&Array.from({length:info.field5bb8c},(_,i)=>info['field'+(0x5bba0+i*4).toString(16)]).every(x=>!nil(x));
    const table=s.field0,dog=(Number(mating.child(actor,table,0x18))&255)!==0,cat=(Number(mating.child(actor,table,0x14))&255)!==0,special=getNativeBreedVtableEvidence(table)?.name,pigBunny=special==='Pig.dog'?'pig':special==='Bunny.cat'?'bunny':null,raw=attitudes(info),scores=games(info);
-   const row={id:`${heap.token(actor)}:${heap.token(info)}:${id}`,name:text(descriptor.field2),age:values[8].field4,ageMin:0,ageMax:100,dependent,pregnant,canSetAge:!dependent&&!pregnant,canFinishPregnancy:!dependent&&complete&&s.field4bd0===0,
+   const row={id:`${heap.token(actor)}:${heap.token(info)}:${id}`,name:text(descriptor.field2),age:values[8].field4,ageMin:6,ageMax:100,dependent,pregnant,canSetAge:!dependent&&!pregnant,canFinishPregnancy:!dependent&&complete&&s.field4bd0===0,
     species:dog?'dog':cat?'cat':pigBunny&&nativePigsBunniesOn(world)[pigBunny]?pigBunny:null, /*port switches: a pig or a bunny breeds with its own breed while its animal is on*/female:!!info.flag5bbb0,spayed:!!info.flag5bbb1,adult:values[8].field4>=30,raisingLitter:((s.field4900<<16)>>16)!==-1,certificate:!!info.flag5bc80,
     needs:BROWSER_CHEAT_NEEDS.map((_,i)=>values[i].field4),
     personality:raw?BEHAVIOR_TRAIT_NAMES.map((name,i)=>{const v=nativeGenomeValueAt(raw,32,i);return{name,value:v.field4,categorical:v.flag12!==0};}):[],
@@ -394,7 +394,8 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   }
   if(action==='set-age'){
    if(!row.canSetAge)throw new BrowserCheatRefusal(row.dependent?'cheats.refusal.setAgeDependent':'cheats.refusal.setAgePregnant',{name:row.name});
-   if(!Number.isInteger(value)||value<0||value>100)throw Error('Age / growth must be a whole number from 0 to 100.');
+   // Minimum 6 (GetInfantAge 4db1d0) keeps an independent pet out of the 0-5 newborn stage (GetIsNewborn 4db1a0).
+   if(!Number.isInteger(value)||value<6||value>100)throw Error('Age / growth must be a whole number from 6 to 100.');
    set(actor,8,value);createNativePetLnzGeometry(actor,world).reload();actor.execution.field3e44=value;
    return kept('cheats.result.age',{name:row.name,value});
   }

@@ -3,6 +3,7 @@ import {BROWSER_EXPORT_TARGETS,PETZ4_BREEDS,originalBreedPet,savedPetForPetz4} f
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
+import {readPaletteFile,writePaletteBmp} from '../../web/shared/browser-palette-file.js';
 import {createBackupArchiveWriter} from '../../web/shared/browser-file-backup.js';
 
 export const targets=BROWSER_EXPORT_TARGETS;
@@ -167,7 +168,7 @@ export function petOutput(bytes,target){
 export function retailVoiceEntries(asset){
  const clips=readBrowserPetSoundFolder(asset.bytes),list=clips.list;
  if(!list)throw Error('A retail voice needs a sound list.');
- const directory=asset.name.slice(0,-8);
+ const directory=asset.name.replace(/\.(?:pzsound|voice\.zip|voice\.json)$/i,'');
  const root='Resource/'+(list.path.startsWith('\\ptzfiles\\dog\\')?'Dogz':'Catz')+'/'+directory;
  const names=new Map(clips.map(clip=>[clip.name.toLowerCase(),clip.name]));
  const rows=list.rows.map(row=>{
@@ -182,7 +183,7 @@ export function retailVoiceEntries(asset){
 async function voiceFiles(asset){
  const writer=createBackupArchiveWriter();
  for(const {name,bytes} of retailVoiceEntries(asset))writer.add(name,{bytes});
- return {name:asset.name.slice(0,-8)+'.zip',bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};
+ return {name:asset.name.replace(/\.(?:pzsound|voice\.zip|voice\.json)$/i,'')+'.zip',bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};
 }
 
 export async function targetFile(asset,target){
@@ -197,6 +198,7 @@ export async function targetFile(asset,target){
  }
  if(asset.kind==='pet')return {...output,...petOutput(asset.bytes,target)};
  if(target!=='reframed'){
+  if(asset.kind==='palette'&&/\.palette\.json$/i.test(asset.name))return {name:asset.name.replace(/\.palette\.json$/i,'.bmp'),bytes:writePaletteBmp(readPaletteFile(asset.bytes))};
   if(asset.kind==='sound')return voiceFiles(asset);
   const hosted=PETZ_HOSTED_SPECIES.find(row=>row.animal===asset.kind);
   if(hosted)output.name=asset.name.slice(0,asset.name.lastIndexOf('.'))+'.'+hosted.engine;

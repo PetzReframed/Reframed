@@ -200,8 +200,7 @@ def run(browser, origin, runtime, scenes, species=None):
         def go(scene):
             area = native(page, AREA)
             if area != scene:
-                travel(page, poll, tick, 'global66aacc' if area == 'Adoption Center' else 'global66ab54',
-                       0x3c90 if area == 'Adoption Center' else 0x3ca4, scene)
+                travel(page, poll, tick, 'global66ab54', 0x3ca4, scene)
             wait(30)
 
         def observe(scene):

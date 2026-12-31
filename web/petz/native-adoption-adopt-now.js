@@ -16,6 +16,8 @@ import {createNativeAdoptionDialogs,NATIVE_ADOPTION_DIALOGS} from './native-adop
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativeApplicationStartupOptions} from './native-application-startup-options.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {DEFAULT_ADOPTION_DESTINATION,ADOPTION_CENTER_DESTINATION} from './native-adoption-destination.js';
 // Sprite_Adpt Adopt Now 4de7a0..4deb4c (application command 4) and its naming
 // coordinator 40fef0..4103fa. DialogBoxParamA becomes a yielded {kind:'dialog'}
 // intent and 4d9d20's file write a yielded {kind:'write'}; the native caller
@@ -128,12 +130,15 @@ export function createNativeAdoptionAdoptNow(world){
     }
    }
    if(adopted){
+    const destination=typeof world.getNativeAdoptionDestinationArea==='function'?world.getNativeAdoptionDestinationArea():DEFAULT_ADOPTION_DESTINATION;
+    const staying=destination===ADOPTION_CENTER_DESTINATION;
     const links=createNativeReferenceLink(world);
     for(let j=0;j<2;j++){
-     const ref=slot(j);if(!nil(ref.fieldc)&&kept[j])use('releaseNativeAdoptionSlotPet',pet=>releaseSlotPet(pet),ref.fieldc);
+     const ref=slot(j);if(!nil(ref.fieldc)&&(kept[j]||staying))use('releaseNativeAdoptionSlotPet',pet=>releaseSlotPet(pet),ref.fieldc);
      if(!nil(ref.fieldc)){if(ref.field4!==ref)links.detach(ref);ref.fieldc=null;}
     }
-    use('setNativeAdoptionArea4ceb10',(manager,area)=>createNativeOberonInitialization(world).request(manager,area),global('global66a810'),Uint8Array.from([...'Family Room'].map(c=>c.charCodeAt(0)).concat(0)));
+    if(staying)createNativeAlpoDrawPoint(sprite,world).dirty(1);
+    else use('setNativeAdoptionArea4ceb10',(manager,area)=>createNativeOberonInitialization(world).request(manager,area),global('global66a810'),Uint8Array.from([...destination].map(c=>c.charCodeAt(0)).concat(0)));
     use('countNativeAdoptedPets47a460',receiver=>createNativeApplicationStartupOptions(world).countAdopted(receiver),call('getNativeShellGlobalStorage').global668a84);
    }
    heap.releaseStackStorage(raw);

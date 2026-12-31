@@ -163,7 +163,7 @@ def run(browser, origin, runtime, files):
             return {'shown': shown, 'cleared': cleared, 'again': page.evaluate(PREVIEW)}
 
         start(page, poll, runtime, origin)
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Editor'); d = dialog(252)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Editor'); d = dialog(252)
         # Page 1: Browse sets the backdrop name and rebuilds the backdrop.
         menu(d, 'Goto', 'Import Bitmap'); d = dialog(253); wait(3)
         d.locator('[data-native-control-id="1221"]').click(); pick = choose([files['backdrop']], preview_toggle)
@@ -261,7 +261,7 @@ def run(browser, origin, runtime, files):
         assert out['reopened']['backdrop'] == 'C:\\Uploads\\backdrop.bmp' and out['reopened']['stack'] == {'frames': 0, 'bytes': 0} and not errors, errors
         # Reload; enter the saved playscene from Go To > Custom Scenes (flag 0: the embedded copies).
         page.close(); page, errors, poll = session(context); start(page, poll, runtime, origin); offset.clear()
-        press(page, poll, tick, 'global66aacc', 0x3c90); poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+        press(page, poll, tick, 'global66ab54', 0x3ca4); poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
         page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
         poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")
         page.locator(f'[data-native-submenu-panel] [role=menuitem]:text-is("{NAME}")').click()
@@ -280,7 +280,7 @@ def run(browser, origin, runtime, files):
         # The uploads are kept in this browser: after the reload the Editor reopens the playscene (flag 1, the files
         # by name) and finds the uploaded backdrop and both bitmaps in C:\Uploads again (another reload, from the start).
         page.close(); page, errors, poll = session(context); start(page, poll, runtime, origin); offset.clear()
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Editor'); d = dialog(252)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Editor'); d = dialog(252)
         d.locator('[data-native-control-id="1379"]').select_option(label=NAME); wait(4); d = dialog(252)
         menu(d, 'Goto', 'Define Interactions'); d = dialog(267); wait(6)
         out['reloadedEditor'] = r = media(); rb = r['objects'][0]['bmp']

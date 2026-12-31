@@ -1,5 +1,5 @@
 import { randomSample } from "./native-random.js";
-import { texturePlacement, validateTextureSource } from "./texture-placement.js";
+import { TILE_SIZE, optionalTexturePlacement, validateTextureSource } from "./texture-placement.js";
 
 const circles = new Map();
 export const NATIVE_FUZZ_SAMPLE_COUNT = 129 * 130 / 2 * 7;
@@ -118,10 +118,13 @@ export function nativeInsetSpan(span, middle, inset) {
 }
 
 export function nativeTexturePixel(source, placement, x, row) {
-  const tile = (placement.y + row) * 256 + placement.x + x;
-  if (tile < 0 || tile >= 256 * 256) throw new Error("Native fuzzy texture sample left the supported tile.");
-  const sx = tile % 256 % source.width;
-  const sy = source.height - 1 - Math.trunc(tile / 256) % source.height;
+  const surfaceWidth = source.surfaceWidth ?? TILE_SIZE;
+  const surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+  const stride = (surfaceWidth + 3) & ~3;
+  const tile = (placement.y + row) * stride + placement.x + x;
+  if (tile < 0 || tile >= stride * surfaceHeight) throw new Error("Native fuzzy texture sample left the supported tile.");
+  const sx = tile % stride % source.width;
+  const sy = source.height - 1 - Math.trunc(tile / stride) % source.height;
   const from = (sy * source.width + sx) * 4;
   return source.data.subarray(from, from + 4);
 }
@@ -172,7 +175,8 @@ export function rasterNativeClippedCircle({ parent, geometry, material, lookup, 
   const { size, fuzz, left, top, parentSize, parentExtent, parentLeft, parentTop, inset } = clip;
   const padding = Math.ceil(clip.parentFuzz / 2), width = parentExtent + padding * 2;
   const data = new Uint8ClampedArray(width * parentExtent * 4);
-  const placement = source === null ? null : texturePlacement(source.width, source.height, size + fuzz, horizontal, vertical);
+  const placement = source === null ? null : optionalTexturePlacement(source.width, source.height, size + fuzz,
+    horizontal, vertical, source.surfaceWidth, source.surfaceHeight);
   const fill = rgbColor(material.color), edge = material.outlineColor === null ? fill : rgbColor(material.outlineColor);
   const rows = lookup.rows(size, fuzz), parentRows = lookup.rows(parentSize, clip.parentFuzz);
   // 466920 starts the inner circle at row zero even for negative thickness.
@@ -226,8 +230,10 @@ export function rasterNativeBall({ radius, fuzz, color, lookup, source = null, h
   if (extent === 0) throw new Error("Zero-radius native balls must be skipped before rasterization.");
   if (!(lookup instanceof NativeFuzzLookup)) throw new Error("Native ball rendering requires an initialized fuzz lookup.");
   const rgb = rgbColor(color), material = nativeBallMaterial(outline, outlineColor, palette);
-  const placement = samplesTexture && source !== null ? texturePlacement(source.width, source.height, diameter, horizontal, vertical) : null;
-  if (placement && (!(source.data instanceof Uint8ClampedArray) || source.data.length !== source.width * source.height * 4)) {
+  const placement = samplesTexture && source !== null
+    ? optionalTexturePlacement(source.width, source.height, diameter, horizontal, vertical, source.surfaceWidth, source.surfaceHeight)
+    : null;
+  if (samplesTexture && source !== null && (!(source.data instanceof Uint8ClampedArray) || source.data.length !== source.width * source.height * 4)) {
     throw new Error("Native ball texture must contain one RGBA pixel per source pixel.");
   }
   if (viewport !== null) {

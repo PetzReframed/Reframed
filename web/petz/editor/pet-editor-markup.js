@@ -276,7 +276,7 @@ export function petEditorMarkup(t) {
     <div class="editor-actions">
       <button type="button" id="editor-put-back" disabled>${h("petEditor.putBack.go")}</button>
       <button type="button" id="editor-put-back-open" disabled>${h("petEditor.putBack.open")}</button>
-      <input id="editor-put-back-file" type="file" accept=".pet" hidden>
+      <input id="editor-put-back-file" type="file" accept=".pet,.json" hidden>
     </div>
     <p class="editor-help">${h("petEditor.putBack.openHelp")}</p>
   </details>
@@ -285,7 +285,10 @@ export function petEditorMarkup(t) {
       <pre id="editor-validation"></pre>
       <p class="editor-help">${h("petEditor.doc.exportHelp")}</p></details>
     <label class="editor-ack"><input id="editor-export-ack" type="checkbox" disabled>${h("petEditor.doc.exportAck")}</label>
-    <button type="button" id="editor-export" disabled>${h("petEditor.doc.export")}</button>
+    <div class="editor-actions">
+      <button type="button" id="editor-export" disabled>${h("petEditor.doc.export")}</button>
+      <button type="button" id="editor-export-json" disabled>${h("petEditor.doc.exportJson")}</button>
+    </div>
   </section>
 </main>`;
 }

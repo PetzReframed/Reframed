@@ -1,0 +1,9 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [230, 230, 0],
+  "frames": [
+    {"name": "R_Wind_State0", "bounds": [355, 0, 585, 230], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "R_Wind_State1", "bounds": [355, 0, 585, 230], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 53360}
+  ]
+}

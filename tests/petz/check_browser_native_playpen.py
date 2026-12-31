@@ -45,7 +45,7 @@ def run(browser, origin, runtime):
         page, errors, poll, tick = start(context, origin, runtime)
         wait = lambda n: poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
         out = {}
-        trip = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Playpen')
+        trip = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Playpen')
         row = next(r for r in trip['rows'] if r['text'] == 'Playpen')
         assert row['id'] == '11018' and not row['disabled'], trip['rows']
         out['area'] = native(page, AREA); out['tile'] = native(page, TILE)

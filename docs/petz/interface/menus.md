@@ -709,10 +709,12 @@ one writes the field the original game uses for that state:
   sickness, catnip effect, fleas, breeding drive or neglect, through the same
   XBrain setter as Pet `+730`. Low neglect is what the Happy Pet Certificate
   asks for; low energy makes the pet choose to sleep by itself.
-- **Set age** changes the original 0–100 age/growth value and rebuilds the
-  pet's geometry; it does not set calendar age. It refuses a pregnant pet and a
-  dependent youngster: a youngster only becomes independent through the game's
-  own growing up, which Set age cannot run, so the panel points to Grow up.
+- **Set age** changes the 6–100 age/growth value (starting at Infant,
+  `GetInfantAge` `4db1d0`, so an independent pet stays out of the 0–5 newborn
+  stage) and rebuilds the pet's geometry. It does not set calendar age. It
+  refuses a pregnant pet and a dependent youngster: a youngster only becomes
+  independent through the game's own growing up, which Set age cannot run, so
+  the panel points to Grow up.
 - **Grow up** moves the pet to a later age stage. The stages are the
   original's: Newborn 0–5, Infant from 6 (`GetInfantAge`, `4db1d0`), Kitten or
   Puppy from 12 (`GetJuvenileAge`, `4db210`) and Adult from 30

@@ -11,22 +11,26 @@
 // A file that fails any check is left out and named in failed; whatever goes wrong, the game starts.
 // A stored palette file (name.bmp) is read too: a breed whose adult definition names it is drawn with it
 // (native-pet-palettes.js); a breed that names a palette the player has not added keeps the game's colours.
-import {CustomBreedError,additiveBreedClash,prepareCustomBreedFile} from './custom-breed-file.js';
+import {CustomBreedError,additiveBreedClash,createBreedStockIndex,prepareCustomBreedFileAsync} from './custom-breed-file.js';
 import {admitNativeBreedChild} from './native-breed-startup-values.js';
 import {PetPaletteError,petPaletteName,readPetPaletteFile} from './native-pet-palettes.js';
 
 const reason=error=>error instanceof CustomBreedError||error instanceof PetPaletteError?{code:error.code,detail:error.detail}:{code:'load',detail:String(error?.message??error)};
+const isPaletteFileName=name=>/\.(?:bmp|palette\.json)$/i.test(String(name));
 export async function prepareNativeCustomBreeds({payload,files=[]}){
  const entries=[],failed=[];
  const palettes=new Map();
- for(const file of files.filter(file=>/\.bmp$/i.test(String(file?.fileName)))){
+ for(const file of files.filter(file=>isPaletteFileName(file?.fileName))){
   try{palettes.set(petPaletteName(file.fileName),readPetPaletteFile(file.bytes));}catch(error){failed.push({fileName:String(file?.fileName??''),...reason(error)});}
  }
- for(const file of files.filter(file=>!/\.bmp$/i.test(String(file?.fileName)))){
+ const breedFiles=files.filter(file=>!isPaletteFileName(file?.fileName));
+ const stockIndex=breedFiles.length?createBreedStockIndex(payload.breeds):null;
+ for(const file of breedFiles){
   try{
-   const {description,packet}=prepareCustomBreedFile({fileName:file.fileName,bytes:file.bytes,stockPackets:payload.breeds},entries.map(entry=>entry.description));
-   admitNativeBreedChild(description.sha256,description.parentSha256);
-   entries.push({description,packet,bytes:file.bytes,mounted:false,palette:description.palette===null?null:palettes.get(description.palette)??null});
+   const {description,packet}=await prepareCustomBreedFileAsync({fileName:file.fileName,bytes:file.bytes,stockPackets:payload.breeds,stockIndex},entries.map(entry=>entry.description));
+   admitNativeBreedChild(packet.modules[0].sha256,description.parentSha256);
+   const moduleBytes=packet.breedModule?.encoded instanceof Uint8Array?packet.breedModule.encoded:file.bytes;
+   entries.push({description,packet,bytes:moduleBytes,mounted:false,palette:description.palette===null?null:palettes.get(description.palette)??null});
   }catch(error){failed.push({fileName:String(file?.fileName??''),...reason(error)});}
  }
  const container=packet=>String(packet?.modules?.[0]?.container??'').toLowerCase();
@@ -34,19 +38,20 @@ export async function prepareNativeCustomBreeds({payload,files=[]}){
   // Called only after a verified pack's immutable filesystem entries have been provisionally placed.
   // Bind every original factory before publishing any entry to the adoption catalog.
   async addPack(pack,files,bind){
-   const pending=[],occupied=entries.map(entry=>entry.description);
+   const pending=[],occupied=entries.map(entry=>entry.description),packIndex=stockIndex??createBreedStockIndex(payload.breeds);
    for(const file of files){
-    const {description,packet}=prepareCustomBreedFile({fileName:file.fileName,bytes:file.bytes,stockPackets:payload.breeds});
+    const {description,packet}=await prepareCustomBreedFileAsync({fileName:file.fileName,bytes:file.bytes,stockPackets:payload.breeds,stockIndex:packIndex});
     const clash=additiveBreedClash(description,occupied);
     if(clash)throw new CustomBreedError(clash.code,clash.detail);
     occupied.push(description);
-    pending.push({pack,description,packet,bytes:file.bytes,mounted:true,palette:description.palette===null?null:palettes.get(description.palette)??null});
+    const moduleBytes=packet.breedModule?.encoded instanceof Uint8Array?packet.breedModule.encoded:file.bytes;
+    pending.push({pack,description,packet,bytes:moduleBytes,mounted:true,palette:description.palette===null?null:palettes.get(description.palette)??null});
    }
    const bound=[],undo=[];
    // Native startup runs before any actor or observer can acquire a staged library.
    try{
     for(const entry of pending){
-     admitNativeBreedChild(entry.description.sha256,entry.description.parentSha256);
+     admitNativeBreedChild(entry.packet.modules[0].sha256,entry.description.parentSha256);
      bound.push(await bind(entry,action=>undo.push(action)));
     }
    }catch(error){for(const rollback of undo.reverse())rollback();throw error;}
@@ -65,9 +70,10 @@ export async function prepareNativeCustomBreeds({payload,files=[]}){
    const prior=entries.find(entry=>same(entry.description)),others=entries.filter(entry=>entry!==prior);
    let next=null;
    if(file){
-    const {description,packet}=prepareCustomBreedFile({fileName:file.name,bytes:file.bytes,stockPackets:payload.breeds},others.map(entry=>entry.description));
-    admitNativeBreedChild(description.sha256,description.parentSha256);
-    next={description,packet,bytes:file.bytes,mounted:true,palette:palettes.get(description.palette)??null};
+    const {description,packet}=await prepareCustomBreedFileAsync({fileName:file.name,bytes:file.bytes,stockPackets:payload.breeds,stockIndex:stockIndex??createBreedStockIndex(payload.breeds)},others.map(entry=>entry.description));
+    admitNativeBreedChild(packet.modules[0].sha256,description.parentSha256);
+    const moduleBytes=packet.breedModule?.encoded instanceof Uint8Array?packet.breedModule.encoded:file.bytes;
+    next={description,packet,bytes:moduleBytes,mounted:true,palette:palettes.get(description.palette)??null};
    }
    await bind(next);
    if(prior)entries.splice(entries.indexOf(prior),1);

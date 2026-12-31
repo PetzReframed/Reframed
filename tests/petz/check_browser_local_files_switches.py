@@ -110,7 +110,7 @@ def run(browser, origin, runtime, out, fixtures):
     try:
         g = Game(browser, origin, runtime, out, 'switches')
         page, panel, poll, tick = g.page, g.panel, g.poll, g.tick
-        button = lambda: ('global66aacc', 0x3c90) if native(page, AREA) == 'Adoption Center' else ('global66ab54', 0x3ca4)
+        button = lambda: ('global66ab54', 0x3ca4) if native(page, AREA) == 'Adoption Center' else ('global66ab54', 0x3ca4)
 
         def go(destination):
             if native(page, AREA) != destination:

@@ -8,10 +8,12 @@ function writeGroup(storage, value) {
 // Only Apply and explicit changes of household members select a group.
 // A tab saving a meal or a room never republishes its older choice.
 export function selectPlaymates({storage, getSession, first, active, previous, returning}, next, ids) {
-  const group = ids.length ? JSON.stringify({active: next, ids}) : null;
-  const visit = returning ? GRANDMA_PREFIX + next : null;
+  const empty = next === "";
+  const group = !empty && ids.length ? JSON.stringify({active: next, ids}) : null;
+  const visit = !empty && returning ? GRANDMA_PREFIX + next : null;
   if ((storage.getItem(HOUSE_BABY_KEY) ?? first) !== active ||
       storage.getItem(HOUSE_PLAYMATES_KEY) !== previous ||
+      (empty && (ids.length > 0 || returning)) ||
       (visit && storage.getItem(visit) !== "1") ||
       (group && !playmateIds(group, next)) || ids.some(id => !houseBaby(storage, first, id))) {
     throw new Error("The babies in play changed. Reload the house and choose again.");
@@ -280,14 +282,15 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     stop(departing) {
       if (stopped) return undefined;
       stopped = true;
-      let actor;
+      const targets = departing instanceof Set ? departing : departing ? new Set([departing]) : null;
+      const actors = [];
       for (const guest of guests ?? []) {
         // Capture where the guest sits before stopping its playback clears the seat.
         guest.storage.stop();
-        if (guest.id === departing && guest.present()) actor = guest.actor;
+        if (targets?.has(guest.id) && guest.present()) actors.push(guest.actor);
         else guest.stop();
       }
-      return actor;
+      return departing instanceof Set ? actors : actors[0];
     },
   };
 }

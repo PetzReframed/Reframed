@@ -1,4 +1,5 @@
 import { readItemModule, identityStrings } from "../custom-breed-file.js";
+import { inspectReframedItem, isReframedItemBytes } from "../reframed-item-format.js";
 import { clothesClosetCategory, clothingRows, CLOTHES_CLOSET_CATEGORIES } from "../browser-clothes-closet-filter.js";
 import { NATIVE_CLOTHING_CATEGORIES } from "../native-clothing-categories.js";
 import { NATIVE_HEAD_FLAGS } from "../native-base-ball-sizes.js";
@@ -416,6 +417,28 @@ export function inspectUploadedCloth(bytes, filename = "cloth.clo") {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_CLOTHING_BYTES) {
     throw RangeError("Choose a .clo file no larger than 8 MB.");
   }
+  if (isReframedItemBytes(bytes)) {
+    const { info, rows: resRows } = inspectReframedItem(filename, bytes, false);
+    if (info.kind !== "clothes") throw Error("Choose a clothing (.clo, .clo.json or .clo.zip) file.");
+    const clzEntries = [...resRows.values()].filter(r => r.type === "CLZ");
+    if (!clzEntries.length) throw Error("This clothing file has no CLZ definition.");
+    const preferred = info.key?.toUpperCase();
+    const clzRow = (preferred && clzEntries.find(r => r.name.toUpperCase() === preferred)) || clzEntries[0];
+    const bitmaps = new Map();
+    for (const r of resRows.values()) {
+      if (r.type === "BMP" && !bitmaps.has(r.name.toUpperCase())) bitmaps.set(r.name.toUpperCase(), r.bytes.slice());
+    }
+    const rows = clothingRows(clzRow.bytes);
+    const slots = [...new Set(rows.map(r => slotIndexOf(r.slot)).filter(s => s >= 1 && s <= 18))];
+    return {
+      name: info.name.slice(0, -4),
+      category: clothesClosetCategory(rows),
+      slots,
+      clzName: clzRow.name.toUpperCase(),
+      clzBytes: clzRow.bytes.slice(),
+      bitmaps,
+    };
+  }
   const mod = readItemModule(bytes);
   const stem = String(filename).replace(/\.clo$/i, "").trim() || "Custom item";
   const stringRow = mod.resources.find(r => r.type === "6" && r.name === "63");
@@ -504,8 +527,8 @@ function decodeGarmentTextureTile(bmpBytes, def, palette, nearest, remapsCache, 
     } catch {
       return null;
     }
-    const w = Math.min(decoded.width, def.width ?? 256, 256);
-    const h = Math.min(decoded.height, def.height ?? 256, 256);
+    const w = Math.min(decoded.width, def.width ?? 256);
+    const h = Math.min(decoded.height, def.height ?? 256);
     const read = decoded.colors.map((color, idx) =>
       idx !== 0 && idx !== 255 && color === palette[idx] ? idx : nearest(...hexBgr(color)));
     indices = new Uint8Array(w * h);
@@ -521,8 +544,8 @@ function decodeGarmentTextureTile(bmpBytes, def, palette, nearest, remapsCache, 
     const stride = (columns * 3 + 3) & ~3;
     const start = file ? view.getUint32(10, true) : base + 40;
     if (start + stride * rows > bmpBytes.length) return null;
-    width = Math.min(columns, def.width ?? 256, 256);
-    height = Math.min(rows, def.height ?? 256, 256);
+    width = Math.min(columns, def.width ?? 256);
+    height = Math.min(rows, def.height ?? 256);
     indices = new Uint8Array(width * height);
     for (let y = 0; y < height; y++) {
       const at = start + (rawHeight > 0 ? height - 1 - y : rows - height + y) * stride;
@@ -539,12 +562,15 @@ function decodeGarmentTextureTile(bmpBytes, def, palette, nearest, remapsCache, 
     remaps = textureRemaps(def.mode);
     remapsCache.set(def.mode, remaps);
   }
+  const surfaceWidth = def.width ?? 256;
+  const surfaceHeight = def.height ?? 256;
   return {
     width,
     height,
     indices,
     remaps,
     transparentIndex: enableTransparency ? 253 : null,
+    ...(surfaceWidth !== 256 || surfaceHeight !== 256 ? { surfaceWidth, surfaceHeight } : {}),
   };
 }
 

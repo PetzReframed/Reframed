@@ -28,7 +28,7 @@ def child():
    try:
     page,errors,poll,tick=start(context,f'http://127.0.0.1:{server.server_port}',args.runtime);result['observedRuntime']='worker' if application_worker(page) is not None else 'main';assert result['observedRuntime']==args.runtime;print('session-ready',flush=True)
     session=Session.__new__(Session);session.page=page;session.context=context;session.errors=errors;session.notices=[];session.dialogs=[];session.log=print;session.limited=True;session.runtime=args.runtime
-    travel(page,poll,tick,'global66aacc',0x3c90,'Family Room');print('scene-ready',flush=True);row=native(page,CASE_ROW,'Music Box.toy')
+    travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');print('scene-ready',flush=True);row=native(page,CASE_ROW,'Music Box.toy')
     for _ in range(4):
      if row:break
      nav=native(page,NAV,'Music Box.toy');assert nav['index']>=0,nav;session.move(*centre(nav['knob']));page.mouse.down();session.wait(3)

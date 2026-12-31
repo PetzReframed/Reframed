@@ -35,8 +35,8 @@ import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
 import {browserContainerKept,unpackBrowserContainer,packBrowserBreedFile,createBrowserContainerConversion} from './browser-container-form.js';
 import {openLocalFilesStoreCore,localFileKey,localFileDigest,localFileIdValid,localFileTimes,localFileBytes,localFileBlob} from '../shared/browser-local-files-store-core.js';
 export {localFileKey} from '../shared/browser-local-files-store-core.js';
-// The folders whose files are pictures, kept as packages.
-const pictured=folder=>['skin','palette','texture'].includes(localFileFolder(folder)?.accepts);
+// The folders whose files are pictures, kept as packages (.palette.json stays direct UTF-8 JSON).
+const pictured=(folder,name)=>['skin','palette','texture'].includes(localFileFolder(folder)?.accepts)&&!/\.json$/i.test(String(name??''));
 // The folder whose files are sounds, kept as packages where those are smaller.
 const sounded=folder=>localFileFolder(folder)?.accepts==='music';
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_HEAD_BYTES,localFileLimits,LocalFileError,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,identifyLocalFile,localFileFolder,localFilesOff,localFileOffKey,loadLocalBreedTools,localFolderNeedsBreedTools} from './browser-local-files-types.js';
@@ -143,7 +143,7 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  const core=globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?
   (await import('../shared/desktop-local-files.js')).createDesktopLocalFiles(options):
   await openLocalFilesStoreCore(options);
- const {list,records,read,loadFiles,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close}=core;
+ const {list,records,read,loadFiles,readVerifiedBytes,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close}=core;
  // What the breed loader's inspection says of every stored breed file (the core reads, verifies and checks each): its
  // file name, breed ID and listed name, which Mods checks a pack's breeds against, and petz4, whether its program is a
  // Petz 4 breed's (the files for the original Petz 5 leave such a file out: browser-export-target.js).
@@ -201,7 +201,7 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
   const {withModBreedOwnership}=await import('./browser-mod-store.js');
   return withModBreedOwnership(locks,work);
  }
- return{list,records,read,loadFiles,breedInventory,handles,backupEntry,put:guardedPut,
+ return{list,records,read,loadFiles,readVerifiedBytes,breedInventory,handles,backupEntry,put:guardedPut,
   ...(protectBreedOwners?{incomingBreedInventory,preflightBreedRestore}:{}),
   rename:entry=>withBreedKey(entry.key,()=>rename(entry)),remove:(key,expectedId)=>withBreedKey(key,()=>remove(key,expectedId)),
   fits,restoreFiles:guardedRestore,convert,close,limits,get path(){return core.path;}};

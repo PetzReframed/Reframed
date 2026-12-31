@@ -104,7 +104,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
   page,errors,poll,tick=start(context,origin,runtime)
   save('page-playing')
   current=native(page,AREA)
-  if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+  if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   save('unlocking-toys')
@@ -159,7 +159,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   poll("()=>entryModule.applicationSession.snapshot().phase==='playing'",timeout=180);wait(20)
   current=native(page,AREA)
-  if current!='Family Room':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room')
+  if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   pet_id=native(page,ROSTER,pet_name)['id']
   admit_native_case_pet(page,poll,pet_id);wait(10)
   verify_identity(state()['identity'],selected_pet(role),pet_id)

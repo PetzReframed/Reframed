@@ -104,7 +104,7 @@ def child(args):
                 # The built male dog (51) brought out at start-up earns the Happy Pet Certificate at once: answered first.
                 result['startCertificates']=answer_certificates(page,2000)
                 current=native(page,AREA)
-                if current!='Snow Scene':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Snow Scene')
+                if current!='Snow Scene':travel(page,poll,tick,'global66ab54', 0x3ca4,'Snow Scene')
                 open_general(page);door=page.locator(DIALOG+' [data-native-control-id="1028"]')
                 if door.get_attribute('aria-checked')!='true':door.click()
                 page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached')

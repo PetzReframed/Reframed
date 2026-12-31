@@ -171,7 +171,7 @@ def run(browser, origin, runtime, out):
     def go(room):
         current = native(page, AREA)
         if current != 'Adoption Center': steady(0x3ca4)
-        travel(page, poll, tick, *(('global66aacc', 0x3c90) if current == 'Adoption Center' else ('global66ab54', 0x3ca4)), room)
+        travel(page, poll, tick, *(('global66ab54', 0x3ca4)), room)
         return answer_notice(15 if room == 'Arabia' else 2)
     def visit_settings():
         most = panel().get_by_label('Most Hosts At Once', exact=True)

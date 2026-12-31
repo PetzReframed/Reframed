@@ -257,7 +257,14 @@ test("a kept baby is its whole save and its room, under its page's name and amon
   assert.equal(kept.room, "Nursery");
   assert.deepEqual(kept.save, save);
   assert.deepEqual(decodeBabySave(encodeBabySave(save)), save);
-  assert.deepEqual(JSON.parse(storage.getItem(babyzBabyKey(id))), {version: 1, room: "Nursery", save: encodeBabySave(save)});
+  const storedRecord = JSON.parse(storage.getItem(babyzBabyKey(id)));
+  assert.equal(storedRecord.version, 2);
+  assert.equal(storedRecord.room, "Nursery");
+  assert.equal(storedRecord.baby.format, "reframed-baby-save-v1");
+  // Legacy version-1 Base64 records remain readable alongside version-2 structured records.
+  storage.setItem(babyzBabyKey(id), JSON.stringify({version: 1, room: "Nursery", save: encodeBabySave(save)}));
+  assert.deepEqual(readKeptBaby(storage, id), {room: "Nursery", save});
+  keepBaby(storage, id, {room: "Nursery", save});
   assert.throws(() => keepBaby(storage, id, {room: "Garage", save}), /rooms of the house/);
   keepBaby(storage, id, {room: "Family Room", save});
   assert.equal(readKeptBaby(storage, id).room, "Family Room");
@@ -354,6 +361,7 @@ function stockHouse(id) {
     return true;
   }};
   page.send = page.nodes["babyz-grandma-send"] = listen({});
+  page.sendAll = page.nodes["babyz-grandma-send-all"] = listen({});
   page.bring = page.nodes["babyz-grandma-bring"] = listen({});
   page.away = page.nodes["babyz-grandma-list"] = {...page.list, options: []};
   page.center = page.nodes["house-adopt-form"] = listen({});
@@ -3099,8 +3107,9 @@ test("sending a different baby to Grandma asks by name and keeps the current bab
   assert.equal(next.nodes["babyz-storage"].dataset.room, "Kitchen");
   assert.equal(next.nodes["baby-care"].dataset.fullness, "83");
   assert.deepEqual(next.away.options.map(option => option.value), [other]);
-  assert.equal(next.home.disabled, true);
-  assert.equal(next.send.disabled, true);
+  assert.deepEqual(next.home.options.map(option => option.value), [first]);
+  assert.equal(next.home.disabled, false);
+  assert.equal(next.send.disabled, false);
 });
 
 test("a refused return from Grandma keeps the visitor, active baby and Play Together group in place", async () => {
@@ -3274,7 +3283,8 @@ test("a visit to Grandma keeps the baby's care and book across a backup and leav
   const first = await sha256(authoredBaby()), storage = memoryStorage();
   const open = target => bound(stockHouse(first), target, {reload() {}});
   const page = open(storage), original = page.nodes["babyz-stock-name"].value;
-  assert.equal(page.send.disabled, true);
+  assert.equal(page.send.disabled, false);
+  assert.equal(page.sendAll.disabled, false);
   assert.equal(page.bring.disabled, true);
   const name = readBabySaveParts(authoredBaby({role: "other"})).name;
   page.add(name);
@@ -3303,7 +3313,8 @@ test("a visit to Grandma keeps the baby's care and book across a backup and leav
   await restoreBabyzBackup({file: rooms.file, storage: restored});
   assert.equal(restored.getItem(HOUSE_BABY_KEY), second);
   const next = open(restored);
-  assert.equal(next.send.disabled, true);
+  assert.equal(next.send.disabled, false);
+  assert.equal(next.sendAll.disabled, false);
   assert.equal(next.bring.disabled, false);
   assert.deepEqual(next.list.options.map(option => option.value), [second]);
   assert.deepEqual(next.away.options.map(option => option.textContent), [original]);
@@ -8870,4 +8881,100 @@ test("File Manager and a backup keep a visiting baby's new words and outfit with
   const again = fileManagerHouse(first, restored);
   again.nodes["babyz-wardrobe"].textContent = JSON.stringify(catalog);
   assert.deepEqual(new Uint8Array(await download(again).arrayBuffer()), copy);
+});
+
+test("Send All to Grandma's and sending the last baby leave a playable empty house that supports backup, adoption and Bring Home", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), session = memoryStorage();
+  const otherName = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const open = (target = storage, extra = {}) => fileManagerHouse(first, target, {session, ...extra});
+
+  // Add a second baby, then send all babies to Grandma's together while both depart.
+  const initial = open();
+  const starterName = initial.nodes["babyz-stock-name"].value;
+  initial.add(otherName);
+  const second = storage.getItem(HOUSE_BABY_KEY);
+
+  const finishes = [];
+  const guestDoc = {
+    dispatchEvent(event) {
+      if (event.type === "babyz-grandma-depart") {
+        finishes.push(event.detail.done);
+        event.preventDefault();
+      }
+      return !event.defaultPrevented;
+    },
+  };
+  const departingPage = stockHouse(first);
+  departingPage.doc.dispatchEvent = guestDoc.dispatchEvent;
+  let reloads = 0;
+  bound(departingPage, storage, {
+    session,
+    reload() { reloads++; },
+    bindPlaymates: () => ({
+      guestIds: () => [first],
+      flushProgress() {},
+      stop: departing => departing instanceof Set ? [guestDoc] : undefined,
+    }),
+  });
+  assert.equal(departingPage.sendAll.disabled, false);
+  departingPage.sendAll.click();
+  assert.equal(finishes.length, 2, "both playing babies ride out to Grandma's");
+  assert.equal(reloads, 0);
+  finishes[0]();
+  assert.equal(reloads, 0, "waits for the second baby to finish departing");
+  finishes[1]();
+  assert.equal(reloads, 1);
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), "");
+  assert.equal(storage.getItem("babyz:grandma:" + first), "1");
+  assert.equal(storage.getItem("babyz:grandma:" + second), "1");
+  assert.equal(storage.getItem(HOUSE_PLAYMATES_KEY), null);
+
+  // Open the empty house: no active baby, quiet Grandma status, Bring Home and Adoption Center enabled.
+  const empty = open();
+  assert.equal(empty.status(), "All Babyz are visiting Grandma's House.");
+  assert.equal(empty.list.options.length, 0);
+  assert.equal(empty.list.disabled, true);
+  assert.equal(empty.home.disabled, true);
+  assert.equal(empty.send.disabled, true);
+  assert.equal(empty.sendAll.disabled, true);
+  assert.equal(empty.away.options.length, 2);
+  assert.equal(empty.bring.disabled, false);
+  assert.equal(empty.nodes["house-adopt-button"].disabled, false);
+  assert.deepEqual(empty.files.list().map(m => [m.name, m.away, m.current]), [
+    [starterName, true, false],
+    [otherName, true, false],
+  ]);
+
+  // Back up and restore the empty house, plus a rooms-only backup over it.
+  const {file} = await exportBabyzBackup({storage, houseFirst: first});
+  const restored = memoryStorage();
+  await restoreBabyzBackup({file, storage: restored, houseFirst: first});
+  assert.equal(restored.getItem(HOUSE_BABY_KEY), "");
+  const roomsOnly = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Attic"]])});
+  await restoreBabyzBackup({file: roomsOnly.file, storage: restored, houseFirst: first});
+  assert.equal(restored.getItem(HOUSE_BABY_KEY), "");
+
+  // Bring the starter baby back home from Grandma's into the empty house.
+  const emptyRestored = open(restored);
+  emptyRestored.away.value = first;
+  emptyRestored.bring.click();
+  assert.equal(restored.getItem(HOUSE_BABY_KEY), null);
+  assert.equal(restored.getItem("babyz:grandma:" + first), null);
+  const backHome = open(restored);
+  assert.equal(backHome.list.value, first);
+  assert.equal(backHome.send.disabled, false);
+
+  // Sending the single remaining baby at home also empties the house.
+  backHome.send.click();
+  assert.equal(restored.getItem(HOUSE_BABY_KEY), "");
+
+  // Adopting a new baby from the Adoption Center in an empty house brings in the newcomer while visitors stay at Grandma's.
+  const adoptInEmpty = open(restored);
+  adoptInEmpty.nodes["house-adopt-name"].value = BABY_NAMES.visitor;
+  adoptInEmpty.nodes["house-adopt-appearance"].value = "BRG";
+  adoptInEmpty.center.submit({preventDefault() {}});
+  const withNewBaby = open(restored);
+  assert.equal(withNewBaby.nodes["babyz-stock-name"].value, BABY_NAMES.visitor);
+  assert.equal(withNewBaby.away.options.length, 2);
 });

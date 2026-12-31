@@ -25,14 +25,17 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, crib_toy_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
 from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
-from tools.babyz.nursery_preview import (BOOK_LESSONS, BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTURE_BOOKS, RESTING_3D_TOYS,
-                                        STARTUP_PROPS, centering_offset, draw_frame, draw_red_picture_frame,
-                                        draw_resting_toys, draw_shapes,
+from tools.babyz.nursery_preview import (ALL_DOLLS, BOOK_LESSONS, BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTURE_BOOKS,
+                                        RESTING_3D_TOYS, STARTUP_PROPS, centering_offset, draw_frame,
+                                        draw_red_picture_frame, draw_resting_toys, draw_shapes,
                                         first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
                                         saved_frame_offset, toy_filmstrip)
 from tools.babyz.page_modules import (DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, SPEECH_MODULE, STORAGE_MODULE,
                                       import_map, inline_module, module_script)
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
+from tools.babyz.restored_toys import (RESTORED_ADJECTIVES, RESTORED_DOLLS, RESTORED_RATTLES, SURPRISE_BOX_GROUPS,
+                                       SURPRISE_BOX_SOUNDS, SURPRISE_LID_GROUPS, SURPRISE_LID_SOUNDS, SURPRISE_TOYS,
+                                       restored_skeleton, restored_source_module, surprise_frames)
 from tools.babyz.room_inventory import catalogue
 from tools.petz.assets import sounds_flac
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -258,7 +261,8 @@ Applying your choice reloads the house.</p>
 <h2 id="house-grandma-title">Grandma's House</h2>
 <fieldset><legend>At Home</legend>
 <label class="house-field"><span>Baby</span><select id="babyz-grandma-home" disabled></select></label>
-<div class="house-inline-action"><button type="button" id="babyz-grandma-send" disabled>Send to Grandma's House</button></div>
+<div class="house-inline-action"><button type="button" id="babyz-grandma-send" disabled>Send to Grandma's House</button>
+<button type="button" id="babyz-grandma-send-all" disabled>Send All to Grandma's</button></div>
 </fieldset>
 <fieldset><legend>Visiting Grandma</legend>
 <label class="house-field"><span>Baby</span><select id="babyz-grandma-list" disabled></select></label>
@@ -573,7 +577,7 @@ def saved_center(rect: tuple[int, int, int, int], name: str) -> tuple[int, int]:
 def saved_toy_bottom(game_dir: Path, colors: list[str], toy_name: str, rect: tuple[int, int, int, int], width: int,
                      height: int) -> int:
     """The bottom of a saved carried toy's drawn rectangle, where movable_toy_view places it."""
-    if toy_name in TURNING_TOYS or toy_name in DOLLS:
+    if toy_name in TURNING_TOYS or toy_name in ALL_DOLLS:
         return resting_3d_toy(game_dir, colors, toy_name, saved_center(rect, toy_name), width, height)["rect"][3]
     if toy_name in SAVED_TOYS:
         frame = resting_2d_toy(game_dir, toy_name, (0, 0))[0]
@@ -623,7 +627,8 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
                 "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100, "Beach Ball": 100,
                 "Block Bucket": 100, "Cuckoo Clock": 100, "Flowers": 100, "Intercom": 100,
                 "Tall Green Plant": 100, "Yellow Flowers Plant": 100,
-                **{toy: 100 if toy == "Big Teddy Bear" else 75 for toy in DOLLS},
+                "Surprise": 100, "Empty Surprise Box": 100, "Surprise Lid": 75,
+                **{toy: 100 if toy == "Big Teddy Bear" else 75 for toy in ALL_DOLLS},
                 **dict.fromkeys(PICTURE_BOOKS, 100)}
 # Sprite_Cloc::FixRects takes the clock's face from the frame 14 places after the one it shows, or after HangingA for
 # a later frame (VA 0x6980d3), and DrawFace draws the hands in palette index 0xf4 (VA 0x6983ae). The module draws a
@@ -666,7 +671,8 @@ SEED_GROUPS = ("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "Drop
                *(f"Planted{variety}{stage}" for variety in "ABC" for stage in ("ABCD" if variety == "A" else "ABCDEF")))
 # The Rattle turns in the hand and on the floor (babyz/toys.md#the-rattle), so its element holds one frame for each
 # roll, 256 to a turn, with its element id and the roll it rests at (Sprite_Rattle::RunUpdate, VA 0x6a81cf).
-TURNING_TOYS = {"Rattle": ("rattle", -64)}
+TURNING_TOYS = {"Rattle": ("rattle", -64),
+                **{name: (kind, roll) for name, (_, kind, roll) in RESTORED_RATTLES.items()}}
 TOY_ROLLS = range(-128, 128)
 # The balls, Sprite_Ball's toys, roll through these groups by their heading and speed
 # (babyz/toys.md#the-roll-of-the-balls).
@@ -901,13 +907,18 @@ def movable_filmstrips() -> dict:
                             tuple(f"{group}{heading}" for heading in ("SW", "SE", "NW", "NE")
                                   for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping"))
                             + tuple(f"Turning{turn}" for turn in ("SESW", "SWNW", "NWNE", "NESE", "SENE", "NENW", "NWSW",
-                                                                  "SWSE")))}
+                                                                  "SWSE"))),
+            # Surprise.toy's gift box (closed, open/empty) and separate lid (babyz/toys.md).
+            "Surprise": ("surprise-box", "PRES_W1", None, SURPRISE_BOX_GROUPS),
+            "Empty Surprise Box": ("surprise-box-open", "PRES_W1", None,
+                                   ("RestingB", *(group for group in SURPRISE_BOX_GROUPS if group != "RestingB"))),
+            "Surprise Lid": ("surprise-lid", "PRES_W2", None, SURPRISE_LID_GROUPS)}
     return toys
 
 
 # Host records identify a module. A box's second class is not another module.
 CARRIED_MODULES = tuple(sorted((movable_filmstrips().keys() - TREATS.keys() - SEEDS.keys() - BLOCKS.keys())
-                               | TURNING_TOYS.keys() | DOLLS | PICTURE_BOOKS.keys()))
+                               | TURNING_TOYS.keys() | ALL_DOLLS | PICTURE_BOOKS.keys()))
 
 
 def larger_layout_toys(game_dir: Path, larger, smaller) -> list[str]:
@@ -950,21 +961,25 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += f' data-toy-module="{escape(toy_name)}"'
         if hidden and not larger_only:
             settings += ' data-closet-model=""'
+    source = restored_source_module(toy_name)
     adjectives = placement.adjectives if placement is not None else ()
     fixed = ({2: 55, 6: 9, 12: 100} if toy_name in TREATS else
-             FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else toy_name))
+             RESTORED_ADJECTIVES.get(toy_name) or
+             FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else source or toy_name))
     if not adjectives and fixed:
         # InitToy sets kind 6. AlpoSprite starts with gravity 50, floor offset 0 and slot 38 at 0.
         values = {0: 6, 8: size if size is not None else -1, 21: NEW_TOY_GRAVITY.get(toy_name, 50), 22: 0, 38: 0, **fixed}
         adjectives = tuple(values.get(i, -1) for i in range(39))
     if adjectives:
         settings += f' data-toy-adjectives="{",".join(map(str, adjectives))}"'
-    if toy_name in DOLLS or toy_name in TURNING_TOYS or toy_name == "Medicine Dropper":
-        path = game_dir / "Resource/Toyz" / f"{toy_name}.toy"
+    if toy_name in ALL_DOLLS or toy_name in TURNING_TOYS or toy_name == "Medicine Dropper":
+        path = game_dir / "Resource/Toyz" / f"{source or toy_name}.toy"
         if path.is_file():
             module = PeFile(path)
-            settings += toy_class_setting(module) + toy_banner(module)
-    if toy_name in DOLLS:
+            settings += toy_class_setting(module)
+            if toy_name not in RESTORED_DOLLS:
+                settings += toy_banner(module)
+    if toy_name in ALL_DOLLS:
         # The page draws each pose about its centre, with ball 6 as the moving grip (web/babyz/doll.mjs).
         if placement is not None:
             center = saved_center(placement.rect, toy_name)
@@ -974,7 +989,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         toy_id, roll = TURNING_TOYS[toy_name]
         # The Rattle can turn on three axes in a baby's hand. The loose toy only needs the roll frames.
         module = PeFile(game_dir / "Resource/BabyzRez.dll")
-        report = toy_materials(module, colors, RESTING_3D_TOYS[toy_name][0], toy_name, roll)
+        report = toy_materials(module, colors, RESTING_3D_TOYS[toy_name][0], toy_name, roll,
+                               skeleton=restored_skeleton(toy_name))
         model = json.dumps(toy_model(module, colors, toy_name, report), separators=(",", ":"))
         settings += f' data-rattle-model="{escape(model)}"'
         images, (dx, dy) = turning_toy_frames(game_dir, width, height, colors, toy_name, center,
@@ -1018,18 +1034,26 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         groups = ("HangingA", *groups) if nursery_picture is not None else (*groups, "HangingA")
         settings += ' data-wall-frame=""'
     center = center or center_point
-    module, kind = {**TREATS, **SEEDS, **BLOCKS}.get(toy_name, (toy_name, None))
+    module, kind = {**TREATS, **SEEDS, **BLOCKS}.get(toy_name, (source or toy_name, None))
     if toy_name in TREATS:
         # A treat's InitToyExtraCode makes it edible, adjective 12 at 100, and leaves its flavor, adjective 7, at the -1
         # of AlpoSprite's constructor (Cracker Box and Cookie Jar RVA 0x11f0, VA 0x63f1b2,
         # babyz/toys.md#the-cracker-box-and-the-cookie-jar).
         settings += ' data-edible="100" data-flavor="-1"'
+    if toy_name == "Surprise":
+        settings += ' data-surprise-box=""'
+    elif toy_name == "Empty Surprise Box":
+        settings += ' data-surprise-box="" data-surprise-open="true"'
+    elif toy_name == "Surprise Lid":
+        settings += ' data-surprise-lid=""'
     toy = clothes if garment else PeFile(game_dir / "Resource/Toyz" / f"{module}.toy")
-    settings += toy_banner(toy, name)
-    # The second LoadInfo entry is the seed and the flower it becomes, separate from the box.
+    banner_sprite = "PLID_W1" if toy_name == "Surprise Lid" else "PRES_W1" if toy_name in SURPRISE_TOYS else name
+    settings += toy_banner(toy, banner_sprite)
+    # The second LoadInfo entry is the seed and the flower it becomes, or the Surprise Lid, separate from the box.
     if not garment and toy_name not in TREATS:
-        settings += toy_class_setting(toy, 1 if toy_name in SEEDS else 0)
-    frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
+        settings += toy_class_setting(toy, 1 if toy_name in SEEDS or toy_name == "Surprise Lid" else 0)
+    frames = (surprise_frames(toy, name, colors) if toy_name in SURPRISE_TOYS else
+              decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"])
     if toy_id in BALLS:
         # A ball also shows the rolling groups its filmstrip names. Sprite_Ball::RunUpdate pushes none that the
         # filmstrip lacks (GetCommentIndex below 0, VA 0x691e08, babyz/toys.md#the-roll-of-the-balls).
@@ -1180,6 +1204,16 @@ def doll_sounds(resources: Path, language: str, names) -> tuple[dict, list]:
                     + call + '; }')
         sounds[kind] = sound_bank(module, module, language, f"SOUNDS_DOLL_T{index}", groups)
         calls += [(f"{kind}-{event}", call) for event in ("pickup", "drop", "contact")]
+    restored = [doll for doll in RESTORED_DOLLS if doll in names]
+    teddy = resources / "Toyz/Teddy Bear.toy"
+    if restored and teddy.is_file():
+        if "teddy-bear" not in sounds:
+            module = PeFile(teddy)
+            sounds["teddy-bear"] = sound_bank(module, module, language, "SOUNDS_DOLL_T1", {"own": range(7)})
+        for doll in restored:
+            kind = RESTING_3D_TOYS[doll][1]
+            calls += [(f"{kind}-{event}", 'playFoley(toySounds["teddy-bear"], "own")')
+                      for event in ("pickup", "drop", "contact")]
     return sounds, calls
 
 
@@ -1319,7 +1353,8 @@ def room_toy_effects(game_dir: Path, room: str, names, width: int, height: int, 
         calls += [(f"{kind}-{event}", f'playFoley(toySounds["{kind}"], "open")') for event in ("pickup", "drop")]
         calls += [(f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")'),
                   (f"{kind}-turn", f'playFoley(toySounds["{kind}"], "turn")')]
-    if plastic or books or {"Firetruck", "Rattle"} & set(names):
+    rattles = [name for name in ("Rattle", *RESTORED_RATTLES) if name in names]
+    if plastic or books or {"Firetruck"} & set(names) or rattles:
         sounds["plastic"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                         {"contact": PLASTIC_DROP}) if shared else {})
     if plastic:
@@ -1561,17 +1596,35 @@ def room_toy_effects(game_dir: Path, room: str, names, width: int, height: int, 
         sounds.setdefault("pickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                                {"pickup": STAR_BALL_PICKUP}) if shared else {})
         calls += [(f"{kind}-{event}", 'playFoley(toySounds.pickup, "pickup")') for event in ("pickup", "drop", "contact")]
-    if "Rattle" in names:
+    if rattles:
         rattle = PeFile(resources / "Toyz/Rattle.toy")
         sounds["rattle"] = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
         # A shake waits for the last one to finish (babyz/toys.md#the-rattle).
         state += "  let rattleShake = null;\n"
-        calls += [("rattle-pickup", 'playFoley(toySounds.rattle, "pickup")'),
-                  ("rattle-drop", 'playFoley(toySounds.rattle, "drop")'),
-                  ("rattle-plastic", 'playFoley(toySounds.plastic, "contact")'),
-                  ("rattle-contact", 'playFoley(toySounds.plastic, "contact")'),
-                  ("rattle-shake",
-                   '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }')]
+        for name in rattles:
+            kind = TURNING_TOYS[name][0]
+            calls += [(f"{kind}-pickup", 'playFoley(toySounds.rattle, "pickup")'),
+                      (f"{kind}-drop", 'playFoley(toySounds.rattle, "drop")'),
+                      (f"{kind}-plastic", 'playFoley(toySounds.plastic, "contact")'),
+                      (f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")'),
+                      (f"{kind}-shake",
+                       '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }')]
+    if set(SURPRISE_TOYS) & set(names) and (resources / "Toyz/Surprise.toy").is_file():
+        surprise = PeFile(resources / "Toyz/Surprise.toy")
+        sounds["surpriseBox"] = sound_bank(surprise, surprise, language, "SOUNDS_PRES_W1", SURPRISE_BOX_SOUNDS)
+        sounds["surpriseLid"] = sound_bank(surprise, surprise, language, "SOUNDS_PLID_W1", SURPRISE_LID_SOUNDS)
+        for kind in ("surprise-box", "surprise-box-open"):
+            calls += [(f"{kind}-pickup", 'playFoley(toySounds.surpriseBox, "pickup")'),
+                      (f"{kind}-drop", 'playFoley(toySounds.surpriseBox, "drop")'),
+                      (f"{kind}-contact", 'playFoley(toySounds.surpriseBox, "drop")'),
+                      (f"{kind}-lid-off", 'playFoley(toySounds.surpriseBox, "lidOff")'),
+                      (f"{kind}-lid-on", 'playFoley(toySounds.surpriseBox, "lidOn")'),
+                      (f"{kind}-insert", 'playFoley(toySounds.surpriseBox, "insert", 0)')]
+        calls += [("surprise-lid-pickup", 'playFoley(toySounds.surpriseLid, "pickup")'),
+                  ("surprise-lid-drop", 'playFoley(toySounds.surpriseLid, "drop")'),
+                  ("surprise-lid-contact", 'playFoley(toySounds.surpriseLid, "drop")')]
+        surprise_module = Path(__file__).resolve().parents[2] / "web/babyz/surprise.mjs"
+        layer += f'\n<script type="module">{surprise_module.read_text(encoding="utf-8")}</script>'
     if "Watering Can" in names:
         # The Watering Can's own foley plays one of its three pickups, and one of its three drops for a slow drop and
         # a contact. Its update starts the loop of the water as it starts to pour and plays the last of the water once
@@ -1894,7 +1947,8 @@ p {{ margin:.4em 0 1em }}
 .sound-options {{ margin:.4em 0 1em }}
 .sound-options summary {{ width:fit-content; cursor:pointer }}
 .sound-options label {{ display:inline-block; padding:.35em 1em .25em 0; cursor:pointer }}
-.scene {{ position:relative; overflow:hidden; isolation:isolate; user-select:none; -webkit-user-select:none }}
+svg[width="0"][height="0"] {{ position:absolute; width:0; height:0; overflow:hidden; pointer-events:none }}
+.scene {{ position:relative; overflow:clip; isolation:isolate; user-select:none; -webkit-user-select:none }}
 .scene img {{ display:block; position:absolute; pointer-events:none; image-rendering:pixelated }}
 .scene .backdrop {{ position:static; width:100%; height:auto }}
 .scene input[type=checkbox], .scene button {{ position:absolute; appearance:none; cursor:pointer; background:transparent; padding:0; border:0; margin:0 }}

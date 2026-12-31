@@ -44,9 +44,15 @@
 // for a game are made (../shared/browser-game-files.js createBrowserGameFiles), and so are the Picture Gallery's
 // converter and the picture keeper for the files for the original Petz 5.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {readPaletteFile,writePaletteBmp} from '../shared/browser-palette-file.js';
 import {readBrowserExportChoice,writeBrowserExportChoice,createBrowserExportChoiceSelect,createBrowserGameFiles,browserGameFilesLines} from '../shared/browser-game-files.js';
 import {PETZ_HOSTED_SPECIES} from './species.js';
 import {readPetHexFile} from './pet-hex-file.js';
+import {compileReframedItemToPe,inspectReframedItem,isReframedItemBytes,isReframedItemZipBytes} from './reframed-item-format.js';
+import {compileReframedBreedToPe,inspectReframedBreed,isReframedBreedBytes,isReframedBreedZipBytes} from './reframed-breed-format.js';
+import {compileReframedVoiceToPzsound,compileVoiceClipsToRetailZip,isReframedVoiceBytes,isReframedVoiceZipBytes,readReframedVoiceFolder} from './reframed-voice-format.js';
+import {compileReframedPlaysceneToEnv,isReframedPlaysceneBytes,isReframedPlaysceneZipBytes} from './reframed-playscene-format.js';
+import {compileReframedPetToBinary,decompilePetSaveToReframedBytes,isReframedPetSaveBytes} from './reframed-pet-save.js';
 export const BROWSER_EXPORT_TARGETS=Object.freeze(['reframed','petz5','petz4']),BROWSER_EXPORT_TARGET_KEY='petz-port.export-target';
 const CHOICE=Object.freeze({key:BROWSER_EXPORT_TARGET_KEY,targets:BROWSER_EXPORT_TARGETS,texts:'exportTarget.'});
 export const readBrowserExportTarget=storage=>readBrowserExportChoice(storage,CHOICE);
@@ -300,20 +306,121 @@ export function editablePetForPetz5(data){
 // file of a kind Petz 4 has no form of is given as this game holds it; ignored on the answer lists what was passed over.
 // Reframed keeps the stored file. Petz 5 uses the original breed path for a
 // saved pet and the engine's extension for a pig or bunny breed module.
-export function exportTargetFile(target,folder,file,{force=false}={}){
+export function exportPetAsReframedJson(file){
+ if(!file||!(file.bytes instanceof Uint8Array))throw new TypeError('Expected pet file with bytes.');
+ const stem=String(file.name??'Pet.pet').replace(/\.(?:pet\.json|pet)$/i,'');
+ const bytes=isReframedPetSaveBytes(file.bytes)?file.bytes:decompilePetSaveToReframedBytes(file.bytes);
+ return{...file,name:stem+'.pet.json',bytes};
+}
+
+// Identifies any stock PE32 parent or template module needed before calling synchronous exportTargetFile.
+export function exportTargetNeededModule(target,folder,file){
+ if(!file||!(file.bytes instanceof Uint8Array)||(target!=='petz5'&&target!=='petz4'))return null;
+ if(['catz','dogz','pigz','bunnyz'].includes(folder)&&isReframedBreedBytes(file.bytes)){
+  return{kind:'breed',container:inspectReframedBreed(file.name,file.bytes).parent};
+ }
+ if((folder==='toyz'||folder==='clothes')&&isReframedItemBytes(file.bytes)){
+  return{kind:'item',container:inspectReframedItem(file.name,file.bytes,true).info.templateId};
+ }
+ return null;
+}
+
+export function exportTargetFile(target,folder,file,{force=false,resolveBreedParent=null,resolveItemTemplate=null}={}){
+ if(target==='reframed'&&file){
+  if(folder==='petz'&&isReframedPetSaveBytes(file.bytes)&&!/\.pet\.json$/i.test(file.name)){
+   const stem=file.name.replace(/\.pet$/i,'');
+   return{...file,name:stem+'.pet.json'};
+  }
+  if((folder==='toyz'||folder==='clothes')&&isReframedItemBytes(file.bytes)&&!/\.(?:json|zip)$/i.test(file.name)){
+   return{...file,name:file.name+(isReframedItemZipBytes(file.bytes)?'.zip':'.json')};
+  }
+  if(['catz','dogz','pigz','bunnyz'].includes(folder)&&isReframedBreedBytes(file.bytes)&&!/\.(?:json|zip)$/i.test(file.name)){
+   return{...file,name:file.name+(isReframedBreedZipBytes(file.bytes)?'.zip':'.json')};
+  }
+  if(folder==='sounds'&&isReframedVoiceBytes(file.bytes)&&!/\.voice\.(?:json|zip)$/i.test(file.name)){
+   const stem=file.name.replace(/\.pzsound$/i,'');
+   return{...file,name:stem+(isReframedVoiceZipBytes(file.bytes)?'.voice.zip':'.voice.json')};
+  }
+  if(folder==='area'&&isReframedPlaysceneBytes(file.bytes)&&!/\.playscene\.(?:json|zip)$/i.test(file.name)){
+   const stem=file.name.replace(/\.env$/i,'');
+   return{...file,name:stem+(isReframedPlaysceneZipBytes(file.bytes)?'.playscene.zip':'.playscene.json')};
+  }
+  return file;
+ }
  if(target==='petz5'&&folder==='petz'){
-  const bytes=originalBreedPet(file.bytes);
+  const rawPet=isReframedPetSaveBytes(file.bytes)?compileReframedPetToBinary(file.bytes,{target:'petz5'}):file.bytes;
+  const outName=file.name.replace(/\.pet\.json$/i,'.pet');
+  const bytes=originalBreedPet(rawPet);
   if(!bytes)refuse('hosted');
-  return bytes===file.bytes?file:{...file,bytes};
+  return bytes===file.bytes&&outName===file.name?file:{...file,name:outName,bytes};
+ }
+ if(target==='petz5'&&folder==='palettes'&&file&&/\.palette\.json$/i.test(file.name)){
+  return{...file,name:file.name.replace(/\.palette\.json$/i,'.bmp'),bytes:writePaletteBmp(readPaletteFile(file.bytes))};
+ }
+ if(target==='petz5'&&folder==='sounds'&&file&&isReframedVoiceBytes(file.bytes)){
+  const clips=readReframedVoiceFolder(file.bytes);
+  if(clips.list)return compileVoiceClipsToRetailZip(clips,file.name);
+  const stem=file.name.replace(/\.(?:pzsound|voice\.zip|voice\.json|zip|json)$/i,'');
+  return{...file,name:stem+'.pzsound',bytes:compileReframedVoiceToPzsound(file.bytes)};
+ }
+ if(target==='petz5'&&folder==='area'&&file&&isReframedPlaysceneBytes(file.bytes)){
+  const stem=file.name.replace(/\.(?:env|playscene\.zip|playscene\.json|zip|json)$/i,'');
+  return{...file,name:stem+'.env',bytes:compileReframedPlaysceneToEnv(file.bytes).bytes};
+ }
+ if(target==='petz5'&&file&&['catz','dogz','pigz','bunnyz'].includes(folder)&&isReframedBreedBytes(file.bytes)){
+  const desc=inspectReframedBreed(file.name,file.bytes);
+  const parentBytes=resolveBreedParent?.(desc.parent);
+  if(!(parentBytes instanceof Uint8Array))refuse('template',desc.parent);
+  const peBytes=compileReframedBreedToPe(file.bytes,parentBytes,{target:'petz5',fileName:file.name});
+  const hosted=PETZ_HOSTED_SPECIES.find(s=>s.key===folder);
+  const outName=hosted&&desc.fileName.toLowerCase().endsWith(hosted.extension)
+   ?desc.fileName.slice(0,-hosted.extension.length)+'.'+hosted.engine
+   :desc.fileName;
+  return{...file,name:outName,bytes:peBytes};
+ }
+ if(target==='petz5'&&file&&(folder==='toyz'||folder==='clothes')&&isReframedItemBytes(file.bytes)){
+  const templateBytes=resolveItemTemplate?.(file);
+  if(!(templateBytes instanceof Uint8Array))refuse('template',folder);
+  return{...file,name:file.name.replace(/\.(?:json|zip)$/i,''),bytes:compileReframedItemToPe(file.bytes,templateBytes,{target:'petz5',filename:file.name})};
  }
  if(target==='petz5'&&file){
   const hosted=PETZ_HOSTED_SPECIES.find(s=>s.key===folder);
   if(hosted&&file.name.toLowerCase().endsWith(hosted.extension))return{...file,name:file.name.slice(0,-hosted.extension.length)+'.'+hosted.engine};
  }
  if(target!=='petz4')return file;
- if(folder==='petz'){const made=savedPetForPetz4(file.bytes,{force});return made.ignored.length?{...file,bytes:made.bytes,ignored:made.ignored}:{...file,bytes:made.bytes};}
+ if(folder==='petz'){
+  const rawPet=isReframedPetSaveBytes(file.bytes)?compileReframedPetToBinary(file.bytes):file.bytes;
+  const outName=file.name.replace(/\.pet\.json$/i,'.pet');
+  const made=savedPetForPetz4(rawPet,{force});
+  return made.ignored.length?{...file,name:outName,bytes:made.bytes,ignored:made.ignored}:{...file,name:outName,bytes:made.bytes};
+ }
  if(folder==='songz')return file;
+ if(folder==='sounds'&&file&&isReframedVoiceBytes(file.bytes)){
+  const clips=readReframedVoiceFolder(file.bytes);
+  if(clips.list)return compileVoiceClipsToRetailZip(clips,file.name);
+ }
+ if(file&&['catz','dogz','pigz','bunnyz'].includes(folder)&&isReframedBreedBytes(file.bytes)&&resolveBreedParent){
+  const desc=inspectReframedBreed(file.name,file.bytes);
+  const parentBytes=resolveBreedParent(desc.parent,'petz4');
+  if(parentBytes instanceof Uint8Array){
+   const peBytes=compileReframedBreedToPe(file.bytes,parentBytes,{target:'petz4',fileName:file.name});
+   const hosted=PETZ_HOSTED_SPECIES.find(s=>s.key===folder);
+   const outName=hosted&&desc.fileName.toLowerCase().endsWith(hosted.extension)
+    ?desc.fileName.slice(0,-hosted.extension.length)+'.'+hosted.engine
+    :desc.fileName;
+   return{...file,name:outName,bytes:peBytes};
+  }
+ }
+ if(file&&(folder==='toyz'||folder==='clothes')&&isReframedItemBytes(file.bytes)&&resolveItemTemplate){
+  const templateBytes=resolveItemTemplate(file,'petz4');
+  if(templateBytes instanceof Uint8Array){
+   return{...file,name:file.name.replace(/\.(?:json|zip)$/i,''),bytes:compileReframedItemToPe(file.bytes,templateBytes,{target:'petz4',filename:file.name})};
+  }
+ }
  if(!force)return refuse('kind',folder);
+ if(folder==='palettes'&&file&&/\.palette\.json$/i.test(file.name)){
+  return{...file,name:file.name.replace(/\.palette\.json$/i,'.bmp'),bytes:writePaletteBmp(readPaletteFile(file.bytes)),ignored:[{code:'kind',detail:folder}]};
+ }
  return file&&{...file,ignored:[{code:'kind',detail:folder}]};
 }
 // File > Back Up... for Petz 4: one ZIP in the folders of a Petz 4 installation (Adopted Petz, PetzPix,
@@ -369,7 +476,7 @@ export async function exportBrowserFilesForPetz4({pets,playscenes,photos,uploads
 // lost (always empty: a file given is the file as it is)}.
 const PETZ5_FOLDERS=Object.freeze({songz:'Resource/Songz/',skinz:'Skinz/',catz:'Resource/Catz/',dogz:'Resource/Dogz/'});
 const breedFolder=folder=>folder==='catz'||folder==='dogz';
-export async function exportBrowserFilesForPetz5({pets,playscenes,photos,uploads=null,localFiles=null,framePictures=null,settings=null,loadModLock=null,keeper=null,decodeGif=null,i18n=createBrowserI18n()}){
+export async function exportBrowserFilesForPetz5({pets,playscenes,photos,uploads=null,localFiles=null,framePictures=null,settings=null,loadModLock=null,keeper=null,decodeGif=null,resolveBreedParent=null,i18n=createBrowserI18n()}){
  const files=await createBrowserGameFiles('Petz 5');let petCount=0,sceneCount=0,photoCount=0,fileCount=0;
  for(const f of await pets.loadFiles()){
   const bytes=originalBreedPet(f.bytes);
@@ -394,6 +501,21 @@ export async function exportBrowserFilesForPetz5({pets,playscenes,photos,uploads
  const petz4=local.some(file=>breedFolder(file.folder))?new Set((await localFiles.breedInventory()).filter(breed=>breed.petz4).map(breed=>breed.fileName.toLowerCase())):new Set();
  for(const file of local){
   if(breedFolder(file.folder)&&petz4.has(file.name.toLowerCase())){files.leave('breeds');continue;}
+  if(breedFolder(file.folder)&&file.blob){
+   const head=new Uint8Array(await file.blob.slice(0,256).arrayBuffer());
+   if(isReframedBreedBytes(head)||head[0]===0x7b||head[0]===0x50){
+    const raw=new Uint8Array(await file.blob.arrayBuffer());
+    if(isReframedBreedBytes(raw)){
+     const desc=inspectReframedBreed(file.name,raw);
+     const parentBytes=resolveBreedParent?.(desc.parent);
+     if(!(parentBytes instanceof Uint8Array)){files.leave('breeds');continue;}
+     const peBytes=compileReframedBreedToPe(raw,parentBytes,{target:'petz5',fileName:file.name});
+     files.add(PETZ5_FOLDERS[file.folder]+desc.fileName,{bytes:peBytes});
+     fileCount++;
+     continue;
+    }
+   }
+  }
   files.add(PETZ5_FOLDERS[file.folder]+file.name,{blob:file.blob,size:file.size,crc:file.crc});fileCount++;
  }
  if(framePictures)files.leave('framePictures',(await framePictures.list()).length);

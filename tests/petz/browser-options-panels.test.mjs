@@ -254,11 +254,12 @@ test('Toy Case blocks overlapping bulk actions and shows the refreshed count for
 test('Pet Manager and the Pregnancy tab respect eligibility and send the selected IDs',async()=>{
  const f=fixture({breed:{snapshot:async()=>({ready:true,pets:[]})}}),rows=[{id:'a',name:CAT,age:12,dependent:false,pregnant:false,canSetAge:true,canFinishPregnancy:false},{id:'b',name:DOG,age:3,dependent:true,pregnant:true,canSetAge:false,canFinishPregnancy:true}];
  f.cheats.snapshot=async()=>({ready:true,pets:rows,inventory:{}});await f.api.open('pet-manager');for(const label of ['Satisfy Needs','Heal Pet','Set Age'])assert.equal(f.button(label).disabled,true);
- f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (0\u2013100)').value,'12');assert.ok(!f.button('Finish Current Pregnancy'));
+ f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (6\u2013100)').value,'12');assert.ok(!f.button('Finish Current Pregnancy'));
  f.button('Satisfy Needs').fire('click');await settle();f.button('Heal Pet').fire('click');await settle();assert.deepEqual(f.calls,[['cheat',{action:'satisfy-needs',petId:'a'}],['cheat',{action:'heal',petId:'a'}]]);
- for(const invalid of ['', '-1', '1.5', '101', 'NaN', 'Infinity']){f.input('Age / Growth (0\u2013100)').value=invalid;f.input('Age / Growth (0\u2013100)').fire('input');assert.equal(f.button('Set Age').disabled,true);}
- f.input('Age / Growth (0\u2013100)').value='21';f.input('Age / Growth (0\u2013100)').fire('input');f.button('Set Age').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'set-age',petId:'a',value:21}]);
- f.input('Pet').value='b';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (0\u2013100)').disabled,true);assert.equal(f.button('Set Age').disabled,true);
+ for(const invalid of ['', '-1', '0', '5', '1.5', '101', 'NaN', 'Infinity']){f.input('Age / Growth (6\u2013100)').value=invalid;f.input('Age / Growth (6\u2013100)').fire('input');assert.equal(f.button('Set Age').disabled,true);}
+ f.input('Age / Growth (6\u2013100)').value='6';f.input('Age / Growth (6\u2013100)').fire('input');assert.equal(f.button('Set Age').disabled,false);
+ f.input('Age / Growth (6\u2013100)').value='21';f.input('Age / Growth (6\u2013100)').fire('input');f.button('Set Age').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'set-age',petId:'a',value:21}]);
+ f.input('Pet').value='b';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (6\u2013100)').disabled,true);assert.equal(f.button('Set Age').disabled,true);
  await f.api.open('breed');f.button('Pregnancy').fire('click');await settle();
  assert.equal(f.input('Pet').value,'');f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.button('Finish Current Pregnancy').disabled,true);
  f.input('Pet').value='b';f.input('Pet').fire('change');assert.equal(f.button('Finish Current Pregnancy').disabled,false);f.button('Finish Current Pregnancy').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'finish-pregnancy',petId:'b'}]);f.api.dispose();
@@ -266,7 +267,7 @@ test('Pet Manager and the Pregnancy tab respect eligibility and send the selecte
 
 test('Pending pet changes retain their requested identity and closed panels ignore their completion',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[{id:'a',name:CAT,age:12,canSetAge:true}],inventory:{}});let finish;f.cheats.apply=request=>{f.calls.push(request);return new Promise(resolve=>{finish=resolve;});};await f.api.open('pet-manager');f.input('Pet').value='a';f.input('Pet').fire('change');f.button('Heal Pet').fire('click');
- assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Age / Growth (0\u2013100)').disabled,true);assert.equal(f.button('Satisfy Needs').disabled,true);assert.deepEqual(f.calls,[{action:'heal',petId:'a'}]);f.input('Close window').fire('click');await f.api.open('debug');const panel=f.overlay();finish({ready:true,pets:[],inventory:{}});await settle();assert.equal(f.overlay(),panel);f.api.dispose();
+ assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Age / Growth (6\u2013100)').disabled,true);assert.equal(f.button('Satisfy Needs').disabled,true);assert.deepEqual(f.calls,[{action:'heal',petId:'a'}]);f.input('Close window').fire('click');await f.api.open('debug');const panel=f.overlay();finish({ready:true,pets:[],inventory:{}});await settle();assert.equal(f.overlay(),panel);f.api.dispose();
 });
 
 

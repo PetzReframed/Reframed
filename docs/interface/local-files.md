@@ -99,8 +99,9 @@ Importing while browsing one returns to the category.
 Where a folder has a checkbox, clear it to turn off eligible files in the
 folder and its subfolders. Check it again to restore just the choices changed
 by that switch. Required files and files in use stay available. Single-choice
-controls such as the Case skin still work individually. Babyz currently
-lists personal photos and books, which have no on/off setting.
+controls such as the Case skin still work individually. Babyz lists household
+babies, visitors at Grandma's House, personal records, photos, Baby Books and
+custom `.bmp` textures, which have no on/off setting.
 
 **Navigation.** Single-click a row to select it. Double-click a folder or press
 Enter to open it. Use the address bar to go to an ancestor, or use Alt+Left,
@@ -140,11 +141,9 @@ closes the window. The game's own files cannot be renamed, deleted or downloaded
 trying says so. For a playscene these are done by the running game, which may
 refuse one that is in use ([the folders](#the-folders)); Download gives the stored file's exact bytes.
 In Petz 5 the first line ends with the Backup window's drop-down, **Make files for:**
-([the choice](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for)): with
-*Reframed* Download includes the pet's [Hex appearance](../petz/interface/reframed-hex.md#saving-and-transferring) in its `.pet` file.
-*Petz 5* Download uses the classic pet and original breed paths. With *Petz 4* it gives a pet in Petz 4's form and a song as it is, and refuses any other kind with its
-reason unless **Ignore errors** is ticked ([files for Petz 4](../petz/interface/file-storage.md#files-for-petz-4)).
-Oddballz's window has no such line.
+([the choice](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for)). With
+*Reframed* Download exports modern editable JSON or flat ZIP packages where supported (`.palette.json`, `.breed.json` or `.breed.zip`, `.toy.json` or `.toy.zip`, `.clo.json` or `.clo.zip`, `.voice.zip`, `.playscene.zip`, and `.pet` or `.pet.json`), including the pet's [Hex appearance](../petz/interface/reframed-hex.md#saving-and-transferring) in its `.pet` file. With *Petz 5* Download compiles Reframed formats back into classic Petz 5 files with original breed paths (`.pet`, `.cat`/`.dog`, `.toy`/`.clo`, `.env`, 8-bit `.bmp` palettes and `Resource/Catz` or `Resource/Dogz` voice folder ZIPs). With *Petz 4* it compiles supported saves, breeds, toys, clothes, palettes, songs and voice packs into Petz 4's layout and refuses incompatible items with their reason unless **Ignore errors** is ticked ([files for Petz 4](../petz/interface/file-storage.md#files-for-petz-4)).
+Oddballz's window has no such line and offers direct `.INI` and `.egg.json` exports on egg profiles.
 
 **Phone mode.** On a small screen the window is reflowed like the other port
 panels: the folder list above the file list, 44-pixel buttons, rows and rename box,
@@ -190,9 +189,11 @@ is below 32 MB, a file larger than all of it is refused as too large.
 | --- | --- | --- |
 | A Case skin: an uncompressed 800 × 600, 24-bit BMP in the Skinz layout, or an 800 × 600 PNG (converted to that BMP) | Skinz | At once: tick it there to put it on the Case |
 | A song: a WAV file of plain PCM, 8 or 16 bit, mono or stereo, 8,000 to 48,000 Hz, at most 10 minutes and 64 MB once unpacked for playing (about 3 minutes of 44.1 kHz stereo, 6 minutes of 44.1 kHz mono, 10 minutes at 22 kHz) | Music (the Music Box's `Resource\Songz`) | During play |
-| A playscene made in the Playscene Editor: an `.env` file with the Editor's header that passes the [playscene check](../petz/interface/file-storage.md#the-playscene-check) | Playscenes (`Resource\Area`) | At once: Go To > Custom Scenes lists it |
-| A Petz 5 pet (`.pet`) that passes the strict pet reader | Petz (the game's pet storage) | During play |
-| A Petz 4 or Petz 3 pet, a Petz II pet, a Catz 1.0 cat (`.cat`), a Dogz 1.0 dog (`dogz.ini`, with its `saved.lnz`) | Petz | At once: the game's own import for that game, with its own questions |
+| A playscene made in the Playscene Editor: an `.env` file with the Editor's header that passes the [playscene check](../petz/interface/file-storage.md#the-playscene-check), or an editable Reframed `.playscene.zip` / `.playscene.json` package ([`reframed-playscene-format.js`](../../web/petz/reframed-playscene-format.js)) | Playscenes (`Resource\Area`) | At once: Go To > Custom Scenes lists it |
+| A Petz 5 pet (`.pet` or `.pet.json`, [`reframed-pet-save.js`](../../web/petz/reframed-pet-save.js)) that passes the strict pet reader | Petz (the game's pet storage) | During play |
+| A Petz 4 or Petz 3 pet (`.pet` or `.pet.json`), a Petz II pet, a Catz 1.0 cat (`.cat`), a Dogz 1.0 dog (`dogz.ini`, with its `saved.lnz`) | Petz | At once: the game's own import for that game, with its own questions |
+| A 256-colour palette: a Reframed `.palette.json` file ([`browser-palette-file.js`](../../web/shared/browser-palette-file.js)), an uncompressed 8-bit 256-colour Windows `.bmp`, or a 768/772-byte Adobe `.act` table | Palettes | During play (Petz, Oddballz and Babyz) |
+| A custom breed (`.cat`, `.dog`, `.breed.json`, `.breed.zip`, [`reframed-breed-format.js`](../../web/petz/reframed-breed-format.js)), toy or garment (`.toy`, `.clo`, `.toy.json`, `.clo.json`, `.toy.zip`, `.clo.zip`, [`reframed-item-format.js`](../../web/petz/reframed-item-format.js)), or voice pack (`.pzsound`, `.voice.zip`, `.voice.json`, [`reframed-voice-format.js`](../../web/petz/reframed-voice-format.js)) | Breeds, Toyz, Clothes or Sounds | During play |
 
 A song is stored as a cleaned WAV: the same samples under the plain 44-byte header
 the game's own songs have, without the extra chunks editors add. **Download** gives

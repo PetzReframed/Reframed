@@ -71,7 +71,7 @@ class StrayRace(Exception):
     """The walk-in strays were admitted before the steering hook was installed."""
 
 
-def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=False, screenshot=None, mostly_flealess=False):
+def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=False, screenshot=None, mostly_flealess=False, destination='Family Room'):
     """after(page, poll, tick, clothing), if given, runs in the Family Room once the adoption is
     saved, before the context closes; its result is reported as 'after'."""
     # The pet's name is the role 'adopted' (tests/petz/test-pets.js); it is typed with a '/' the edit filter drops.
@@ -168,9 +168,13 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
             state = page.evaluate(snapshot)
             if state['error'] or errors:
                 raise RuntimeError(state['error'] or '\n'.join(errors))
-            if native(page, f"R=>String.fromCharCode(...{WORLD}.global66a820.field32a.slice(0,11))") == 'Family Room':
-                break
+            area_now = native(page, f"R=>{{const b={WORLD}.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}}")
             dialog = page.locator('[role=dialog][data-native-dialog-id]')
+            if destination == 'Adoption Center':
+                if adopted is not None and not dialog.count() and native(page, f"R=>{WORLD}.global66aa04") == 1 and native(page, slots) == [None, None]:
+                    break
+            elif area_now == destination:
+                break
             if dialog.count():
                 identity = dialog.last.get_attribute('data-native-dialog-id')
                 heading = page.locator('[role=dialog] [data-native-control-id="1108"]').last.text_content() if identity == '163' else ''
@@ -195,6 +199,11 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
                     assert page.locator('[role=dialog] [data-native-control-id="1102"]').last.input_value() == NAME
                     page.locator('[role=dialog] [data-native-control-id="1"]').last.click()
                     page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=30000); check_dialog_geometry(page, 164)
+                    room_select = page.locator('[role=dialog][data-native-dialog-id="164"] [data-adoption-destination-select]')
+                    room_options = room_select.evaluate('s=>({value:s.value,options:[...s.options].map(o=>o.value)})')
+                    assert room_options['value'] == 'Family Room' and destination in room_options['options'] and 'Adoption Center' in room_options['options'] and 'Nursery' not in room_options['options'], room_options
+                    if destination != 'Family Room':
+                        room_select.select_option(destination)
                     pledge = page.evaluate("()=>[...document.querySelectorAll('[role=dialog][data-native-dialog-id=\"164\"] [data-native-control-id]')].map(e=>e.textContent)")
                     assert any(f'I promise to give {NAME}, my' in line for line in pledge) and any(f'{NAME} the ' in line for line in pledge), pledge
                     page.locator('[role=dialog][data-native-dialog-id="164"] [data-native-control-id="1"]').click()
@@ -205,9 +214,13 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
             page.wait_for_timeout(100)
         assert adopted is not None, 'Original naming dialog was not shown for ' + breed
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 20)
-        result = native(page, f"""R=>{{const w={WORLD},rows=w.global66aa04,c=w.global66ab54?.execution,name=p=>p?String.fromCharCode(...p.execution.field3696.slice(0,p.execution.field3696.indexOf(0))):null;
-            return{{area:String.fromCharCode(...w.global66a820.field32a.slice(0,11)),rows,caseSlots:c?[name(c.field3d98.fieldc),name(c.field3da8.fieldc)]:null}};}}""")
-        assert result['area'] == 'Family Room' and result['rows'] == 1 and NAME in (result['caseSlots'] or []), result
+        result = native(page, f"""R=>{{const w={WORLD},b=w.global66a820.field32a,rows=w.global66aa04,c=w.global66ab54?.execution,a=w.global66aacc?.execution,name=p=>p?String.fromCharCode(...p.execution.field3696.slice(0,p.execution.field3696.indexOf(0))):null;
+            return{{area:String.fromCharCode(...b.slice(0,b.indexOf(0))),rows,caseSlots:c?[name(c.field3d98.fieldc),name(c.field3da8.fieldc)]:null,shelterSlots:a?[name(a.field3cf0),name(a.field3d00)]:null}};}}""")
+        if destination == 'Adoption Center':
+            assert result['area'] == 'Adoption Center' and result['rows'] == 1 and result['shelterSlots'] == [None, None], result
+        else:
+            assert result['area'] == destination and result['rows'] == 1 and NAME in (result['caseSlots'] or []), result
+        assert page.evaluate("()=>localStorage.getItem('petz-port.adoption-room')") == (None if destination == 'Family Room' else destination)
         heads = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>{let s='';for(const b of f.bytes)s+=String.fromCharCode(b);return{name:f.name,size:f.bytes.length,encoded:btoa(s)};});}finally{store.close();}}")
         assert [h['name'] for h in heads] == [NAME + '.pet'], [h['name'] for h in heads]
         editor = inspect_with_editor(heads[0]['encoded'])
@@ -234,6 +247,7 @@ def main():
     group.add_argument('--clothed', action='store_true', help='the five clothed breeds, then a clothed stray')
     parser.add_argument('--worker', action='store_true', help='the default worker runtime instead of ?runtime=main')
     parser.add_argument('--random-name', action='store_true', help='click the adoption dice before testing manual name editing')
+    parser.add_argument('--destination', default='Family Room', help='destination room chosen on the Adoption Pledge certificate')
     args = parser.parse_args()
     cases = ([(b, None) for b in CLOTHED] + [('Scottie', 'Scottie')] if args.clothed
              else [(args.stray, args.stray)] if args.stray else [(args.breed, None)])
@@ -252,7 +266,7 @@ def main():
                 for breed, stray in cases:
                     for attempt in range(4):
                         try:
-                            print(json.dumps(adopt(browser, origin, breed, stray, args.worker, random_name=args.random_name, mostly_flealess=args.mostly_flealess)), flush=True); break
+                            print(json.dumps(adopt(browser, origin, breed, stray, args.worker, random_name=args.random_name, mostly_flealess=args.mostly_flealess, destination=args.destination)), flush=True); break
                         except StrayRace:
                             if attempt == 3: raise
                             print(json.dumps({'breed': breed, 'strayRace': attempt + 1}), flush=True)

@@ -9,7 +9,13 @@ The delivery requirement is original-game compatibility for `.pet`, `.dog`
 and `.cat`, including supported files exported back to Petz 5. Other asset
 formats and internal code may be modernized under the
 [asset conversion policy](../../setup/assets-and-running.md#asset-conversion-policy).
-The browser game loads and saves `.pet`, `.dog` and `.cat` files directly; the `/pets` inspector sections below describe the standalone read-only inspection and copy-only patching tools.
+The browser game loads and saves `.pet`, `.dog` and `.cat` files directly, and also accepts and exports structured JSON and flat ZIP counterparts (`.pet.json`, `.breed.json`, `.breed.zip`, `.toy.json`, `.clo.json`, `.toy.zip` and `.clo.zip`) that compile back into Petz 5 and Petz 4 files. The `/pets` inspector sections below describe the standalone read-only inspection and copy-only patching tools.
+
+## Editable Reframed pet, breed and item formats
+
+- **Pet saves** (`reframed-pet-save-v1`, [reframed-pet-save.js](../../../web/petz/reframed-pet-save.js)). `.pet.json` decompiles Petz 5 (`0x0acb0003`) and Petz 3/4 (`0x0acb0002`) `.pet` files into UTF-8 JSON with `header`, `variationSeed`, named `brains`, `savedColors`, `appearance` (`adultLnz`, deduplicated `juvenileLnz`, sparse `clothes`), `bio` (`sex`, `spayed`, `dependent`, `pregnant`) and `profile` text fields, while packing remaining binary state and portrait DIB spans with extended PackBits RLE ([reframed-byte-rle.js](../../../web/shared/reframed-byte-rle.js)). `compileReframedPetToBinary` recomputes both the payload (`0x31e`) and header (`0x31c`) 16-bit checksums and targets `source`, `petz5`, `petz5-retail` or `petz4` through [browser-export-target.js](../../../web/petz/browser-export-target.js). Accepted in File Manager, Petz Player and Image Maker.
+- **Custom breeds** (`reframed-breed-v1`, [reframed-breed-format.js](../../../web/petz/reframed-breed-format.js)). `.breed.json` (plus `.cat.json`, `.dog.json`, `.pig.json`, `.bunny.json`) and `.breed.zip` store `breed.json` metadata (`species`, `parent`, `id`, `breedName`, `petName`, `listedName`, optional `palette`) alongside only the `LNZ`, `TXT`, `BMP`, `SPR`, `WAV`/`FLAC`, `SCP`, `BDT` and `BHD` resources that differ from the stock parent module. `compileReframedBreedToPe` rebuilds Petz 5 or Petz 4 `.cat` and `.dog` PE32 DLLs.
+- **Custom toys and clothes** (`reframed-item-v1`, [reframed-item-format.js](../../../web/petz/reframed-item-format.js)). `.toy.json`, `.clo.json`, `.toy.zip` and `.clo.zip` store `item.json` metadata and edited resources without PE32 headers, and `compileReframedItemToPe` compiles them back to Petz 5 or Petz 4 `.toy` and `.clo` PE32 DLLs.
 
 ## Original save inspector
 

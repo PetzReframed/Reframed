@@ -64,7 +64,7 @@ def run(browser,origin,runtime):
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0
   row=native(page,CASE_ROW,"Jack O'Lantern.toy")
   for _ in range(3):
@@ -84,7 +84,7 @@ def run(browser,origin,runtime):
   page.screenshot(path=str(ROOT/f'local/jack-o-lantern-{runtime}-use.png'))
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
-   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+   current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   restored=toy();assert restored['id']==before['id']and restored['module']==before['module'];assert not restored['held'];result['restored']=restored;resting()
   pickup();move(750,430);wait(15);assert toy()['group']=='GrabbedA' and toy()['grabable']==1;drop(750,430);resting()
   request_close(page);until=time.monotonic()+180

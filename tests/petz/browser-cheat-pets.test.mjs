@@ -39,11 +39,13 @@ test('needs and heal use actual shared native setters while retaining other trai
  f.values[3].field4=40;f.values[5].field4=30;f.api.apply({action:'heal',petId:f.id()});assert.equal(f.values[3].field4,0,'sickness is biorhythm 3');assert.equal(f.values[5].field4,30,'fleas stay');assert.deepEqual(f.heap.diagnostics(),before);
 });
 test('growth applies native geometry and caches it only after successful rebuild',()=>{
- const f=fixture();f.api.apply({action:'set-age',petId:f.id(),value:100});assert.equal(f.values[8].field4,100);assert.equal(f.actor.execution.field3e44,100);assert.deepEqual(f.events,['blend','geometry','appearance']);
+ const f=fixture();assert.deepEqual([f.api.snapshot()[0].ageMin,f.api.snapshot()[0].ageMax],[6,100]);
+ f.api.apply({action:'set-age',petId:f.id(),value:6});assert.equal(f.values[8].field4,6);assert.equal(f.actor.execution.field3e44,6);
+ f.events.length=0;f.api.apply({action:'set-age',petId:f.id(),value:100});assert.equal(f.values[8].field4,100);assert.equal(f.actor.execution.field3e44,100);assert.deepEqual(f.events,['blend','geometry','appearance']);
  f.world.reloadPetBallzGeometry=()=>{throw Error('geometry failure');};assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value:12}),/geometry failure/);assert.equal(f.actor.execution.field3e44,100,'ordinary next update can retry rebuild');
 });
-test('growth rejects invalid units and dependent/pregnant owners before any mutation',()=>{
- const f=fixture();for(const value of[-1,101,NaN,Infinity,'12',1.5,undefined])assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value}),/whole number/);
+test('growth rejects newborn and invalid units and dependent/pregnant owners before any mutation',()=>{
+ const f=fixture();for(const value of[-1,0,5,101,NaN,Infinity,'12',1.5,undefined])assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value}),/whole number from 6 to 100/);
  for(const flag of['flag5bbb2','field5bb90']){f.info[flag]=flag==='field5bb90'?f.alloc(4):1;assert.equal(f.api.snapshot()[0].canSetAge,false);assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value:12}),/cannot be changed/);f.info[flag]=0;}
  assert.equal(f.values[8].field4,60);assert.deepEqual(f.events,[]);
 });

@@ -145,7 +145,7 @@ class Game:
         assert ('worker' if application_worker(self.page) else 'main') == runtime
         self.adopted = adopt(self.page, self.poll, self.tick, pet) if pet else None
         # With a pet the game is in the Family Room and the Case travels; without one the Adoption Center's Go To does.
-        travel(self.page, self.poll, self.tick, *(('global66ab54', 0x3ca4) if pet else ('global66aacc', 0x3c90)), 'Salon')
+        travel(self.page, self.poll, self.tick, *(('global66ab54', 0x3ca4)), 'Salon')
         self.wait(40); assert native(self.page, AREA) == 'Salon'
         self.edit = self.page.locator('[data-closet-filter-field=true] input')
         self.select = self.page.locator('[data-closet-filter-kind=true] select')

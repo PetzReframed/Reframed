@@ -205,9 +205,10 @@ export function rasterNativeLine({ color, leftColor = null, rightColor = null, o
   if (!geometry) return null;
   if (source !== null) {
     validateTextureSource(source);
-    if (geometry.width > TILE_SIZE || geometry.height > TILE_SIZE) {
+    const surfaceWidth = source.surfaceWidth ?? TILE_SIZE, surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+    if (geometry.width > surfaceWidth || geometry.height > surfaceHeight) {
       if (options.skipOversizedTexture) return null;
-      throw new Error("Native line texture window cannot fit inside the 256-pixel tile.");
+      throw new Error("Native line texture window cannot fit inside the native tile.");
     }
   }
   return { ...fillQuad(geometry, material, source),
@@ -217,14 +218,22 @@ export function rasterNativeLine({ color, leftColor = null, rightColor = null, o
 // A filled quadrilateral given by its four corners, with a line's colors, outline modes and fuzz, placed in the
 // coordinates of its corners. Babyz fills the faces of [Polygons] so (DoDrawPolygon). Petz 5 has no faces.
 export function rasterNativeQuad({ vertices, color, leftColor = null, rightColor = null, outline = -2, lookup,
-  fuzz = 0 }) {
+  fuzz = 0, source = null, skipOversizedTexture = false }) {
   const material = lineMaterial({ color, leftColor, rightColor, outline, lookup });
   if (!Array.isArray(vertices) || vertices.length !== 4) throw new Error("A native quadrilateral requires four corners.");
   validateEndpoints(vertices[0], vertices[1]);
   validateEndpoints(vertices[2], vertices[3]);
   const geometry = quadGeometry(vertices.map(({ x, y }) => ({ x, y })), fuzzLevel(fuzz));
   if (!geometry) return null;
-  return { ...fillQuad(geometry, material, null), offsetX: geometry.left, offsetY: geometry.top };
+  if (source !== null) {
+    validateTextureSource(source);
+    const surfaceWidth = source.surfaceWidth ?? TILE_SIZE, surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+    if (geometry.width > surfaceWidth || geometry.height > surfaceHeight) {
+      if (skipOversizedTexture) return null;
+      throw new Error("Native line texture window cannot fit inside the native tile.");
+    }
+  }
+  return { ...fillQuad(geometry, material, source), offsetX: geometry.left, offsetY: geometry.top };
 }
 
 // Fills each row between the quadrilateral's edges, walked from its last corner back to its first.
@@ -232,7 +241,8 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
   const { width, height, fuzz } = geometry;
   let placement = null;
   if (source !== null) {
-    placement = { x: Math.trunc((TILE_SIZE - width) / 2), y: Math.trunc((TILE_SIZE - height) / 2),
+    const surfaceWidth = source.surfaceWidth ?? TILE_SIZE, surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+    placement = { x: Math.trunc((surfaceWidth - width) / 2), y: Math.trunc((surfaceHeight - height) / 2),
       width, height };
   }
   const vertices = geometry.vertices.map(point => ({ x: point.x - geometry.left, y: point.y - geometry.top }));

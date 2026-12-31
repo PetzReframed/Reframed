@@ -32,6 +32,7 @@ SELECTIONS = (
     "tests.babyz.test_house_appearance",
     "tests.babyz.test_food_reactions",
     "tests.babyz.test_nursery_crib",
+    "tests.babyz.test_restored_toys",
     "tests.babyz.test_room_toys",
     "tests.babyz.test_picture_books",
     "tests.babyz.test_garden",

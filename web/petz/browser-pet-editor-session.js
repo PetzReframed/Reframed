@@ -1,6 +1,7 @@
 import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {portablePetHex} from './browser-hex-options.js';
 import {readPetHexFile,writePetHexFile} from './pet-hex-file.js';
+import {compileReframedPetToBinary,decompilePetSaveToReframedBytes,isReframedPetSaveBytes} from './reframed-pet-save.js';
 // Tools > Editor (port addition): what the page does when the player opens a pet in the editor, when the player puts
 // the edited copy back into the game, and when the player goes back. The port's menus and windows never pause the game;
 // the editor is the one exception, by design: it works on the pet's saved file, so the game is first paused and saved,
@@ -66,7 +67,9 @@ export function createBrowserPetEditorSession({application,save,mount,cover,conf
    if(saved.cancelled)throw refusal('saveCancelled');
    // Keep the same appearance for every download, including recovery after the game closes.
    const {hex,...file}=await pet(request);
-   const forDownload=bytes=>hex===undefined?bytes:writePetHexFile(bytes,hex);
+   const forDownload=bytes=>hex===undefined?bytes:isReframedPetSaveBytes(bytes)
+    ?decompilePetSaveToReframedBytes(writePetHexFile(compileReframedPetToBinary(bytes),hex))
+    :writePetHexFile(bytes,hex);
    const downloadCopy=({name,bytes})=>download({name,bytes:forDownload(bytes)});
    try{editor=await mount({...file,source:request.source,download:downloadCopy,onBack:back,onPutBack:putBack});}
    catch(cause){throw refusal('window',{message:String(cause?.message??cause)});}

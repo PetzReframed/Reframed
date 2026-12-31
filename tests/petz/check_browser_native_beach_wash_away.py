@@ -99,7 +99,7 @@ def run(browser, origin, runtime, evidence_dir, toy):
     try:
         page,errors,poll,tick = start(context,origin,runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
-        travel(page,poll,tick,'global66aacc',0x3c90,'Beach')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Beach')
         assert native(page,AREA) == 'Beach'
         native(page,INSTALL)
         initial = native(page,STATE)
@@ -246,7 +246,7 @@ def run(browser, origin, runtime, evidence_dir, toy):
         page.reload(wait_until='domcontentloaded')
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        if native(page,AREA)!='Beach':travel(page,poll,tick,'global66aacc',0x3c90,'Beach')
+        if native(page,AREA)!='Beach':travel(page,poll,tick,'global66ab54', 0x3ca4,'Beach')
         restored=native(page,STATE)
         save('after-refresh',restored=restored)
         if toy=='bone':

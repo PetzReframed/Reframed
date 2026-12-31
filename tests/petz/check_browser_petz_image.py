@@ -168,7 +168,20 @@ def run_check(out_dir: Path | None = None) -> None:
                     assert page.locator('#download').is_disabled()
                     assert page.locator('#preset').is_disabled()
                     assert page.locator('#view').is_disabled()
-                    assert page.locator('#babyz-clothes').is_hidden()
+                    assert page.locator('#babyz-clothes').count() == 0
+                    if chooser_on:
+                        page.wait_for_function(
+                            "() => document.getElementById('scene-items-title')?.textContent === 'Scene items'",
+                            timeout=10000,
+                        )
+                        assert page.locator('#status').inner_text() == 'No item selected'
+                    else:
+                        assert page.locator('#scene-items-title').inner_text() == 'Your pets'
+                        assert page.locator('#status').inner_text() == 'No pet selected'
+                    assert page.locator('input[name="scale"][value="1"]').is_checked()
+                    assert page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert page.locator('#speed-preset').input_value() == 'petz4'
+                    assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
 
                     # Load the first built test pet and wait for default preset preview.
                     page.locator('#pet').set_input_files(str(cat_path))
@@ -196,10 +209,10 @@ def run_check(out_dir: Path | None = None) -> None:
                     gif_path = root / gif_dl.suggested_filename
                     gif_dl.save_as(str(gif_path))
                     width, height, frames = count_gif_frames(gif_path.read_bytes())
-                    assert (width, height) == (native_w * 2, native_h * 2), ((width, height), (native_w, native_h))
+                    assert (width, height) == (native_w, native_h), ((width, height), (native_w, native_h))
                     assert frames >= 40, frames
 
-                    # Download PNG of the current frame.
+                    # Download PNG of the current frame at default 1x scale, then verify 2x scaling.
                     page.locator('input[name="format"][value="png"]').check()
                     assert page.locator('#download').inner_text() == 'Download PNG'
                     with page.expect_download(timeout=30000) as dl_png:
@@ -208,7 +221,15 @@ def run_check(out_dir: Path | None = None) -> None:
                     assert png_dl.suggested_filename.endswith('.png'), png_dl.suggested_filename
                     png_path = root / png_dl.suggested_filename
                     png_dl.save_as(str(png_path))
-                    assert read_png_dimensions(png_path.read_bytes()) == (native_w * 2, native_h * 2)
+                    assert read_png_dimensions(png_path.read_bytes()) == (native_w, native_h)
+
+                    page.locator('input[name="scale"][value="2"]').check()
+                    with page.expect_download(timeout=30000) as dl_png2:
+                        page.locator('#download').click()
+                    png2_path = root / 'scaled-2x.png'
+                    dl_png2.value.save_as(str(png2_path))
+                    assert read_png_dimensions(png2_path.read_bytes()) == (native_w * 2, native_h * 2)
+                    page.locator('input[name="scale"][value="1"]').check()
 
                     # Download JPEG XL of the current frame.
                     page.locator('input[name="format"][value="jxl"]').check()
@@ -406,6 +427,177 @@ def run_check(out_dir: Path | None = None) -> None:
                         timeout=15000,
                     )
 
+                    # Verify Cut frame, Undo cut, and Restore all controls work immediately without re-rendering errors.
+                    before_cut_text = page.locator('#frame-counter').inner_text()
+                    page.locator('#cut-frame').click()
+                    after_cut_text = page.locator('#frame-counter').inner_text()
+                    assert '(1 cut)' in after_cut_text and after_cut_text != before_cut_text, (before_cut_text, after_cut_text)
+                    assert page.locator('#undo-cut').is_visible()
+                    page.locator('#undo-cut').click()
+                    assert '(1 cut)' not in page.locator('#frame-counter').inner_text()
+                    page.locator('#cut-frame').click()
+                    assert page.locator('#restore-cuts').is_visible()
+                    page.locator('#restore-cuts').click()
+                    assert '(1 cut)' not in page.locator('#frame-counter').inner_text()
+
+                    # Verify 2-pet linked interaction mode links the loaded cat and dog, resets spacing across actions,
+                    # supports solo playback of 2-pet clips, keeps clips when unlinked into All clips, and relinks cleanly.
+                    page.locator('input[name="clipMode"][value="paired"]').check()
+                    page.wait_for_function(
+                        "() => !document.getElementById('paired-picker').hidden && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    assert page.locator('#paired-action').input_value() == 'wrestle-tumble'
+                    assert 'Initiator' in page.locator('#paired-hint').inner_text()
+                    partner_val = page.locator('#paired-partner').input_value()
+                    assert partner_val, 'Expected linked partner id'
+                    page.locator('#paired-swap').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-hint').textContent.includes('Responder') && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    page.locator('#paired-spacing').fill('40')
+                    page.locator('#paired-spacing').dispatch_event('input')
+                    assert page.locator('#paired-spacing-value').inner_text() == '+40 px'
+                    page.locator('#paired-action').select_option('groom')
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-action').value === 'groom' && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    assert page.locator('#paired-spacing').input_value() == '0'
+                    assert page.locator('#paired-spacing-value').inner_text() == '0 px'
+                    # Switch partner to Alone (no partner) to play the 2-pet clip solo, then relink to the partner.
+                    page.locator('#paired-partner').select_option('')
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-hint').textContent.includes('Playing solo') && document.getElementById('paired-spacing-row').hidden && !document.getElementById('download').disabled",
+                        timeout=30000,
+                    )
+                    page.locator('#paired-partner').select_option(partner_val)
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-hint').textContent.includes('with ') && !document.getElementById('paired-spacing-row').hidden && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    # Unlink keeps the clip in All clips so it stays playable alone, and switching back relinks cleanly.
+                    page.locator('#paired-unlink').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-picker').hidden && document.querySelector('input[name=\"clipMode\"][value=\"all\"]').checked && !document.getElementById('download').disabled",
+                        timeout=20000,
+                    )
+                    page.locator('input[name="clipMode"][value="paired"]').check()
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-hint').textContent.includes('with ') && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    page.locator('#paired-unlink').click()
+                    page.wait_for_function("() => document.getElementById('paired-picker').hidden && !document.getElementById('download').disabled", timeout=20000)
+
+                    # Verify multi-step GIF chains: add a second step with different action, repeat and end hold,
+                    # confirm total frame count expands, round-trip via Export/Import pose JSON, and export chained GIF.
+                    page.locator('#background').select_option('transparent')
+                    page.locator('#pet-list .pet-remove').nth(1).click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#pet-list li').length === 1 && !document.getElementById('download').disabled",
+                        timeout=20000,
+                    )
+                    page.locator('input[name="clipMode"][value="preset"]').check()
+                    page.locator('#preset').select_option('sit')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=20000,
+                    )
+                    step1_frames = page.evaluate("""() => {
+                        const m = document.getElementById('dimensions').textContent.match(/(\\d+)\\s+frames/);
+                        return m ? Number(m[1]) : 0;
+                    }""")
+                    assert step1_frames >= 1, step1_frames
+                    page.locator('#chain-add-step').click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=25000,
+                    )
+                    page.locator('#preset').select_option('walk')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=25000,
+                    )
+                    page.locator('#chain-settings summary').click()
+                    page.locator('#step-repeat').fill('2')
+                    page.locator('#step-repeat').dispatch_event('change')
+                    page.locator('#step-hold-end').fill('5')
+                    page.locator('#step-hold-end').dispatch_event('change')
+                    chained_frames = page.evaluate("""() => {
+                        const m = document.getElementById('dimensions').textContent.match(/(\\d+)\\s+frames/);
+                        return m ? Number(m[1]) : 0;
+                    }""")
+                    assert chained_frames > step1_frames + 20, (step1_frames, chained_frames)
+                    assert 'Step ' in page.locator('#frame-counter').inner_text()
+
+                    # Verify Engine Petz 4 / Petz 5 toggle updates playback readout, Speed preset, and Pose JSON round-trip.
+                    page.locator('input[name="engineSpeed"][value="5"]').check()
+                    assert page.locator('#delay-value').inner_text() == '20 fps (50 ms)'
+                    assert page.locator('#speed-preset').input_value() == '5'
+                    page.locator('input[name="engineSpeed"][value="4"]').check()
+                    assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
+                    assert page.locator('#speed-preset').input_value() == 'petz4'
+
+                    page.locator('input[name="format"][value="gif"]').check()
+                    with page.expect_download(timeout=30000) as dl_chain_gif:
+                        page.locator('#download').click()
+                    chain_gif_dl = dl_chain_gif.value
+                    assert '-chain-2steps.gif' in chain_gif_dl.suggested_filename, chain_gif_dl.suggested_filename
+                    chain_gif_path = root / chain_gif_dl.suggested_filename
+                    chain_gif_dl.save_as(str(chain_gif_path))
+                    _, _, encoded_chain_frames = count_gif_frames(chain_gif_path.read_bytes())
+                    assert encoded_chain_frames == chained_frames, (encoded_chain_frames, chained_frames)
+
+                    # Verify Export pose JSON downloads a full multi-step chain preset and Import pose JSON restores all steps.
+                    with page.expect_download(timeout=20000) as dl_pose:
+                        page.locator('#export-pose-json').click()
+                    pose_dl = dl_pose.value
+                    assert pose_dl.suggested_filename.endswith('-pose.json'), pose_dl.suggested_filename
+                    pose_path = root / pose_dl.suggested_filename
+                    pose_dl.save_as(str(pose_path))
+                    pose_text = pose_path.read_text(encoding='utf-8')
+                    assert '"reframed.image-maker.pose.v1"' in pose_text and '"chain"' in pose_text, pose_text[:180]
+                    page.locator('input[name="engineSpeed"][value="5"]').check()
+                    assert page.locator('#delay-value').inner_text() == '20 fps (50 ms)'
+                    page.locator('#chain-clear').click()
+                    page.wait_for_function("() => document.getElementById('chain-step-list').hidden && !document.getElementById('download').disabled", timeout=20000)
+                    page.locator('#view').select_option('back')
+                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=20000)
+                    page.locator('#import-pose-json').set_input_files(str(pose_path))
+                    page.wait_for_function(
+                        "() => document.getElementById('pose-json-status').textContent.includes('Loaded ') && document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    assert page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
+                    page.locator('#duplicate-pet').click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#pet-list li').length === 2 && document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+
+                    # Verify phone viewport layout: Export pose JSON and Import pose JSON... match width and height
+                    # without horizontal page overflow, then restore the default desktop viewport.
+                    orig_viewport = page.viewport_size or {'width': 1280, 'height': 720}
+                    page.set_viewport_size({'width': 390, 'height': 844})
+                    pose_metrics = page.evaluate("""() => {
+                        const exp = document.getElementById('export-pose-json').getBoundingClientRect();
+                        const imp = document.querySelector('.pose-json-actions .button').getBoundingClientRect();
+                        const doc = document.documentElement;
+                        return {
+                            expW: exp.width, expH: exp.height, expTop: exp.top,
+                            impW: imp.width, impH: imp.height, impTop: imp.top,
+                            scrollW: doc.scrollWidth, clientW: doc.clientWidth,
+                        };
+                    }""")
+                    assert abs(pose_metrics['expW'] - pose_metrics['impW']) < 0.5, pose_metrics
+                    assert abs(pose_metrics['expH'] - pose_metrics['impH']) < 0.5, pose_metrics
+                    assert abs(pose_metrics['expTop'] - pose_metrics['impTop']) < 0.5, pose_metrics
+                    assert pose_metrics['scrollW'] <= pose_metrics['clientW'], pose_metrics
+                    page.set_viewport_size(orig_viewport)
+
                     # Compose a mixed scene from the built-in catalog: Petz stock breed + Petz toy,
                     # plus Oddballz creature/toy and clothed Babyz baby when their bundles are present.
                     page.locator('#clear-pets').click()
@@ -425,6 +617,71 @@ def run_check(out_dir: Path | None = None) -> None:
                     )
                     assert page.locator('#hex').is_visible()
                     assert page.locator('#clothes').is_visible()
+                    assert page.locator('#connected-toy-panel').is_visible()
+
+                    # Connect a recommended toy to an item-needing Petz animation clip and verify pose JSON round-trip.
+                    pet_title = page.evaluate("() => document.querySelector('#pet-list .pet-select')?.title || ''")
+                    is_cat_tab = '(cat)' in pet_title.lower()
+                    item_clip = '313' if is_cat_tab else '371'
+                    page.locator('input[name="clipMode"][value="all"]').check()
+                    page.locator('#clip-list').select_option(item_clip)
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && document.getElementById('connected-toy-panel').classList.contains('has-hint')",
+                        timeout=30000,
+                    )
+                    bare_clip_sig = page.evaluate(
+                        """() => {
+                            const c = document.getElementById('canvas');
+                            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                            let h = 2166136261 >>> 0;
+                            for (let i = 0; i < d.length; i += 16) h = Math.imul(h ^ d[i], 16777619) >>> 0;
+                            return `${c.width}x${c.height}:${h}`;
+                        }"""
+                    )
+                    page.locator('#connected-toy-panel summary').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('connected-toy-select').options.length > 5 && !document.getElementById('connected-toy-quick').disabled",
+                        timeout=30000,
+                    )
+                    page.locator('#connected-toy-quick').click()
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('connected-toy-options').hidden && document.getElementById('connected-toy-select').value !== ''",
+                        timeout=30000,
+                    )
+                    connected_toy_val = page.evaluate("() => document.getElementById('connected-toy-select').value")
+                    assert connected_toy_val
+                    connected_clip_sig = page.evaluate(
+                        """() => {
+                            const c = document.getElementById('canvas');
+                            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                            let h = 2166136261 >>> 0;
+                            for (let i = 0; i < d.length; i += 16) h = Math.imul(h ^ d[i], 16777619) >>> 0;
+                            return `${c.width}x${c.height}:${h}`;
+                        }"""
+                    )
+                    assert connected_clip_sig != bare_clip_sig, (connected_clip_sig, bare_clip_sig)
+
+                    with page.expect_download(timeout=15000) as dl_conn_pose:
+                        page.locator('#export-pose-json').click()
+                    conn_pose_path = root / ('conn-' + dl_conn_pose.value.suggested_filename)
+                    dl_conn_pose.value.save_as(str(conn_pose_path))
+                    conn_pose_obj = json.loads(conn_pose_path.read_text(encoding='utf-8'))
+                    assert conn_pose_obj['animationPreset']['connectedToy']['toyId'] == connected_toy_val
+
+                    page.locator('#connected-toy-clear').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('connected-toy-select').value === '' && !document.getElementById('download').disabled",
+                        timeout=30000,
+                    )
+                    page.locator('#import-pose-json').set_input_files(str(conn_pose_path))
+                    page.wait_for_function(
+                        "(expected) => document.getElementById('connected-toy-select').value === expected && !document.getElementById('download').disabled",
+                        arg=connected_toy_val,
+                        timeout=30000,
+                    )
+                    page.locator('#connected-toy-clear').click()
+                    page.locator('input[name="clipMode"][value="preset"]').check()
+                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=30000)
 
                     page.locator('#catalog-kind').select_option('toy')
                     page.wait_for_function(
@@ -434,12 +691,40 @@ def run_check(out_dir: Path | None = None) -> None:
                     page.locator('#add-catalog').click()
                     expected_tabs += 1
                     page.wait_for_function(
-                        "(n) => document.querySelectorAll('#pet-list li').length === n && !document.getElementById('download').disabled",
+                        """(n) => {
+                            const tabs = [...document.querySelectorAll('#pet-list .pet-tab-name')];
+                            return tabs.length === n &&
+                                tabs.every(el => !el.textContent.endsWith('…') && !el.textContent.includes('(!)')) &&
+                                !document.getElementById('download').disabled;
+                        }""",
                         arg=expected_tabs,
                         timeout=30000,
                     )
-                    assert page.locator('#hex').is_hidden()
+                    assert page.locator('#hex').is_visible()
+                    assert page.locator('#item-palette').is_visible()
+                    assert page.locator('#hex-breed-row').is_hidden()
+                    assert page.locator('#hex-palette-row').is_hidden()
+                    assert page.locator('#hex-palette-select-row').is_hidden()
+                    assert page.locator('#hex-textures-row').is_hidden()
                     assert page.locator('#clothes').is_hidden()
+                    assert page.locator('#connected-toy-panel').is_hidden()
+
+                    if page.locator('#catalog-item option[value="rez3d:DIRT"]').count() > 0:
+                        page.locator('#catalog-item').select_option('rez3d:DIRT')
+                        page.locator('#add-catalog').click()
+                        expected_tabs += 1
+                        page.wait_for_function(
+                            """(n) => {
+                                const tabs = [...document.querySelectorAll('#pet-list .pet-tab-name')];
+                                return tabs.length === n &&
+                                    tabs.every(el => !el.textContent.endsWith('…') && !el.textContent.includes('(!)')) &&
+                                    !document.getElementById('download').disabled;
+                            }""",
+                            arg=expected_tabs,
+                            timeout=30000,
+                        )
+                        assert page.locator('#clothes').is_hidden()
+                        assert page.locator('#connected-toy-panel').is_hidden()
 
                     if oddballz_bundle is not None:
                         page.locator('#catalog-game').select_option('oddballz')
@@ -455,7 +740,15 @@ def run_check(out_dir: Path | None = None) -> None:
                             arg=expected_tabs,
                             timeout=30000,
                         )
-                        assert page.locator('#hex').is_hidden()
+                        assert page.locator('#item-palette').is_hidden()
+                        assert page.locator('#clothes').is_hidden()
+                        assert page.locator('#paired-mode-label').is_hidden()
+                        assert page.locator('#pet-scale-label').inner_text() == 'Creature size'
+                        assert page.locator('#hex').is_visible()
+                        assert page.locator('#hex-breed-row').is_hidden()
+                        assert page.locator('#hex-palette-row').is_visible()
+                        assert page.locator('#hex-palette-select-row').is_visible()
+                        assert page.locator('#hex-textures-row').is_visible()
 
                         page.locator('#catalog-kind').select_option('toy')
                         page.wait_for_function(
@@ -469,6 +762,7 @@ def run_check(out_dir: Path | None = None) -> None:
                             arg=expected_tabs,
                             timeout=30000,
                         )
+                        assert page.locator('#item-palette').is_visible()
 
                         page.locator('#background').select_option('playscene')
                         page.locator('#playscene').select_option('oddballz:PLAIN')
@@ -491,17 +785,50 @@ def run_check(out_dir: Path | None = None) -> None:
                             arg=expected_tabs,
                             timeout=45000,
                         )
-                        assert page.locator('#babyz-clothes').is_visible()
+                        assert page.locator('#clothes').is_visible()
+                        assert page.locator('#body-paint').is_visible()
+                        assert page.locator('#body-paint-scope').inner_text() == 'Default colors'
+                        assert page.locator('#paired-mode-label').is_hidden()
+                        assert page.locator('#pet-scale-label').inner_text() == 'Baby size'
+                        assert page.locator('#item-palette').is_hidden()
+                        assert page.locator('#hex').is_visible()
+                        assert page.locator('#hex-breed-row').is_hidden()
+                        assert page.locator('#hex-palette-row').is_visible()
+                        assert page.locator('#hex-palette-select-row').is_visible()
+                        assert page.locator('#hex-textures-row').is_visible()
+
+                        # Open unified Clothes drawer on Babyz and wear a hat and a onesie simultaneously.
+                        page.locator('#clothes summary').click()
                         page.wait_for_function(
-                            "() => !document.getElementById('babyz-clothing').disabled && document.getElementById('babyz-clothing').options.length >= 120",
+                            "() => document.querySelectorAll('#cloth-list .cloth-item').length >= 120 && !document.getElementById('cloth-cat-onesies').hidden",
                             timeout=30000,
                         )
-                        first_outfit = page.evaluate("() => document.getElementById('babyz-clothing').options[1].value")
-                        assert first_outfit
-                        page.locator('#babyz-clothes summary').click()
-                        page.locator('#babyz-clothing').select_option(first_outfit)
+                        page.locator('#cloth-category').select_option('hats')
                         page.wait_for_function(
-                            "() => !document.getElementById('download').disabled && !document.getElementById('babyz-clothing').disabled",
+                            "() => document.querySelectorAll('#cloth-list .cloth-item').length >= 5",
+                            timeout=10000,
+                        )
+                        page.locator('#cloth-list .cloth-item').first.click()
+                        page.wait_for_function(
+                            "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 1 && !document.getElementById('download').disabled",
+                            timeout=45000,
+                        )
+                        page.locator('#cloth-category').select_option('onesies')
+                        page.wait_for_function(
+                            "() => document.querySelectorAll('#cloth-list .cloth-item').length >= 5",
+                            timeout=10000,
+                        )
+                        page.locator('#cloth-list .cloth-item').first.click()
+                        page.wait_for_function(
+                            "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 2 && document.getElementById('clothes-scope').textContent === '2 worn' && !document.getElementById('download').disabled",
+                            timeout=45000,
+                        )
+
+                        # Verify Babyz Body paint recolors body parts cleanly.
+                        page.locator('#body-paint summary').click()
+                        page.locator('#paint-all-select').select_option('14')
+                        page.wait_for_function(
+                            "() => document.getElementById('body-paint-scope').textContent === 'All parts painted' && !document.getElementById('download').disabled",
                             timeout=45000,
                         )
 
@@ -529,6 +856,36 @@ def run_check(out_dir: Path | None = None) -> None:
                     mixed_path = root / ('mixed-' + mixed_dl.suggested_filename)
                     mixed_dl.save_as(str(mixed_path))
                     assert read_png_dimensions(mixed_path.read_bytes()) == (mixed_w, mixed_h)
+
+                    # Verify last-used GIF speed selection persists across reloads, and falls back to Petz 4 when cleared.
+                    page.locator('input[name="engineSpeed"][value="5"]').check()
+                    page.reload(wait_until='networkidle')
+                    assert page.locator('input[name="engineSpeed"][value="5"]').is_checked()
+                    assert page.locator('#speed-preset').input_value() == '5'
+                    assert page.locator('#delay-value').inner_text() == '20 fps (50 ms)'
+
+                    page.locator('#delay').fill('8')
+                    page.locator('#delay').dispatch_event('input')
+                    assert page.locator('#speed-preset').input_value() == 'custom'
+                    assert page.locator('#delay-value').inner_text() == '12.5 fps (80 ms)'
+                    page.reload(wait_until='networkidle')
+                    assert not page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert not page.locator('input[name="engineSpeed"][value="5"]').is_checked()
+                    assert page.locator('#delay').input_value() == '8'
+                    assert page.locator('#speed-preset').input_value() == 'custom'
+                    assert page.locator('#delay-value').inner_text() == '12.5 fps (80 ms)'
+
+                    page.locator('#speed-preset').select_option('petz4')
+                    page.reload(wait_until='networkidle')
+                    assert page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert page.locator('#speed-preset').input_value() == 'petz4'
+                    assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
+
+                    page.evaluate("() => localStorage.removeItem('reframed.image-maker.timing')")
+                    page.reload(wait_until='networkidle')
+                    assert page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert page.locator('#speed-preset').input_value() == 'petz4'
+                    assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
 
                     assert not errors, errors
                     print(

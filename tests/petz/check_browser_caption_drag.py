@@ -148,7 +148,7 @@ def run(browser, origin, runtime):
         page.locator('input[type=file]').set_input_files({'name': (names()['maleCat']+'.pet'), 'mimeType': 'application/octet-stream', 'buffer': pet_files('maleCat')['maleCat'].read_bytes()})
         page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         page.close(); page, errors, poll, tick = start(context, origin, runtime)
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         admit_native_case_pet(page, poll)
         if page.locator('[data-native-popup="true"]').count():
             page.mouse.click(1190, 890); poll("()=>document.querySelector('[data-native-popup=true]')===null")

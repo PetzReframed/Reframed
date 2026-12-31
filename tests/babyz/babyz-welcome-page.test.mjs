@@ -351,3 +351,29 @@ test("welcome-page.mjs has no static JSON-attribute imports so packaged WebViews
   assert.doesNotMatch(source, /from\s+["'][^"']*browser-intro-welcome\.js["']/);
   assert.doesNotMatch(source, /from\s+["'][^"']*ui-availability\.js["']/);
 });
+
+test("centers and fits Welcome inside the visible Babyz room area rather than overflowing below the house", async () => {
+  // Tall desktop browser window (1047 x 1277) where the 1024 x 768 room ends at y = 790.
+  const tall = makePage({width: 1047, height: 1277});
+  const roomBox = {left: 11, top: 22, right: 1035, bottom: 790, width: 1024, height: 768};
+  tall.house.querySelector = sel => sel.includes(".room-viewport") ? {getBoundingClientRect: () => roomBox} : null;
+  const welcomeTall = bindBabyzWelcome(tall.doc, {fetch: makeServer().fetch, warn() {}, load: sharedLoader});
+  assert.equal(await welcomeTall.open(), true);
+  const top = Number.parseFloat(tall.dialog.style.top);
+  const left = Number.parseFloat(tall.dialog.style.left);
+  const width = Number.parseFloat(tall.dialog.style.width);
+  const height = Number.parseFloat(tall.dialog.style.height);
+  assert.ok(top >= 22, `expected Welcome top (${top}) below toolbar (22)`);
+  assert.ok(top + height <= 790, `expected Welcome bottom (${top + height}) inside room bottom (790)`);
+  assert.ok(left >= 11 && left + width <= 1035, `expected Welcome horizontal bounds inside room`);
+
+  // Scaled-down room (696 x 522 at top 22..544 inside a 700 x 1100 browser window).
+  const compact = makePage({width: 700, height: 1100});
+  const compactBox = {left: 2, top: 22, right: 698, bottom: 544, width: 696, height: 522};
+  compact.house.querySelector = sel => sel.includes(".room-viewport") ? {getBoundingClientRect: () => compactBox} : null;
+  const welcomeCompact = bindBabyzWelcome(compact.doc, {fetch: makeServer().fetch, warn() {}, load: sharedLoader});
+  assert.equal(await welcomeCompact.open(), true);
+  const cTop = Number.parseFloat(compact.dialog.style.top);
+  const cHeight = Number.parseFloat(compact.dialog.style.height);
+  assert.ok(cTop >= 22 && cTop + cHeight <= 544, `expected compact Welcome (${cTop}..${cTop + cHeight}) inside 22..544`);
+});

@@ -8,8 +8,11 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 // DWORDs per definition. Scalar destination arrays are Int32Array. field8dc
 // contains live 0x14 records {field0:texture,field4:byte,field8:paintVector};
 // paintVector={field0:shared backing or Array of0x90 records,field4:count,field8:capacity}.
-// Texture pointers are field8cc.field0. Nonnegative indices address allocated
-// slots directly, irrespective of field8cc.field4. Paint texture is field34.
+// Texture pointers are field8cc.field0 with count field8cc.field4. Original
+// 46e5e0 indexes field8cc.field0 without checking null or count (see
+// petz/engine/bugs/original/texture-fixup-reads-past-the-texture-list.md).
+// Indices at or above the loaded texture count or backing clear to -1.
+// Paint texture is field34.
 //
 // copy(lnz,start,count) returns undefined. count<=0 skips copying AND texture
 // fixup, but always scans all fieldc definitions for morph maximum+1. The
@@ -46,11 +49,16 @@ export function createNativeLnzAddedBalls(world) {
     const total = (signed(lnz.fieldc) + signed(lnz.field8)) | 0;
     const rows = lnz.field8dc;
     const missingTexture = index => {
-      let pointers = record(lnz.field8cc, "texture vector").field0;
+      const vector = record(lnz.field8cc, "texture vector");
+      const count = vector.field4 === undefined ? undefined : signed(vector.field4);
+      let pointers = pointer(vector.field0);
+      if (nil(pointers)) return true;
       // A shared-heap vector pointer resolves to its raw allocation; read its DWORD slots.
       const heap = nativeRuntimeMemoryFor(pointers);
       if (heap) pointers = heap.pointerWords(pointers);
-      return nil(pointer(slot(pointers, index, "texture pointers", Array)[index]));
+      if (!Array.isArray(pointers)) fail("texture pointers backing");
+      if ((count !== undefined && index >= count) || index >= pointers.length) return true;
+      return nil(pointer(pointers[index]));
     };
     for (let ball = 0; ball < total; ball++) {
       const row = rowAt(rows, ball), texture = signed(row.field0);

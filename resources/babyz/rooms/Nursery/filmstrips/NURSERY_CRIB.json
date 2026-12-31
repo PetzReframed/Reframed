@@ -1,0 +1,8 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [442, 197, 0],
+  "frames": [
+    {"name": "Front", "bounds": [561, 211, 1003, 408], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 0}
+  ]
+}

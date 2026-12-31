@@ -30,6 +30,7 @@ import {createNativeAreaDirectoryRefresh} from './native-area-directory-refresh.
 import {createNativeGotoMenu} from './native-goto-menu.js';
 import {clearNativeEditorSavedHost,retireNativeEditorSavedArea} from './native-editor-delete.js';
 import {readEditorPlayscene,editorPlaysceneFileName,EditorPlaysceneError} from './browser-playscene-file.js';
+import {compileReframedPlaysceneToEnv,isReframedPlaysceneBytes} from './reframed-playscene-format.js';
 
 // The game's side of a playscene by its name without the ending: whether it is in use, and its Area's registration.
 export function createNativePlaysceneAreas(world){
@@ -108,10 +109,19 @@ export function createNativePlaysceneFiles({world,filesystem,persistence,run,com
  const held=async work=>await run(work)??refuse('busy');
  // The name as a playscene file name, or the refusal.
  function named(name){try{return{file:editorPlaysceneFileName(name)};}catch(error){return{refusal:refuse('name',error instanceof EditorPlaysceneError&&error.detail==='length'?'playscene-length':'playscene')};}}
- async function read({name}={}){const head=persistence.find(name),bytes=head?filesystem.fileBytes(head.path):null;return bytes?{ok:true,name:head.name,bytes}:refuse('missing');}
+ async function read({name}={}){const head=persistence.find(name),bytes=head?(persistence.readRaw?.(name)??filesystem.fileBytes(head.path)):null;return bytes?{ok:true,name:head.name,bytes}:refuse('missing');}
  async function add({name,bytes,replace=false}={}){
   const {file,refusal}=named(name);if(refusal)return refusal;
-  let scene;try{scene=readEditorPlayscene(bytes);}catch(error){return refuse('playscene-damaged',error instanceof EditorPlaysceneError?error.reason:'unreadable');}
+  let scene,envBytes=bytes;
+  try{
+   if(isReframedPlaysceneBytes(bytes)){
+    const compiled=compileReframedPlaysceneToEnv(bytes);
+    scene=compiled.scene;
+    envBytes=compiled.bytes;
+   }else{
+    scene=readEditorPlayscene(bytes);
+   }
+  }catch(error){return refuse('playscene-damaged',error instanceof EditorPlaysceneError?error.reason:'unreadable');}
   return held(async()=>{
    const path='C:\\Petz\\Resource\\Area\\'+file,old=persistence.find(file);
    if(filesystem.isReadOnlyPlayscenePath?.(path))return refuse('scene-original',file);
@@ -119,7 +129,7 @@ export function createNativePlaysceneFiles({world,filesystem,persistence,run,com
    else if(filesystem.fileExists(path)||areas.taken(base(file)))return refuse('scene-original',file);
    let head;try{head=await persistence.put(file,bytes,{replace:Boolean(old)});}catch(error){return stored(error);}
    if(old)areas.retire(room(old));
-   const supplied=supply(bytes,scene);
+   const supplied=supply(envBytes,scene);
    areas.register(room(head));areas.refresh();if(old)commit();
    return{ok:true,name:head.name,id:head.id,replaced:Boolean(old),supplied};
   });

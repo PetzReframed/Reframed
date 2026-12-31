@@ -263,6 +263,14 @@ function mapFrameToIndices(data, out, transparent, exact, lookup) {
   }
 }
 
+export function gifFrameDelayCs(delay, frameIndex = 0) {
+  if (Number.isInteger(delay)) return delay;
+  return Math.min(
+    GIF_MAX_SIDE,
+    Math.max(0, Math.round((frameIndex + 1) * delay) - Math.round(frameIndex * delay)),
+  );
+}
+
 export function encodeAnimatedGif({
   width,
   height,
@@ -302,9 +310,9 @@ export function encodeAnimatedGif({
     count = frames.length;
     readFrame = index => frames[index];
   }
-  if (!Number.isInteger(delay) || delay < 0 || delay > GIF_MAX_SIDE ||
+  if (typeof delay !== "number" || !Number.isFinite(delay) || delay < 0 || delay > GIF_MAX_SIDE ||
       !Number.isInteger(loop) || loop < 0 || loop > GIF_MAX_SIDE) {
-    throw RangeError("A GIF delay and loop count must be whole numbers from 0 to 65535.");
+    throw RangeError("A GIF delay and loop count must be numbers from 0 to 65535.");
   }
   if (typeof transparent !== "boolean") {
     throw TypeError("GIF transparency must be a boolean.");
@@ -430,7 +438,7 @@ export function encodeAnimatedGif({
     }
 
     out.bytes([0x21, 0xf9, 4, gceFlags]);
-    out.word(delay);
+    out.word(gifFrameDelayCs(delay, i));
     out.bytes([0, 0]);
     out.byte(0x2c);
     out.word(minX * scale);

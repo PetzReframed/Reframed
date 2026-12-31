@@ -63,7 +63,7 @@ def run(browser,origin,runtime,resume=False):
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard');wait(25)
   assert state()['roster']==0 and state()['can'] and state()['can']['inArea'],state()
   clear_case()
   def case_row(name):
@@ -132,7 +132,7 @@ def run(browser,origin,runtime,resume=False):
   page.screenshot(path=str(ROOT/f'local/marble-vase-flower-{runtime}-use.png'))
   page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}",timeout=600)
   current=native(page,AREA)
-  if current!='Back Yard':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard')
+  if current!='Back Yard':travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard')
   wait(20);clear_case()
   assert vase()['id']==result['vaseId']and seed()['host']==vase()['hostToken'],{'seed':seed(),'vase':vase()}
   assert seed()['seed']==0 and not seed()['live']and not seed()['held'],seed()

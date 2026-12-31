@@ -1,0 +1,11 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [27, 29, 0],
+  "frames": [
+    {"name": "Up_Depressed", "bounds": [126, 225, 151, 254], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "Up_Lit", "bounds": [126, 225, 151, 254], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 812},
+    {"name": "Down_Depressed", "bounds": [151, 225, 178, 254], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 1624},
+    {"name": "Down_Lit", "bounds": [151, 225, 178, 254], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 2436}
+  ]
+}

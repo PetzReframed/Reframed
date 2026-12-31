@@ -151,7 +151,7 @@ class Game:
         s.log, s.limited, s.runtime = print, True, runtime
         self.panel = page.locator('[data-browser-options=local-files]')
         if native(page, AREA) == 'Adoption Center':
-            travel(page, self.poll, self.tick, 'global66aacc', 0x3c90, 'Family Room')
+            travel(page, self.poll, self.tick, 'global66ab54', 0x3ca4, 'Family Room')
         self.wait(20)
 
     def wait(self, n):
@@ -325,7 +325,7 @@ class Game:
         assert reopened or self.panel.count() == 0, 'only Reload game opens the window again, an ordinary reload does not'
         # A game without pets out starts at the Adoption Center; the Music Box is used in the Family Room.
         if native(self.page, AREA) == 'Adoption Center':
-            travel(self.page, self.poll, self.tick, 'global66aacc', 0x3c90, 'Family Room')
+            travel(self.page, self.poll, self.tick, 'global66ab54', 0x3ca4, 'Family Room')
             self.wait(20)
 
     def take_box(self):
@@ -938,7 +938,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         g.wait(30)
         offered = pick_a_pet(g)
         assert 'Hexcat' in [r[1] for r in offered] and 'Calico' in [r[1] for r in offered], offered
-        travel(page, g.poll, g.tick, 'global66aacc', 0x3c90, 'Family Room')
+        travel(page, g.poll, g.tick, 'global66ab54', 0x3ca4, 'Family Room')
         g.wait(20)
         g.open()
         save('breed-added', result=breed['text'], refused={n: added[n]['text'] for n in ['Cut.bmp', 'Mystery.cat']}, held=held, offered=len(offered))

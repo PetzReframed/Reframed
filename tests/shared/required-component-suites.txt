@@ -100,6 +100,8 @@ tests/babyz/tickling.test.mjs
 tests/babyz/goal-manager.test.mjs
 tests/babyz/idle-goal.test.mjs
 tests/babyz/rattle.test.mjs
+tests/babyz/restored-feeding.test.mjs
+tests/babyz/surprise.test.mjs
 tests/babyz/floor-piano.test.mjs
 tests/babyz/drum.test.mjs
 tests/babyz/ball-roll.test.mjs
@@ -162,6 +164,7 @@ tests/oddballz/oddballz-gaps-new-egg.test.mjs
 tests/shared/desktop-smoke-startup.test.mjs
 tests/petz/pet-picture-render.test.mjs
 tests/petz/pet-picture-service.test.mjs
+tests/petz/texture-surface-dimensions.test.mjs
 tests/petz/browser-case-text-color.test.mjs
 tests/petz/browser-debug-region-outlines.test.mjs
 tests/petz/browser-debug-south-seas-wave.test.mjs
@@ -266,6 +269,7 @@ tests/oddballz/oddballz-snow-collision.test.mjs
 tests/oddballz/oddballz-sound-package-bundle.test.mjs
 tests/oddballz/oddballz-target-action-setup.test.mjs
 tests/shared/ballz-animations.test.mjs
+tests/shared/modern-formats-benchmark.test.mjs
 tests/babyz/canvas-rendering.test.mjs
 tests/babyz/raw-poses.test.mjs
 tests/babyz/house-bundle-cutover.test.mjs

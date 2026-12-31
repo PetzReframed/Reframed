@@ -83,8 +83,7 @@ def run(browser, origin, runtime):
         visits = []
         install_ship_observer(page)
         for visit in range(3):
-            entered = travel(page, poll, tick, 'global66aacc' if visit == 0 else 'global66ab54',
-                             0x3c90 if visit == 0 else 0x3ca4, 'South Seas')
+            entered = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'South Seas')
             entered.pop('rows')
             first = native(page, STATE, True)
             validate(first)

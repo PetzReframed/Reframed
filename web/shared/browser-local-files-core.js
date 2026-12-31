@@ -42,7 +42,9 @@ export function localFilesOffOf(value,switchable){
 // keeps for itself (reserved: a pattern its base must not match).
 export function localFileNameWith(name,ending,{reserved=null}={}){
  if(!ending||typeof name!=='string')reject('name','');
- const last=name.slice(Math.max(name.lastIndexOf('/'),name.lastIndexOf('\\'))+1),dot=last.lastIndexOf('.'),base=dot>=0?last.slice(0,dot):last;
+ const last=name.slice(Math.max(name.lastIndexOf('/'),name.lastIndexOf('\\'))+1);
+ const dot=last.lastIndexOf('.');
+ const base=last.toLowerCase().endsWith(ending.toLowerCase())?last.slice(0,last.length-ending.length):dot>=0?last.slice(0,dot):last;
  if(!base||base.length>LOCAL_FILE_LIMITS.nameLength)reject('name',base?'length':'empty');
  if(base.trim()!==base||base.endsWith('.')||/[\\/:*?"<>|]/.test(base)||[...base].some(c=>{const n=c.charCodeAt(0);return c.length!==1||n<0x20||n>0x7e&&n<0xa0||n>0xff;}))reject('name','characters');
  if(reserved?.test(base))reject('name','reserved');

@@ -23,7 +23,7 @@ def run(browser,origin,runtime,out):
   def menu(top,item):
    tap(page.get_by_role('menubar').get_by_role('menuitem',name=top,exact=True));tap(page.get_by_role('menuitem',name=item,exact=True))
   def go(name):
-   area=native(page,AREA);point=native(page,BUTTON,['global66aacc' if area=='Adoption Center' else 'global66ab54',0x3c90 if area=='Adoption Center' else 0x3ca4,None]);tap_point(point['x'],point['y']);p=page.locator('[data-native-track-popup=true]');p.wait_for(state='visible');tap(p.get_by_role('menuitem',name=name,exact=True));until=time.monotonic()+120
+   area=native(page,AREA);point=native(page,BUTTON,['global66ab54', 0x3ca4,None]);tap_point(point['x'],point['y']);p=page.locator('[data-native-track-popup=true]');p.wait_for(state='visible');tap(p.get_by_role('menuitem',name=name,exact=True));until=time.monotonic()+120
    while native(page,AREA)!=name:
     assert time.monotonic()<until;page.wait_for_timeout(100)
    wait(25)

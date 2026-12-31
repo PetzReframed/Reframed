@@ -16,6 +16,8 @@
 import {adoptionFields, readCareFields} from "./care-fields.mjs";
 import {savedPlaymates} from "./save-layout.mjs";
 import {adoptionUuid, hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
+import {fastDecodeBase64, fastEncodeBase64} from "../shared/reframed-byte-rle.js";
+import {REFRAMED_BABY_SAVE_FORMAT, compileReframedBabyToBinary, decompileBabySaveToReframedObject} from "./reframed-baby-save.mjs";
 export {newBabyTraits} from "./adoption-traits.mjs";
 export {validFamiliarToys} from "./adoption-tail.mjs";
 
@@ -30,6 +32,7 @@ export const BABYZ_TIPS_KEY = BABYZ_STORAGE_PREFIX + "tips";
 export const BABYZ_BUBBLES_OFF_KEY = BABYZ_STORAGE_PREFIX + "bubbles-off";
 export const BABYZ_BAR_KEY = BABYZ_STORAGE_PREFIX + "bar-corner";
 export const BABYZ_GALLERY_DATABASE = BABYZ_STORAGE_PREFIX + "gallery.v1";
+export const BABYZ_LOCAL_FILES_DATABASE = BABYZ_STORAGE_PREFIX + "local-files.v1";
 export const BABYZ_SOUND_KEY = BABYZ_STORAGE_PREFIX + "sound";
 // Whether voice commands are on and with which speech engine, in the form browser-voice-capture.js keeps (voice.mjs).
 export const BABYZ_VOICE_KEY = BABYZ_STORAGE_PREFIX + "voice";
@@ -139,14 +142,15 @@ export function babyzBabyKey(id) {
 }
 
 export function encodeBabySave(bytes) {
-  let text = "";
-  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  return btoa(text);
+  return fastEncodeBase64(bytes);
 }
 
 export function decodeBabySave(text) {
-  if (typeof text !== "string" || !BASE64.test(text)) throw new Error("The kept baby is not a saved file.");
-  return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
+  try {
+    return fastDecodeBase64(text);
+  } catch {
+    throw new Error("The kept baby is not a saved file.");
+  }
 }
 
 export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
@@ -243,7 +247,7 @@ export function houseBaby(storage, first, playmate) {
   if (!storage) return null;
   try {
     const id = playmate ?? storage.getItem(HOUSE_BABY_KEY) ?? first;
-    if (storage.getItem(GRANDMA_PREFIX + id) === "1") return null;
+    if (!id || storage.getItem(GRANDMA_PREFIX + id) === "1") return null;
     return houseMember(storage, first, id);
   } catch {
     // The storage panel handles inaccessible or damaged records.
@@ -322,8 +326,7 @@ export function housePlaymates(storage, first) {
 // A kept baby's value; the save must be one the game reads.
 export function babyRecord({room, save}) {
   if (!BABYZ_ROOMS.includes(room)) throw new Error("A kept baby is in one of the rooms of the house.");
-  readBabySaveParts(save);
-  return JSON.stringify({version: 1, room, save: encodeBabySave(save)});
+  return JSON.stringify({version: 2, room, baby: decompileBabySaveToReframedObject(save)});
 }
 
 export function readBabyRecord(text) {
@@ -333,9 +336,19 @@ export function readBabyRecord(text) {
   } catch {
     throw new Error("The kept baby is not readable.");
   }
-  if (record === null || typeof record !== "object" || Array.isArray(record) ||
-      Object.keys(record).sort().join() !== "room,save,version" || record.version !== 1 ||
-      !BABYZ_ROOMS.includes(record.room)) throw new Error("The kept baby is not readable.");
+  if (record === null || typeof record !== "object" || Array.isArray(record) || !BABYZ_ROOMS.includes(record.room)) {
+    throw new Error("The kept baby is not readable.");
+  }
+  const keys = Object.keys(record).sort().join();
+  if (record.version === 2 && keys === "baby,room,version") {
+    if (!record.baby || typeof record.baby !== "object" || record.baby.format !== REFRAMED_BABY_SAVE_FORMAT) {
+      throw new Error("The kept baby is not readable.");
+    }
+    return {room: record.room, save: compileReframedBabyToBinary(record.baby)};
+  }
+  if (record.version !== 1 || keys !== "room,save,version") {
+    throw new Error("The kept baby is not readable.");
+  }
   const save = decodeBabySave(record.save);
   readBabySaveParts(save);
   return {room: record.room, save};
@@ -399,11 +412,12 @@ export function bookOwners(storage) {
 export const babyzPreferences = storage => ({get: key => storage.getItem(BABYZ_STORAGE_PREFIX + key),
   set: (key, value) => storage.setItem(BABYZ_STORAGE_PREFIX + key, value)});
 
-// Whether this browser has Babyz's photo database, found without making it: the upgrade that would make a missing one
-// is aborted.
-export function babyzGalleryExists(indexedDB) {
+// Whether this browser has a named Babyz IndexedDB database, found without making it: the upgrade that would make a
+// missing one is aborted.
+function babyzDatabaseExists(indexedDB, name) {
+  if (!indexedDB) return Promise.resolve(false);
   return new Promise(resolve => {
-    const request = indexedDB.open(BABYZ_GALLERY_DATABASE);
+    const request = indexedDB.open(name);
     request.onupgradeneeded = () => request.transaction.abort();
     request.onsuccess = () => {
       request.result.close();
@@ -416,8 +430,16 @@ export function babyzGalleryExists(indexedDB) {
   });
 }
 
-// Removes Babyz's photo database and every Babyz name; another game's databases and names stay. A browser without
-// IndexedDB has no database to remove. Answers how many names were removed.
+export function babyzGalleryExists(indexedDB) {
+  return babyzDatabaseExists(indexedDB, BABYZ_GALLERY_DATABASE);
+}
+
+export function babyzLocalFilesExists(indexedDB) {
+  return babyzDatabaseExists(indexedDB, BABYZ_LOCAL_FILES_DATABASE);
+}
+
+// Removes Babyz's photo and Local Files databases and every Babyz name; another game's databases and names stay.
+// A browser without IndexedDB has no database to remove. Answers how many names were removed.
 export async function resetBabyzStorage(storage, {indexedDB = globalThis.indexedDB} = {}) {
   if (indexedDB) {
     await new Promise((resolve, reject) => {
@@ -426,6 +448,14 @@ export async function resetBabyzStorage(storage, {indexedDB = globalThis.indexed
       request.onerror = () => reject(request.error);
       request.onblocked = () => reject(new Error("The Babyz photos are in use by another tab."));
     });
+    if (await babyzLocalFilesExists(indexedDB)) {
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(BABYZ_LOCAL_FILES_DATABASE);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error("The Babyz local files are in use by another tab."));
+      });
+    }
   }
   const entries = babyzEntries(storage);
   for (const [key] of entries) storage.removeItem(key);

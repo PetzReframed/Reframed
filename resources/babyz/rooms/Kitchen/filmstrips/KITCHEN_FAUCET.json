@@ -1,0 +1,9 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [42, 29, 0],
+  "frames": [
+    {"name": "RFaucet_State1", "bounds": [538, 145, 571, 173], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "LFaucet_State1", "bounds": [458, 145, 500, 174], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 1008}
+  ]
+}

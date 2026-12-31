@@ -583,6 +583,9 @@ class OnTests(unittest.TestCase):
                     status, headers, body = get('/petz/player/icon.png')
                     self.assertEqual((status, headers['Content-Type']), (200, 'image/png'))
                     self.assertEqual(body, (WEB_ROOT / 'petz/player/icon.png').read_bytes())
+                    status, headers, body = get('/petz/player/icon-512.png')
+                    self.assertEqual((status, headers['Content-Type']), (200, 'image/png'))
+                    self.assertEqual(body, (WEB_ROOT / 'petz/player/icon-512.png').read_bytes())
                     status, headers, body = get('/shared/xp-window.css')
                     self.assertEqual((status, headers['Content-Type']), (200, 'text/css; charset=utf-8'))
                     self.assertEqual(body, (WEB_ROOT / 'shared/xp-window.css').read_bytes())
@@ -607,6 +610,9 @@ class OnTests(unittest.TestCase):
                     status, headers, body = get('/petz/image/icon.png')
                     self.assertEqual((status, headers['Content-Type']), (200, 'image/png'))
                     self.assertEqual(body, (WEB_ROOT / 'petz/image/icon.png').read_bytes())
+                    status, headers, body = get('/petz/image/icon-512.png')
+                    self.assertEqual((status, headers['Content-Type']), (200, 'image/png'))
+                    self.assertEqual(body, (WEB_ROOT / 'petz/image/icon-512.png').read_bytes())
                     status, headers, body = get('/shared/animated-gif.js')
                     self.assertEqual((status, headers['Content-Type']), (200, 'text/javascript; charset=utf-8'))
                     self.assertEqual(body, (WEB_ROOT / 'shared/animated-gif.js').read_bytes())
@@ -644,6 +650,16 @@ class OnTests(unittest.TestCase):
                 self.assertEqual(page.count(b'content="https://reframed.example/oddballz/icons/icon-512.png"'), 1)
                 self.assertNotIn(b'content="/oddballz/icons/icon-512.png"', page)
                 self.assertEqual(off(ODDBALLZ_PAGE)[0], 404)
+                for route, source, picture in (
+                    ('/tools/petz-player/', 'petz/player/index.html', '/petz/player/icon-512.png'),
+                    ('/tools/image-maker/', 'petz/image/index.html', '/petz/image/icon-512.png'),
+                    ('/petz/diagnostics.html', 'petz/diagnostics.html', '/icons/icon-512.png'),
+                ):
+                    expected = with_public_url((WEB_ROOT / source).read_bytes(), PUBLIC, route)
+                    self.assertEqual(off(route)[2], expected, route)
+                    self.assertEqual(on(route)[2], expected, route)
+                    self.assertEqual(expected.count(f'<meta property="og:url" content="{PUBLIC}{route}">'.encode()), 1)
+                    self.assertEqual(expected.count(f'content="{PUBLIC}{picture}"'.encode()), 1)
 
     def test_a_chooser_page_typed_without_its_last_slash_goes_to_the_page_and_does_not_exist_with_the_chooser_off(self):
         for variant in VARIANTS:

@@ -56,7 +56,9 @@ export function createNativeAdoptionAreaLifecycle(world){
   const env=isNativeAdoptionAreaTable(table),base=table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib;
   if(env&&slot===0x8c)return createBackground(area,table);
   if(env&&slot===0x90){const child=area.fieldc74;if(child!==null&&child!==0){createNativeAdoptionBackgroundDestruction(world).deleteActor(child,1,(child.execution??child).field0);area.fieldc74=null;}return;}
-  if(env&&(slot===0x54||slot===0x3c||slot===0x40))return 0; //10002740/10002720/10002730
+  // Port addition: the Toy Case travels into the Adoption Center (+3c GetMoveCase) once constructed, while +54 GetShlMode and +40 GetMovePetz stay 0.
+  if(env&&slot===0x3c)return world.global66ab54===null?0:1; //10002720
+  if(env&&(slot===0x54||slot===0x40))return 0; //10002740/10002730
   if(env||base){
    if(slot===0x70)return invoke(area,area.field0,0x78);
    if(slot===0x74)return invoke(area,area.field0,0x7c);

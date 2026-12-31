@@ -116,9 +116,12 @@ async function main(){
   }
   entries[index]={path:relative,...await representation};
  }
+ // Schedule larger files first so multi-megabyte packets do not straggle on one thread at the tail.
+ const sizes=await Promise.all(names.map(async name=>(await fs.stat(checkedPath(root,name))).size));
+ const order=names.map((_,index)=>index).sort((a,b)=>sizes[b]-sizes[a]||a-b);
  // zlib runs on the libuv pool (four threads unless UV_THREADPOOL_SIZE says otherwise); more jobs only queue.
  const jobs=Math.max(1,Math.min(os.availableParallelism?.()??4,Number(process.env.UV_THREADPOOL_SIZE)||4));
- await Promise.all(Array.from({length:jobs},async()=>{while(next<names.length)await one(next++);}));
+ await Promise.all(Array.from({length:jobs},async()=>{while(next<order.length)await one(order[next++]);}));
  // Every raw file must still be what was compressed before the list is published.
  for(const entry of entries){const raw=await fs.readFile(checkedPath(root,entry.path));if(raw.length!==entry.rawSize||sha256(raw)!==entry.rawSha256)throw Error(`Input changed during compression: ${entry.path}`);}
  await atomicWrite(path.join(out,MANIFEST),JSON.stringify({format:FORMAT,entries})+'\n');

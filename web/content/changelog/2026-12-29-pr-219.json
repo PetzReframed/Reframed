@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Babyz Reframed now restores hidden toys and dolls to the Playroom toy closet: Piggy, Santa Doll, Witch Doll, Amoeba Rattle, Polka Dot Rattle, Surprise, Empty Surprise Box and Surprise Lid. Pull the lid off a closed Surprise Box to open it, hide toys inside behind the front rim, and drop a Surprise Lid on top to close it again."
+    },
+    {
+      "type": "add",
+      "message": "Babyz Reframed now restores Blue, Green and Purple Sippy Cups and Green, White and Wooden Spoons to the Kitchen food closet with full feeding, dipping, refrigerator, freezer, cabinet, microwave, Toy Chest and reload support."
+    }
+  ]
+}

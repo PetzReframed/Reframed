@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Petting or brushing a newborn-aged pet (age 0–5) whose mother is not in the room no longer crashes the game, and Tools > Pet Manager > Set Age now starts at 6 (Infant) so independent pets cannot be placed into the immobile newborn stage."
+    }
+  ]
+}

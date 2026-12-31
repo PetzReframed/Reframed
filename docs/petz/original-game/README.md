@@ -35,6 +35,7 @@ with its own source evidence and regression limits.
 | [Circle drawing loses row padding on some surface widths](../engine/bugs/original/circle-drawing-loses-row-padding.md) | Circle drawing drops row padding when converting a byte stride to whole pixels. |
 | [Scaled bitmap rows disagree with their allocated stride](../engine/bugs/original/scaled-bitmap-rows-use-a-wrong-stride.md) | The scaler and the allocator disagree on the row stride of a scaled bitmap. |
 | [XMemory line reading peeks past an unterminated final line](../engine/bugs/original/xmemory-line-reading-peeks-past-the-end.md) | Reading an unterminated last line looks one byte past the allocation. |
+| [LnZ texture fixup reads past the loaded texture list](../engine/bugs/original/texture-fixup-reads-past-the-texture-list.md) | `LnZ::FixTextures` indexes the texture array without checking null or the loaded `[Texture List]` count. |
 | [Close confirmation can decrement the modal counter twice](../engine/bugs/original/close-confirmation-decrements-the-modal-counter-twice.md) | A confirmed close of another window can leave the modal counter at -1 and input blocked. |
 | [Daily history evicts snapshots without freeing their storage](../engine/bugs/original/daily-history-leaks-evicted-snapshots.md) | The daily history drops its oldest snapshot without freeing it. |
 | [The clock fails after 2038-01-19](../engine/bugs/original/the-clock-fails-after-2038.md) | 32-bit time makes every launch and clock repaint fault after 2038-01-19. |
@@ -88,6 +89,7 @@ with its own source evidence and regression limits.
 | [Pick A Pet pauses the breed folders](../pets/bugs/original/pick-a-pet-leaves-the-breed-folders-paused.md) | Closing Pick A Pet without a choice leaves the breed folder watchers paused (inferred). |
 | [The distant dog script is missing](../pets/bugs/original/distant-dog-script-is-missing.md) | The distant-barking goal loads a script no shipped file contains. |
 | [A catch beside the Case can miss the toy](../pets/bugs/original/a-catch-beside-the-case-can-miss-the-toy.md) | Beside the Case, the attach routine's Case rule refuses many catches of the toss game. |
+| [Petting a newborn without its mother in the room crashes the game](../pets/bugs/original/petting-a-newborn-without-a-mother-crashes.md) | ILoveYouMom dereferences a null mother pointer when no room pet matches +4902. |
 
 ### World
 

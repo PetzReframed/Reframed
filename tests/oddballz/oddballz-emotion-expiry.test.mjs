@@ -92,7 +92,7 @@ for(const [name,folder,code,event,source,choice,id,action,priority] of [
  const defaults=readFileSync(new URL('../program/native/brain-defaults.bin',originalEggs));
  const tables=readOddballzSpeciesBrain(readFileSync(new URL(folder+'/odx/text/'+code+'.rdb',originalEggs)),{
   events:defaults.subarray(0,3960),responses:defaults.subarray(3960,4676),groups:defaults.subarray(4676)});
- const library=readOddballzScripts(readFileSync(new URL(folder+'/odd/scripts/'+code+'.scp',originalEggs)));
+ const library=readOddballzScripts(readFileSync(new URL(folder+'/odd/scripts/'+code+'.json',originalEggs)));
  assert.ok(library.actions[action].count>0);
  if(id===98)assert.deepEqual([library.actions[action].start,library.actions[action].count],[133,2]);
  for(const form of [-1,9227]){
@@ -153,7 +153,7 @@ test('retail Lips Shelf Info response 243 sets mood and fear before conditionall
  const defaults=readFileSync(new URL('../program/native/brain-defaults.bin',originalEggs));
  const tables=readOddballzSpeciesBrain(readFileSync(new URL('LIPS/odx/text/LP.rdb',originalEggs)),{
   events:defaults.subarray(0,3960),responses:defaults.subarray(3960,4676),groups:defaults.subarray(4676)});
- const library=readOddballzScripts(readFileSync(new URL('LIPS/odd/scripts/LP.scp',originalEggs)));
+ const library=readOddballzScripts(readFileSync(new URL('LIPS/odd/scripts/LP.json',originalEggs)));
  for(const [roll,accepted] of [[65,false],[66,true]]){
   const f=fixture(),{w,cat}=f,draws=[50,0],tips=[];
   w.brain=createOddballzBrain(tables,{next:()=>draws.shift()});

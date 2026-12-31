@@ -227,7 +227,7 @@ def run(browser, origin, runtime, scene, with_pet, screenshot=None, host=False, 
             native(page, "(R,C,G,[hook,name])=>{R.owners.world[hook]=name;return true;}", [hook, toy])
         if with_pet:
             if out['startArea'] != 'Family Room':
-                travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+                travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             admissions, until = 0, time.monotonic() + 300
             while True:
                 pets = native(page, PET)
@@ -239,7 +239,7 @@ def run(browser, origin, runtime, scene, with_pet, screenshot=None, host=False, 
             out['held'] = []
             go = leave(page, poll, tick, scene, None, hold, out['held'])
         else:
-            go = travel(page, poll, tick, 'global66aacc', 0x3c90, scene)
+            go = travel(page, poll, tick, 'global66ab54', 0x3ca4, scene)
         out['rows'] = [r['text'] for r in go.pop('rows')]
         out['toScene'] = go
         start = tick(); poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", start + 60)

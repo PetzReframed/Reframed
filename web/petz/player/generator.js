@@ -24,6 +24,31 @@ for (const select of [byId("nameSize"), byId("creditSize")]) {
   select.value = playerDesign()[select.id];
 }
 let pet, timer, task, rendered, player, photo, wallpapers, loading, output, exportTimer, revision = 0;
+let selectedBreed = null;
+let selectedTextures = [];
+
+function textureStemKey(fileName) {
+  const leaf = String(fileName ?? "").trim().split(/[\\/]/).pop() ?? "";
+  return /\.bmp$/i.test(leaf)
+    ? leaf.replace(/\.bmp$/i, "").trim().toUpperCase()
+    : leaf.trim().toLowerCase();
+}
+
+function mergeTextureFiles(existing = [], incoming = []) {
+  const out = [...existing];
+  const indexByKey = new Map();
+  out.forEach((file, idx) => indexByKey.set(textureStemKey(file.name), idx));
+  for (const file of incoming) {
+    if (!file) continue;
+    const key = textureStemKey(file.name);
+    if (indexByKey.has(key)) out[indexByKey.get(key)] = file;
+    else {
+      indexByKey.set(key, out.length);
+      out.push(file);
+    }
+  }
+  return out;
+}
 
 function message(text, error = false) {
   status.textContent = text;
@@ -121,7 +146,7 @@ function rebuild() {
   task = null;
   rendered = null;
   resetPreview();
-  if (!/\.pet$/i.test(pet.name)) return message("Choose a file ending in .pet.", true);
+  if (!/\.(?:pet|pet\.json)$/i.test(pet.name)) return message("Choose a file ending in .pet or .pet.json.", true);
   if (!pet.size) return message("This file is empty. Choose another .pet file.", true);
   if (pet.size > PET_INSPECTION_MAX_BYTES) return message("Choose a .pet file no larger than 16 MB.", true);
   message("Loading your pet…");
@@ -136,7 +161,7 @@ function draw() {
     message("The preview didn’t start. Try reloading the page.", true);
   };
   const selection = { file: pet, options: {
-    breed: byId("breed").files[0], palette: byId("palette").files[0], textures: [...byId("textures").files],
+    breed: selectedBreed ?? byId("breed").files[0], palette: byId("palette").files[0], textures: [...selectedTextures],
     texturedIrises: byId("irises").checked, enableTransparency: byId("transparent").checked,
   } };
   worker.onmessage = ({ data: { request, drawing, media, error } }) => {
@@ -170,7 +195,17 @@ drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = event => {
   event.preventDefault();
   drop.classList.remove("over");
-  selectPet(event.dataTransfer.files[0]);
+  const dropped = [...(event.dataTransfer?.files ?? [])].filter(Boolean);
+  if (!dropped.length) return;
+  const petFile = dropped.find(f => /\.pet$/i.test(f.name));
+  const breedFile = dropped.find(f => /\.(?:cat|dog|bunny|pig)$/i.test(f.name));
+  const bmpFiles = dropped.filter(f => /\.bmp$/i.test(f.name));
+  if (breedFile) selectedBreed = breedFile;
+  if (bmpFiles.length) selectedTextures = mergeTextureFiles(selectedTextures, bmpFiles);
+  if (breedFile || bmpFiles.length) syncHexUi();
+  if (petFile) selectPet(petFile);
+  else if (breedFile || bmpFiles.length) rebuild();
+  else selectPet(dropped[0]);
 };
 byId("size").onchange = updateExport;
 function updateHints() {
@@ -185,23 +220,73 @@ byId("interactions").onchange = byId("toys").onchange = () => {
   refreshPreview();
 };
 
-const hex = byId("hex"), resetHex = byId("reset-hex");
-const hexRows = [...hex.querySelectorAll(".file")].map(row => {
-  const input = row.querySelector("input"), label = row.querySelector("span"), remove = row.querySelector("button");
-  const hint = label.textContent;
-  remove.onclick = () => { input.value = ""; refreshHex(); };
-  return () => {
-    remove.hidden = !input.files.length;
-    label.textContent = remove.hidden ? hint : [...input.files].map(file => file.name).join(", ");
-  };
-});
-function refreshHex() {
-  for (const update of hexRows) update();
+const hex = byId("hex"), resetHex = byId("reset-hex"), textureChips = byId("texture-chips");
+const hexRowNodes = [...hex.querySelectorAll(".file")].map(row => ({
+  input: row.querySelector("input"),
+  label: row.querySelector("span"),
+  remove: row.querySelector("button"),
+  hint: row.querySelector("span").textContent,
+}));
+hexRowNodes[0].remove.onclick = () => { selectedBreed = null; hexRowNodes[0].input.value = ""; refreshHex(); };
+hexRowNodes[1].remove.onclick = () => { hexRowNodes[1].input.value = ""; refreshHex(); };
+hexRowNodes[2].remove.onclick = () => { selectedTextures = []; hexRowNodes[2].input.value = ""; refreshHex(); };
+
+function syncHexUi() {
+  const breedList = selectedBreed ? [selectedBreed] : [...hexRowNodes[0].input.files];
+  const paletteList = [...hexRowNodes[1].input.files];
+  const rowsData = [breedList, paletteList, selectedTextures];
+  rowsData.forEach((list, idx) => {
+    const row = hexRowNodes[idx];
+    row.remove.hidden = !list.length;
+    if (!list.length) row.label.textContent = row.hint;
+    else if (idx === 2 && list.length > 1) row.label.textContent = `${list.length} BMP files`;
+    else row.label.textContent = list.map(file => file.name).join(", ");
+  });
+  textureChips.hidden = !selectedTextures.length;
+  if (selectedTextures.length) {
+    textureChips.replaceChildren(...selectedTextures.map(file => {
+      const chip = document.createElement("span");
+      chip.className = "texture-chip";
+      const nameEl = document.createElement("span");
+      nameEl.textContent = file.name;
+      nameEl.title = file.name;
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.textContent = "×";
+      removeBtn.setAttribute("aria-label", `Remove texture ${file.name}`);
+      removeBtn.onclick = () => {
+        const key = textureStemKey(file.name);
+        selectedTextures = selectedTextures.filter(item => textureStemKey(item.name) !== key);
+        refreshHex();
+      };
+      chip.append(nameEl, removeBtn);
+      return chip;
+    }));
+  } else {
+    textureChips.replaceChildren();
+  }
   resetHex.disabled = !hex.querySelector("input:checked, .file button:not([hidden])");
+}
+
+function refreshHex() {
+  syncHexUi();
   rebuild();
 }
-hex.onchange = refreshHex;
+hex.onchange = event => {
+  if (event.target === hexRowNodes[0].input) {
+    selectedBreed = hexRowNodes[0].input.files[0] ?? null;
+    hexRowNodes[0].input.value = "";
+  } else if (event.target === hexRowNodes[2].input) {
+    const incoming = [...hexRowNodes[2].input.files];
+    hexRowNodes[2].input.value = "";
+    if (!incoming.length) return;
+    selectedTextures = mergeTextureFiles(selectedTextures, incoming);
+  }
+  refreshHex();
+};
 resetHex.onclick = () => {
+  selectedBreed = null;
+  selectedTextures = [];
   for (const input of hex.querySelectorAll("input")) {
     if (input.type === "file") input.value = "";
     else input.checked = false;

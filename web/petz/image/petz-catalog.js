@@ -3,6 +3,7 @@
 // application bundle handle from render.js for breeds, palettes, and toy packets.
 
 import { identityStrings } from "../custom-breed-file.js";
+import { isReframedItemBytes, prepareReframedItemResources } from "../reframed-item-format.js";
 import { createNativeBunnyLooks, nativeBunnyLooksPacket } from "../native-bunny-looks.js";
 import { createNativeBitmapPaletteTables } from "../native-texture-codec.js";
 import { nativeDefinitionColor } from "../color-state.js";
@@ -34,6 +35,7 @@ import {
   parseHeadShot,
 } from "./presets.js";
 import { parseAdjustClothing } from "./clothes.js";
+import { animationClipLabel } from "./clip-names.js";
 import {
   applyPartPalettesToShadedModel,
   build3dToyAddballzRouting,
@@ -42,7 +44,7 @@ import {
 const PET_HEADER_BYTES = 0x330;
 const PET_FORMAT_V5 = 0x0acb0003;
 const PET_FORMAT_V4 = 0x0acb0002;
-const MAX_TOY_FILE_BYTES = 16 * 1024 * 1024;
+const MAX_TOY_FILE_BYTES = GIF_LIMITS.maxToyBytes;
 const MAX_PE_SECTIONS = 32;
 const MAX_RESOURCE_ENTRIES = 4096;
 const TRANSPARENT_INDEX = 253;
@@ -64,6 +66,15 @@ const SHARED_3D_TOY_MODELS = Object.freeze({
   "toyz/auto-rolling ball.toy": "BALL_A1",
 });
 
+// Shared 3D prop models stored in Petz 5 Rez.dll without standalone .toy containers.
+const SHARED_REZ_3D_PROP_TOYS = Object.freeze([
+  Object.freeze({ id: "rez3d:MOUSE", stem: "MOUSE", label: "Mouse", category: "adoption" }),
+  Object.freeze({ id: "rez3d:CLOTHES", stem: "CLOTHES", label: "Folded Clothes", category: "family" }),
+  Object.freeze({ id: "rez3d:DIRT", stem: "DIRT", label: "Dirt Mound", category: "family" }),
+  Object.freeze({ id: "rez3d:GRASS", stem: "GRASS", label: "Grass Mound", category: "family" }),
+  Object.freeze({ id: "rez3d:SAND", stem: "SAND", label: "Sand Mound", category: "family" }),
+]);
+
 const DEFAULT_TOY_HEAD_SHOT = Object.freeze({
   source: "toy",
   frame: 0,
@@ -71,6 +82,14 @@ const DEFAULT_TOY_HEAD_SHOT = Object.freeze({
   headRotation: Object.freeze([0, 0, 0]),
   eyelids: Object.freeze({ leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 }),
   gaze: null,
+});
+
+const PETZ_3D_TOY_HEX_CAPABILITIES = Object.freeze({
+  breed: false,
+  palette: false,
+  textures: true,
+  irises: false,
+  transparency: false,
 });
 
 const BALLZ_INFO_DEFAULTS = Object.freeze([248, 244, 0, 0, 2, 0, -1, -1]);
@@ -407,6 +426,24 @@ function readNe16Container(bytes) {
 }
 
 function readToyContainer(bytes) {
+  if (isReframedItemBytes(bytes)) {
+    try {
+      const prepared = prepareReframedItemResources(bytes);
+      if (prepared?.resources?.length) {
+        return {
+          kind: "pe32",
+          resources: prepared.resources.map(row => ({
+            type: String(row.type),
+            name: String(row.name),
+            language: "1033",
+            bytes: row.encoded,
+          })),
+        };
+      }
+    } catch {
+      return null;
+    }
+  }
   return readPe32Container(bytes) ?? readNe16Container(bytes);
 }
 
@@ -492,7 +529,7 @@ export function isPetzToyBytes(bytes, fileName = "") {
   if (isPetSaveBytes(bytes)) return false;
 
   const cleanName = typeof fileName === "string" ? fileName.trim() : "";
-  if (/\.toy$/i.test(cleanName)) return true;
+  if (/\.toy(?:\.json|\.zip)?$/i.test(cleanName)) return true;
   if (NON_TOY_EXTENSION.test(cleanName)) return false;
 
   const parsed = readToyContainer(bytes);
@@ -905,7 +942,8 @@ function decodeSprResource(bytes, spriteName, rgbTable, transparentIndex = TRANS
       const width = view.getUint16(rec + 10, true);
       const relOffset = view.getUint32(rec + 12, true);
       const encoding = view.getUint32(rec + 20, true);
-      if (width > 1024 || height > 1024 || (encoding !== 5 && relOffset > payloadSize)) {
+      if (width > GIF_LIMITS.maxSide || height > GIF_LIMITS.maxSide ||
+          width * height > GIF_LIMITS.maxOutputPixels || (encoding !== 5 && relOffset > payloadSize)) {
         throw Error(`SPR frame ${f} in ${spriteName} exceeds bounds.`);
       }
       const rgba = decodeSprFrameRgba(bytes, payloadStart + relOffset, width, height, encoding, rgbTable, transparentIndex);
@@ -947,7 +985,8 @@ function decodeFlhFlmResource(flhBytes, flmBytes, spriteName, rgbTable, transpar
     const bottom = view.getInt16(rec + 6, true);
     const width = right - left;
     const height = bottom - top;
-    if (width < 0 || height < 0 || width > 1024 || height > 1024) {
+    if (width < 0 || height < 0 || width > GIF_LIMITS.maxSide || height > GIF_LIMITS.maxSide ||
+        width * height > GIF_LIMITS.maxOutputPixels) {
       throw Error(`Filmstrip ${spriteName} frame ${i} has invalid bounds.`);
     }
     const nameSlice = flhBytes.subarray(rec + 16, rec + 32);
@@ -1022,6 +1061,8 @@ function create2dToySession({
       return {
         id: slugifyId(label, index),
         label,
+        rawName: seq.rawName ?? "",
+        isAway: /_away$/i.test(seq.spriteName ?? ""),
         shots: seq.shots,
       };
     });
@@ -1059,6 +1100,12 @@ function create2dToySession({
     lastRender: null,
     get notices() {
       return [...notices];
+    },
+    get textureNames() {
+      return [];
+    },
+    get missingTextures() {
+      return [];
     },
     standingLoops() {
       return new Set();
@@ -1138,6 +1185,72 @@ function create2dToySession({
         };
       }
       return rawResult;
+    },
+    renderConnectedFrame({
+      stepIndex = 0,
+      clip = null,
+      socket = "mouth",
+      itemPaletteHex = null,
+      itemPaletteId = "",
+    } = {}) {
+      let activeList = disambiguated;
+      if (decodeWithPalette && Array.isArray(itemPaletteHex) && itemPaletteHex.length >= 256) {
+        const cacheKey = typeof itemPaletteId === "string" && itemPaletteId
+          ? itemPaletteId
+          : itemPaletteHex.slice(10, 26).join("");
+        if (!paletteSequenceCache.has(cacheKey)) {
+          const decoded = decodeWithPalette(itemPaletteHex);
+          if (decoded.length) {
+            paletteSequenceCache.set(cacheKey, disambiguateSequences(decoded));
+          }
+        }
+        activeList = paletteSequenceCache.get(cacheKey) ?? disambiguated;
+      }
+
+      let clipIndex = Number.isInteger(clip) && clip >= 0 && clip < activeList.length ? clip : -1;
+      if (clipIndex < 0) {
+        const patterns = socket === "floor-front"
+          ? [/^(?:full|eat|drink|used)/i, /^(?:rest|idle|normal|sit)/i]
+          : socket === "ride"
+            ? [/^(?:rest|occupied|used|idle|normal)/i]
+            : socket === "prop"
+              ? [/^(?:used|play|roll|spin|bounce|anim)/i, /^(?:grabbed|held|rest|idle)/i]
+              : [/^(?:grabbed|chew|carried|held|tug)/i, /^(?:used|play|active|anim)/i, /^(?:rest|idle|normal|full)/i];
+        for (const pattern of patterns) {
+          const found = activeList.findIndex(seq => !seq.isAway && pattern.test(`${seq.rawName} ${seq.label}`));
+          if (found >= 0) {
+            clipIndex = found;
+            break;
+          }
+        }
+        if (clipIndex < 0) {
+          const firstNonAway = activeList.findIndex(seq => !seq.isAway);
+          clipIndex = firstNonAway >= 0 ? firstNonAway : 0;
+        }
+      }
+
+      const sequence = activeList[clipIndex] ?? activeList[0];
+      const count = sequence.shots.length;
+      const frameIdx = ((Math.trunc(stepIndex) % count) + count) % count;
+      const shot = sequence.shots[frameIdx];
+      let grabX = Math.trunc(shot.width / 2);
+      let grabY = Math.trunc(shot.height / 2);
+      if (socket === "mouth") {
+        grabY = Math.min(Math.max(0, shot.height - 1), 10);
+      } else if (socket === "suckle") {
+        grabY = Math.min(Math.max(0, shot.height - 1), 6);
+      } else if (socket === "floor-front") {
+        grabY = Math.trunc(shot.height * 0.42);
+      } else if (socket === "ride") {
+        grabY = Math.trunc(shot.height * 0.58);
+      }
+      return {
+        width: shot.width,
+        height: shot.height,
+        rgba: shot.rgba,
+        grabX,
+        grabY,
+      };
     },
     dispose() {
       paletteSequenceCache.clear();
@@ -1793,7 +1906,33 @@ function build3dToyPreparedClip({ sections, directory, rawClipFrames, bitmapsMap
   return { preparedClip, textureSources, missingTextureNames };
 }
 
+function frameHasVisibleGeometry(preparedClip, frameIdx) {
+  const radii = preparedClip.frameRadii?.[frameIdx];
+  for (let i = 0; i < preparedClip.balls.length; i++) {
+    const ball = preparedClip.balls[i];
+    if (!ball?.visible) continue;
+    if (i >= preparedClip.baseBallCount && ball.addGroup !== 0) continue;
+    const r = radii ? radii[i] : ball.radius;
+    if (r > 0) return true;
+  }
+  return false;
+}
+
+function visibleFrameIndices(preparedClip) {
+  const total = preparedClip.unscaledFrames?.length ?? 0;
+  const indices = [];
+  for (let f = 0; f < total; f++) {
+    if (frameHasVisibleGeometry(preparedClip, f)) indices.push(f);
+  }
+  return indices;
+}
+
 function render3dToyClip({ preparedClip, textureSources, partPalettes = null, headShot, options = {} }) {
+  const visibleFrames = visibleFrameIndices(preparedClip);
+  if (!visibleFrames.length) {
+    throw Error("This toy animation frame has no visible balls.");
+  }
+
   const {
     start = 0,
     end = preparedClip.unscaledFrames.length,
@@ -1833,6 +1972,12 @@ function render3dToyClip({ preparedClip, textureSources, partPalettes = null, he
     maxFrames,
   });
 
+  const singleFullClipSample =
+    schedule.steps.length === 1 &&
+    start === 0 &&
+    (options.end === undefined || options.end >= preparedClip.unscaledFrames.length);
+  const fallbackVisibleFrame = visibleFrames[Math.floor(visibleFrames.length / 2)];
+
   const pointScale = preparedClip.scaleStats?.points ?? 256;
   const random = new NativeRandom(1);
   const surfaces = new NativeSurfaceLookups(() => random.next()).forPort(true);
@@ -1840,20 +1985,43 @@ function render3dToyClip({ preparedClip, textureSources, partPalettes = null, he
   const textureHistory = { balls: [], paint: [] };
   let shadingState;
 
-  const shots = schedule.steps.map(step => {
+  const rawShots = schedule.steps.map(step => {
+    const frameIdx = singleFullClipSample && !frameHasVisibleGeometry(preparedClip, step.frame)
+      ? fallbackVisibleFrame
+      : step.frame;
+    if (!frameHasVisibleGeometry(preparedClip, frameIdx)) {
+      return {
+        empty: true,
+        hadGeometry: false,
+        width: 1,
+        height: 1,
+        rgba: new Uint8ClampedArray(4),
+        origin: { x: 0, y: 0 },
+        shadow: null,
+      };
+    }
+
     const actorRotations = [{ yaw: clampTurn(step.yaw), pitch: clampTurn(step.pitch), roll: clampTurn(step.roll), tilt: baseTilt }];
     const body = {
       ...preparedClip,
-      frames: [preparedClip.unscaledFrames[step.frame]],
-      frameRotations: [preparedClip.frameRotations[step.frame]],
-      frameRadii: [preparedClip.frameRadii[step.frame]],
+      frames: [preparedClip.unscaledFrames[frameIdx]],
+      frameRotations: [preparedClip.frameRotations[frameIdx]],
+      frameRadii: [preparedClip.frameRadii[frameIdx]],
     };
     body.frames = prepareNativeLiveCoordinateTransform(body, { pointScale, actorRotations });
     body.actorRotationFrames = actorRotations;
 
     const bounds = poseBounds(body);
     if (!Number.isFinite(bounds.left + bounds.right + bounds.top + bounds.bottom)) {
-      throw Error("This toy animation frame has no visible balls.");
+      return {
+        empty: true,
+        hadGeometry: false,
+        width: 1,
+        height: 1,
+        rgba: new Uint8ClampedArray(4),
+        origin: { x: 0, y: 0 },
+        shadow: null,
+      };
     }
     if (bounds.right - bounds.left > maxSide || bounds.bottom - bounds.top > maxSide) {
       throw Object.assign(RangeError(`The toy exceeds the ${maxSide} × ${maxSide} pixel drawing limit.`), { code: "limits" });
@@ -1879,6 +2047,9 @@ function render3dToyClip({ preparedClip, textureSources, partPalettes = null, he
     const drawOnce = margin => {
       const canvasW = Math.ceil(bounds.right - bounds.left) + margin * 2;
       const canvasH = Math.ceil(bounds.bottom - bounds.top) + margin * 2;
+      if (canvasW * canvasH > pixelBudget) {
+        throw Object.assign(RangeError("This toy draws too many pixels in one frame."), { code: "limits" });
+      }
       const tx = margin - bounds.left;
       const ty = margin - bounds.top;
       const buffer = new ToyPixels(canvasW, canvasH, pixelBudget);
@@ -1904,10 +2075,22 @@ function render3dToyClip({ preparedClip, textureSources, partPalettes = null, he
         renderer.dispose();
       }
       const box = opaqueBounds(buffer.data, canvasW, canvasH);
-      if (!box) throw Error("This toy animation frame drew no pixels.");
+      if (!box) {
+        return {
+          empty: true,
+          hadGeometry: true,
+          width: 1,
+          height: 1,
+          rgba: new Uint8ClampedArray(4),
+          origin: { x: 0, y: 0 },
+          shadow: null,
+        };
+      }
       const clipped = box.left === 0 || box.top === 0 || box.right === canvasW || box.bottom === canvasH;
-      if (clipped && margin < 256) return drawOnce(256);
+      if (clipped && margin < 512) return drawOnce(margin < 256 ? 256 : 512);
       return {
+        empty: false,
+        hadGeometry: true,
         width: box.right - box.left,
         height: box.bottom - box.top,
         rgba: cropRgba(buffer.data, canvasW, box),
@@ -1925,12 +2108,35 @@ function render3dToyClip({ preparedClip, textureSources, partPalettes = null, he
 
   pixels.clear();
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const shot of shots) {
+  let drawnCount = 0;
+  let failedGeometryCount = 0;
+  for (const shot of rawShots) {
+    if (shot.empty) {
+      if (shot.hadGeometry) failedGeometryCount++;
+      continue;
+    }
+    drawnCount++;
     left = Math.min(left, shot.origin.x);
     top = Math.min(top, shot.origin.y);
     right = Math.max(right, shot.origin.x + shot.width);
     bottom = Math.max(bottom, shot.origin.y + shot.height);
   }
+  if (drawnCount === 0) {
+    if (failedGeometryCount > 0) {
+      throw Error("This toy animation frame drew no pixels.");
+    }
+    left = 0;
+    top = 0;
+    right = 1;
+    bottom = 1;
+  }
+  const shots = rawShots.map(shot => ({
+    width: shot.width,
+    height: shot.height,
+    rgba: shot.rgba,
+    origin: shot.empty ? { x: left, y: top } : shot.origin,
+    shadow: shot.shadow,
+  }));
   const rawResult = {
     shots,
     bounds: { left, top, right, bottom },
@@ -1982,6 +2188,7 @@ function create3dToySession({
   petId,
   name,
   breedName,
+  modelStem = "",
   sections,
   directory,
   bdtByClip,
@@ -1992,29 +2199,31 @@ function create3dToySession({
   const ownHeadShot = sections.has("head shot") ? parseHeadShot(sections, "dog") : null;
   const headShot = ownHeadShot?.source === "definition" ? ownHeadShot : DEFAULT_TOY_HEAD_SHOT;
 
+  const toyTextureNames = [...new Set(
+    previewTextureList(sections, { looseTextures: true, loose: true })
+      .map(t => t.name)
+      .filter(Boolean),
+  )].sort();
+
   const clips = [];
   for (const [clip, bytes] of [...bdtByClip.entries()].sort((a, b) => a[0] - b[0])) {
     if (!(bytes instanceof Uint8Array)) continue;
     const count = directory.groups[clip]?.count ?? 0;
     if (count > 0) {
+      const named = animationClipLabel("petz", modelStem, clip);
       clips.push({
         clip,
         frames: count,
-        label: clips.length === 0 ? "Default" : `Clip ${clip}`,
+        label: named || (clips.length === 0 ? (count > 1 ? "Idle" : "Pose") : `Clip ${clip}`),
       });
     }
   }
   if (!clips.length) throw Error(`3D toy ${name} has no playable animation clips.`);
 
-  const presets = clips.slice(0, 12).map((row, index) => ({
-    id: index === 0 ? "default" : `clip-${row.clip}`,
-    label: index === 0 ? (row.frames > 1 ? "Idle" : "Pose") : `Animation ${row.clip}`,
-    clip: row.clip,
-  }));
-
   let cachedClipKey = null;
   let cachedPrepared = null;
   let missingReported = false;
+  let lastMissingTextures = [];
 
   function ensurePreparedClip(clipIndex, paletteHex = null, addballzHex = undefined, palKey = "") {
     const activeBasePal = Array.isArray(paletteHex) && paletteHex.length >= 256 ? paletteHex : palette;
@@ -2035,6 +2244,7 @@ function create3dToySession({
       bitmapsMap,
       palette: activeBasePal,
     });
+    lastMissingTextures = [...built.missingTextureNames];
     if (!missingReported && built.missingTextureNames.length) {
       missingReported = true;
       notices.push(`Missing toy textures: ${built.missingTextureNames.map(n => `${n}.bmp`).join(", ")}.`);
@@ -2051,18 +2261,38 @@ function create3dToySession({
       preparedClip: finalClip,
       textureSources: built.textureSources,
       partPalettes,
+      remappedPixels: new Map(),
     };
     return cachedPrepared;
   }
 
+  const presets = clips.slice(0, 12).map((row, index) => {
+    const prepared = ensurePreparedClip(row.clip).preparedClip;
+    const visible = visibleFrameIndices(prepared);
+    const trim = visible.length > 0 && (visible[0] > 0 || visible[visible.length - 1] < row.frames - 1)
+      ? { start: visible[0], end: visible[visible.length - 1] + 1 }
+      : {};
+    return {
+      id: index === 0 ? "default" : `clip-${row.clip}`,
+      label: row.label || (index === 0 ? (row.frames > 1 ? "Idle" : "Pose") : `Animation ${row.clip}`),
+      clip: row.clip,
+      ...trim,
+    };
+  });
+
   ensurePreparedClip(clips[0].clip);
+
+  const upperModelStem = String(modelStem ?? "").toUpperCase();
+  const connectedSurfaces = new NativeSurfaceLookups(() => 0).forPort(true);
 
   const session = {
     petId,
     game: "petz",
     kind: "toy",
     is3d: true,
-    supportsHex: false,
+    modelStem: upperModelStem,
+    supportsHex: toyTextureNames.length > 0,
+    ...(toyTextureNames.length > 0 ? { hexCapabilities: PETZ_3D_TOY_HEX_CAPABILITIES } : {}),
     supportsClothes: false,
     supportsItemPalette: true,
     supportsAddballzPalette: true,
@@ -2075,6 +2305,12 @@ function create3dToySession({
     lastRender: null,
     get notices() {
       return [...notices];
+    },
+    get textureNames() {
+      return [...toyTextureNames];
+    },
+    get missingTextures() {
+      return [...lastMissingTextures];
     },
     standingLoops() {
       return new Set();
@@ -2102,6 +2338,154 @@ function create3dToySession({
       session.lastRender = enrichedRaw;
       return options?.raw === false ? { ...output, notices: [...notices] } : enrichedRaw;
     },
+    renderConnectedFrame({
+      stepIndex = 0,
+      totalSteps = 1,
+      clip = null,
+      socket = "mouth",
+      yaw = 0,
+      pitch = 0,
+      roll = 0,
+      tilt = 0,
+      grabBall = 0,
+      hideBalls = null,
+      itemPaletteHex = null,
+      addballzPaletteHex = undefined,
+      itemPaletteId = "",
+      addballzPaletteKey = ":same",
+      maxSide = GIF_LIMITS.maxSide,
+      pixelBudget = GIF_LIMITS.pixelBudget,
+    } = {}) {
+      let clipIndex = Number.isInteger(clip) && bdtByClip.has(clip) ? clip : -1;
+      let dangleTail = false;
+      if (clipIndex < 0) {
+        if (upperModelStem === "MOUSE" && socket === "mouth" && bdtByClip.has(1)) {
+          clipIndex = 1;
+          dangleTail = true;
+        } else {
+          clipIndex = clips[0].clip;
+        }
+      }
+      const palKey = `${itemPaletteId ?? ""}:${addballzPaletteKey ?? ":same"}`;
+      const { preparedClip, textureSources, partPalettes, remappedPixels } = ensurePreparedClip(
+        clipIndex,
+        itemPaletteHex,
+        addballzPaletteHex,
+        palKey,
+      );
+      const frameCount = preparedClip.unscaledFrames.length;
+      let frameIdx = ((Math.trunc(stepIndex) % frameCount) + frameCount) % frameCount;
+      if (!frameHasVisibleGeometry(preparedClip, frameIdx)) {
+        if (totalSteps > 1) return null;
+        const visible = visibleFrameIndices(preparedClip);
+        if (!visible.length) return null;
+        frameIdx = visible[Math.floor(visible.length / 2)];
+      }
+      const clampTurn = v => Math.max(-128, Math.min(128, Math.round(Number(v) || 0)));
+      const actorRotations = [{
+        yaw: clampTurn(yaw),
+        pitch: clampTurn(pitch),
+        roll: clampTurn(roll),
+        tilt: clampTurn(tilt),
+      }];
+      const balls = hideBalls instanceof Set && hideBalls.size > 0
+        ? preparedClip.balls.map((b, idx) => (hideBalls.has(idx) ? { ...b, visible: false } : b))
+        : preparedClip.balls;
+      const body = {
+        ...preparedClip,
+        balls,
+        frames: [preparedClip.unscaledFrames[frameIdx]],
+        frameRotations: [preparedClip.frameRotations[frameIdx]],
+        frameRadii: [preparedClip.frameRadii[frameIdx]],
+      };
+      const pointScale = preparedClip.scaleStats?.points ?? 256;
+      body.frames = prepareNativeLiveCoordinateTransform(body, { pointScale, actorRotations });
+      body.actorRotationFrames = actorRotations;
+
+      const bounds = poseBounds(body);
+      if (!Number.isFinite(bounds.left + bounds.right + bounds.top + bounds.bottom)) {
+        return null;
+      }
+      if (bounds.right - bounds.left > maxSide || bounds.bottom - bounds.top > maxSide) {
+        throw Object.assign(RangeError(`The connected toy exceeds the ${maxSide} × ${maxSide} pixel drawing limit.`), { code: "limits" });
+      }
+
+      const rawShaded = prepareNativeShading(body, preparedClip.shading?.contrast ?? 0);
+      const prepared = partPalettes ? applyPartPalettesToShadedModel(rawShaded, partPalettes) : rawShaded;
+      const requests = bodyTextureRequests(prepared, {
+        lineCoats: true,
+        paintballs: true,
+        eyePass: false,
+        texturedIrises: false,
+      });
+      for (const [id, request] of requests) {
+        if (!remappedPixels.has(id)) {
+          const texPal = partPalettes?.textures?.get(request.index) ?? preparedClip.palette;
+          remappedPixels.set(id, remapToyTextureTile(textureSources.get(request.index), request.color, texPal));
+        }
+      }
+
+      const random = new NativeRandom(1);
+      const surfaces = new NativeSurfaceLookups(() => random.next()).forPort(true) ?? connectedSurfaces;
+      const drawOnce = margin => {
+        const canvasW = Math.ceil(bounds.right - bounds.left) + margin * 2;
+        const canvasH = Math.ceil(bounds.bottom - bounds.top) + margin * 2;
+        if (canvasW * canvasH > pixelBudget) {
+          throw Object.assign(RangeError("This connected toy draws too many pixels in one frame."), { code: "limits" });
+        }
+        const tx = margin - bounds.left;
+        const ty = margin - bounds.top;
+        const buffer = new ToyPixels(canvasW, canvasH, pixelBudget);
+        const renderer = new BaseTexturePreview(prepared, remappedPixels, {
+          ...surfaces,
+          paintballs: true,
+          nativeWhiskers: true,
+          textureHistory: { balls: [], paint: [] },
+          eyelids: null,
+          gaze: null,
+        });
+        try {
+          renderer.draw(buffer, 0, true, {
+            angle: 0,
+            viewScale: 1,
+            shadow: false,
+            clear: false,
+            surface: layer => layer,
+            x: tx + (bounds.originLeft + bounds.originRight) / 2,
+            y: ty + bounds.originBottom,
+          });
+        } finally {
+          renderer.dispose();
+        }
+        const box = opaqueBounds(buffer.data, canvasW, canvasH);
+        if (!box) return null;
+        const clipped = box.left === 0 || box.top === 0 || box.right === canvasW || box.bottom === canvasH;
+        if (clipped && margin < 512) return drawOnce(margin < 256 ? 256 : 512);
+        const outW = box.right - box.left;
+        const outH = box.bottom - box.top;
+        if (dangleTail) {
+          return {
+            width: outW,
+            height: outH,
+            rgba: cropRgba(buffer.data, canvasW, box),
+            grabX: Math.round(outW / 2),
+            grabY: Math.min(Math.max(0, outH - 1), 3),
+          };
+        }
+        const safeGrab = Number.isInteger(grabBall) && grabBall >= 0 && grabBall < body.frames[0].length
+          ? grabBall
+          : 0;
+        const [gxModel, gyModel] = body.frames[0][safeGrab] ?? [0, 0];
+        return {
+          width: outW,
+          height: outH,
+          rgba: cropRgba(buffer.data, canvasW, box),
+          grabX: Math.round(tx + gxModel - box.left),
+          grabY: Math.round(ty + gyModel - box.top),
+        };
+      };
+      return drawOnce(64);
+    },
     dispose() {
       cachedClipKey = null;
       cachedPrepared = null;
@@ -2117,6 +2501,7 @@ export function createPetzCatalogAdapter({
   ensurePalette,
   ensureSpeciesLibrary,
   addPetSession,
+  getCustomTexture = null,
 }) {
   if (typeof ensureBundle !== "function" || typeof attachRows !== "function" ||
       typeof ensurePalette !== "function" || typeof addPetSession !== "function") {
@@ -2171,15 +2556,36 @@ export function createPetzCatalogAdapter({
       }
     }
 
-    // Include shared BMP textures from breed packets when needed by 3D toys.
-    for (const packet of payload?.breeds ?? []) {
-      for (const module of packet?.modules?.slice(1) ?? []) {
-        for (const row of module?.resources ?? []) {
-          if (String(row.type).toUpperCase() !== "BMP") continue;
-          const rKey = `BMP:${String(row.name).toUpperCase()}`;
-          if (!sharedRows.has(rKey)) sharedRows.set(rKey, row);
-        }
+    // Include shared Rez.dll 3D models (LNZ/BHD/BDT) and BMP textures from breed, Rez, bunnyLooks, garment, and Downloaded_Textures packets.
+    for (const row of payload?.clothes?.[0]?.modules?.[1]?.resources ?? []) {
+      const type = String(row?.type ?? "").toUpperCase();
+      if (type !== "BMP" && type !== "LNZ" && type !== "BHD" && type !== "BDT") continue;
+      const rKey = `${type}:${String(row.name).toUpperCase()}`;
+      if (!sharedRows.has(rKey)) sharedRows.set(rKey, row);
+    }
+    const indexSharedBmpResources = resources => {
+      for (const row of resources ?? []) {
+        if (String(row?.type).toUpperCase() !== "BMP") continue;
+        const rKey = `BMP:${String(row.name).toUpperCase()}`;
+        if (!sharedRows.has(rKey)) sharedRows.set(rKey, row);
       }
+    };
+    indexSharedBmpResources(payload?.bunnyLooks?.resources);
+    for (const packet of payload?.breeds ?? []) {
+      for (const module of packet?.modules ?? []) {
+        indexSharedBmpResources(module?.resources);
+      }
+      indexSharedBmpResources(packet?.restored);
+      indexSharedBmpResources(packet?.port);
+    }
+    for (const mod of payload?.garments?.modules ?? []) {
+      indexSharedBmpResources(mod?.resources);
+    }
+    for (const fileRow of payload?.files ?? []) {
+      if (!/\/(?:Downloaded_Textures|Textures)\/[^/]+\.bmp$/i.test(fileRow?.path ?? "")) continue;
+      const stem = fileRow.path.split("/").pop().slice(0, -4).toUpperCase();
+      const rKey = `BMP:${stem}`;
+      if (!sharedRows.has(rKey)) sharedRows.set(rKey, fileRow);
     }
 
     const resolveToy3dInfo = entry => {
@@ -2232,6 +2638,32 @@ export function createPetzCatalogAdapter({
       entry.modelStem = info.modelStem;
       entry.usesSharedModel = info.usesSharedModel;
       toys.push(entry);
+    }
+
+    // Expose shared Petz 5 Rez.dll 3D prop models (Mouse, Dirt/Grass/Sand mounds, Folded Clothes) when present.
+    const existingLabels = new Set(toys.map(t => t.label.toLowerCase()));
+    const sharedKeys = [...sharedRows.keys()];
+    for (const prop of SHARED_REZ_3D_PROP_TOYS) {
+      if (existingLabels.has(prop.label.toLowerCase())) continue;
+      if (
+        sharedRows.has(`LNZ:${prop.stem}`) &&
+        sharedRows.has(`BHD:${prop.stem}`) &&
+        sharedKeys.some(key => key.startsWith(`BDT:${prop.stem}`))
+      ) {
+        const entry = {
+          id: prop.id,
+          container: prop.id,
+          normKey: prop.id.toLowerCase(),
+          label: prop.label,
+          category: prop.category,
+          rowsByKey: new Map(),
+          is3d: true,
+          modelStem: prop.stem,
+          usesSharedModel: true,
+        };
+        entriesByKey.set(entry.normKey, entry);
+        toys.push(entry);
+      }
     }
 
     toys.sort((a, b) => a.label.localeCompare(b.label, "en") || a.id.localeCompare(b.id, "en"));
@@ -2457,6 +2889,7 @@ export function createPetzCatalogAdapter({
     sharedRows = new Map(),
     preferredModelStem = null,
     containerKind = "pe32",
+    hexOptions = null,
     onLoading = () => {},
   }) {
     const notices = [];
@@ -2529,20 +2962,33 @@ export function createPetzCatalogAdapter({
       const bhdBytes = bhdMap.get(modelStem);
       if (lnzStem && bhdBytes instanceof Uint8Array) {
         const resolved = resolveLnzChain(lnzStem, lnzMap, 1);
+        const perToyTextures = hexOptions?.textures instanceof Map ? hexOptions.textures : new Map();
+        const excludedStems = hexOptions?.excludedStems instanceof Set ? hexOptions.excludedStems : new Set();
         const wantedTextures = previewTextureList(resolved.sections, { looseTextures: true, loose: true })
           .map(t => t.name)
           .filter(Boolean);
         const missingBmpRows = [];
         for (const texName of wantedTextures) {
-          if (!bmpMap.has(texName) && sharedRows.has(`BMP:${texName}`)) {
-            missingBmpRows.push(sharedRows.get(`BMP:${texName}`));
+          const explicit = perToyTextures.get(texName);
+          if (explicit instanceof Uint8Array) {
+            bmpMap.set(texName, explicit);
+            continue;
+          }
+          if (bmpMap.has(texName)) continue;
+          const customBytes = !excludedStems.has(texName) && typeof getCustomTexture === "function"
+            ? getCustomTexture(texName)
+            : null;
+          if (customBytes instanceof Uint8Array) {
+            bmpMap.set(texName, customBytes);
+          } else if (sharedRows.has(`BMP:${texName}`)) {
+            missingBmpRows.push({ texName, row: sharedRows.get(`BMP:${texName}`) });
           }
         }
         if (missingBmpRows.length) {
-          await attachRows(missingBmpRows);
-          for (const row of missingBmpRows) {
-            if (row.encoded instanceof Uint8Array) {
-              bmpMap.set(String(row.name).toUpperCase(), row.encoded);
+          await attachRows(missingBmpRows.map(item => item.row));
+          for (const { texName, row } of missingBmpRows) {
+            if (row?.encoded instanceof Uint8Array && !bmpMap.has(texName)) {
+              bmpMap.set(texName, row.encoded);
             }
           }
         }
@@ -2556,6 +3002,7 @@ export function createPetzCatalogAdapter({
             petId,
             name: resolvedName,
             breedName: resolvedBreedName,
+            modelStem,
             sections: resolved.sections,
             directory,
             bdtByClip,
@@ -2620,7 +3067,7 @@ export function createPetzCatalogAdapter({
     });
   }
 
-  async function addBundledToy(petId, { toyId } = {}, onLoading = () => {}) {
+  async function addBundledToy(petId, { toyId, hexOptions = null } = {}, onLoading = () => {}) {
     const { payload } = await ensureBundle();
     const needle = String(toyId ?? "").trim().toLowerCase();
     if (!needle) throw Error("Choose a bundled Petz toy.");
@@ -2644,11 +3091,12 @@ export function createPetzCatalogAdapter({
       sharedRows,
       preferredModelStem: entry.is3d ? entry.modelStem : null,
       containerKind: "pe32",
+      hexOptions,
       onLoading,
     });
   }
 
-  async function addUploadedToy(petId, { bytes, fileName = "" } = {}, onLoading = () => {}) {
+  async function addUploadedToy(petId, { bytes, fileName = "", hexOptions = null } = {}, onLoading = () => {}) {
     if (!(bytes instanceof Uint8Array) || bytes.length === 0) {
       throw TypeError("Uploaded Petz toy requires non-empty file bytes.");
     }
@@ -2664,9 +3112,36 @@ export function createPetzCatalogAdapter({
     let sharedRows = new Map();
     const hasOwnBhd = types.has("BHD");
     const hasOwnLnz = types.has("LNZ");
+    const perToyTextures = hexOptions?.textures instanceof Map ? hexOptions.textures : new Map();
+    const excludedStems = hexOptions?.excludedStems instanceof Set ? hexOptions.excludedStems : new Set();
+    const ownBmpNames = new Set(
+      parsed.resources
+        .filter(r => String(r.type).toUpperCase() === "BMP")
+        .map(r => String(r.name).toUpperCase()),
+    );
+    let needsExternalBmps = false;
+    if (hasOwnLnz) {
+      for (const r of parsed.resources) {
+        if (String(r.type).toUpperCase() !== "LNZ") continue;
+        const bytesSlice = r.bytes ?? r.encoded;
+        if (!(bytesSlice instanceof Uint8Array)) continue;
+        const secs = looseLnzSections(stripNulPadding(bytesSlice), 1);
+        for (const tex of previewTextureList(secs, { looseTextures: true, loose: true })) {
+          if (!tex.name || ownBmpNames.has(tex.name) || perToyTextures.has(tex.name)) continue;
+          const customBytes = !excludedStems.has(tex.name) && typeof getCustomTexture === "function"
+            ? getCustomTexture(tex.name)
+            : null;
+          if (!(customBytes instanceof Uint8Array)) {
+            needsExternalBmps = true;
+            break;
+          }
+        }
+        if (needsExternalBmps) break;
+      }
+    }
     const leafLower = (String(fileName ?? "").trim().split(/[\\/]/).pop() ?? "").toLowerCase();
     const sharedStem = leafLower ? (SHARED_3D_TOY_MODELS[`toyz/${leafLower}`] ?? null) : null;
-    if ((hasOwnLnz && !hasOwnBhd) || (sharedStem && !hasOwnBhd)) {
+    if ((hasOwnLnz && !hasOwnBhd) || (sharedStem && !hasOwnBhd) || needsExternalBmps) {
       try {
         const { payload } = await ensureBundle();
         ({ sharedRows } = collectBundledToys(payload));
@@ -2684,6 +3159,7 @@ export function createPetzCatalogAdapter({
       sharedRows,
       preferredModelStem: hasOwnLnz ? null : sharedStem,
       containerKind: parsed.kind,
+      hexOptions,
       onLoading,
     });
   }

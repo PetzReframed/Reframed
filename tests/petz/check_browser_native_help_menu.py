@@ -546,7 +546,7 @@ def run(browser, origin, runtime):
 
         # Help > About Area... in the Adoption Center, then in the Family Room.
         out['aboutAdoption'] = about_area(page, tick, strings, [703], 'Adoption Center')
-        out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'); out['toFamilyRoom'].pop('rows')
+        out['toFamilyRoom'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room'); out['toFamilyRoom'].pop('rows')
         out['aboutFamilyRoom'] = about_area(page, tick, strings, [733, 734, 735], 'Family Room')
         out['help'] = help_viewer(page, tick, converted_help())
         out['intro'] = intro_pages(page, tick)

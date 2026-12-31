@@ -64,7 +64,7 @@ def run(browser, origin, runtime, out):
     try:
         g = Game(browser, origin, runtime, out, 'hosts')
         page, panel, poll, tick = g.page, g.panel, g.poll, g.tick
-        button = lambda: ('global66aacc', 0x3c90) if native(page, AREA) == 'Adoption Center' else ('global66ab54', 0x3ca4)
+        button = lambda: ('global66ab54', 0x3ca4) if native(page, AREA) == 'Adoption Center' else ('global66ab54', 0x3ca4)
 
         helped = []
 

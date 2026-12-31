@@ -1,8 +1,11 @@
 import { unpackBrowserSprite } from "../../shared/browser-sprite-package.js";
 
 export const CIRCUS_FIXTURES = Object.freeze([
-  Object.freeze({ id: "band", label: "One-Man Band" }),
-  Object.freeze({ id: "machine", label: "Balloon Machine" }),
+  Object.freeze({ id: "band", label: "One-Man Band & Cannon" }),
+  Object.freeze({ id: "machine", label: "Balloon Machine & Cannon" }),
+  Object.freeze({ id: "band-only", label: "One-Man Band only" }),
+  Object.freeze({ id: "machine-only", label: "Balloon Machine only" }),
+  Object.freeze({ id: "cannon", label: "Cannon only" }),
   Object.freeze({ id: "none", label: "None" }),
 ]);
 
@@ -219,6 +222,17 @@ function circusBandSpecs() {
   }));
 }
 
+function circusCannonSpec() {
+  return {
+    spr: "CNON_C1",
+    group: "RestingA",
+    frame: 0,
+    place: "center",
+    cx: 800,
+    cy: 500,
+  };
+}
+
 export function roomPropSpecs(set, id, variant = "day", fixture = "band") {
   if (set === "petz5") {
     switch (id) {
@@ -249,17 +263,20 @@ export function roomPropSpecs(set, id, variant = "day", fixture = "band") {
           { spr: "BACKYARD_LEAF_C", group, frame: 0 },
         ];
       }
-      case "circus":
+      case "circus": {
         if (fixture === "none") return [];
-        if (fixture === "machine") {
-          return [
-            { spr: "BLLN_M1", group: "Machine", frame: 0, place: "center", cx: 376, cy: 249 },
-            { spr: "HANDLE", group: "Pump", frame: 0, place: "center", cx: 294, cy: 268 },
-            { spr: "DIAL01", group: "Turn", frame: 0, place: "center", cx: 452, cy: 301 },
-            { spr: "DIAL02", group: "Turn", frame: 0, place: "center", cx: 382, cy: 240 },
-          ];
-        }
-        return circusBandSpecs();
+        if (fixture === "cannon") return [circusCannonSpec()];
+        const machineSpecs = [
+          { spr: "BLLN_M1", group: "Machine", frame: 0, place: "center", cx: 376, cy: 249 },
+          { spr: "HANDLE", group: "Pump", frame: 0, place: "center", cx: 294, cy: 268 },
+          { spr: "DIAL01", group: "Turn", frame: 0, place: "center", cx: 452, cy: 301 },
+          { spr: "DIAL02", group: "Turn", frame: 0, place: "center", cx: 382, cy: 240 },
+        ];
+        if (fixture === "machine-only") return machineSpecs;
+        if (fixture === "machine") return [...machineSpecs, circusCannonSpec()];
+        if (fixture === "band-only") return circusBandSpecs();
+        return [...circusBandSpecs(), circusCannonSpec()];
+      }
       case "family":
         return [
           { spr: "FAMILYROOM_FIRE", group: "FireA", frame: 0 },
@@ -346,17 +363,20 @@ export function roomPropSpecs(set, id, variant = "day", fixture = "band") {
           { spr: "FAMILYROOM_LAIR_A", group: "LairA", frame: 0 },
           { spr: "FAMILYROOM_LAIR_B", group: "LairA", frame: 0 },
         ];
-      case "Gypsy Circus":
+      case "Gypsy Circus": {
         if (fixture === "none") return [];
-        if (fixture === "machine") {
-          return [
-            { spr: "BLLN_M1", group: "Machine", frame: 0, place: "center", cx: 376, cy: 249 },
-            { spr: "DIAL02", group: "Turn", frame: 0, place: "center", cx: 382, cy: 240 },
-            { spr: "HANDLE", group: "Pump", frame: 0, place: "center", cx: 266, cy: 267 },
-            { spr: "DIAL01", group: "Turn", frame: 0, place: "center", cx: 452, cy: 301 },
-          ];
-        }
-        return circusBandSpecs();
+        if (fixture === "cannon") return [circusCannonSpec()];
+        const machineSpecs = [
+          { spr: "BLLN_M1", group: "Machine", frame: 0, place: "center", cx: 376, cy: 249 },
+          { spr: "DIAL02", group: "Turn", frame: 0, place: "center", cx: 382, cy: 240 },
+          { spr: "HANDLE", group: "Pump", frame: 0, place: "center", cx: 266, cy: 267 },
+          { spr: "DIAL01", group: "Turn", frame: 0, place: "center", cx: 452, cy: 301 },
+        ];
+        if (fixture === "machine-only") return machineSpecs;
+        if (fixture === "machine") return [...machineSpecs, circusCannonSpec()];
+        if (fixture === "band-only") return circusBandSpecs();
+        return [...circusBandSpecs(), circusCannonSpec()];
+      }
       case "Snow Scene":
         return [
           { spr: "TREE_X1", group: "Tree", frame: 0, place: "topLeft", x: 0, y: 22 },

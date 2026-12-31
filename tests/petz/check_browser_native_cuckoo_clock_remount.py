@@ -44,7 +44,7 @@ def child(a):
     e['actualRuntime']='worker'if application_worker(page)else'main';assert e['actualRuntime']==a.runtime
     call=lambda method:native(page,CALL,{'method':method})
     room=native(page,AREA)
-    if room!='Family Room':travel(page,poll,tick,'global66aacc'if room=='Adoption Center'else'global66ab54',0x3c90 if room=='Adoption Center'else 0x3ca4,'Family Room')
+    if room!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
     wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
     began=time.monotonic();initialTick=tick()
     def health():
@@ -110,7 +110,7 @@ def child(a):
     wait(20);e['actualFreshRuntime']='worker'if application_worker(page)else'main';assert e['actualFreshRuntime']==a.runtime
     e['freshStartup']=native(page,"R=>({area:String.fromCharCode(...R.owners.world.global66a820.field32a).split('\\0')[0],registryCount:R.owners.world.global66aa04})")
     room=e['freshStartup']['area']
-    if room!='Family Room':travel(page,poll,tick,'global66aacc'if room=='Adoption Center'else'global66ab54',0x3c90 if room=='Adoption Center'else 0x3ca4,'Family Room')
+    if room!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
     wait(8);fresh=current();restored(row,fresh);e['restored']=fresh;call('arm');e['remounted']=remount();wait(40);e['healthy']=health();assert not current()['held']and current()['physical']==0
     page.screenshot(path=str(out/'restored-remounted.png'));e['status']='passed';save('accepted')
    except Incomplete as error:e.update(status='incomplete',reason=str(error));save('incomplete')

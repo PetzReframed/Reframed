@@ -200,7 +200,7 @@ test('every cheat sentence names an entry of the catalog, and the English left i
  assert.deepEqual(english('browser-cheat-pets.js'),['A newborn has no registry row.','${label} must be a whole number from ${min} to ${max}.',
   'Choose a partner that is currently out in the game.','Choose two different pets.','${x.row.name} is not an adult (age / growth 30 or more).','${purpose} needs a female and a male.','${x.row.name} is spayed or neutered.',
   '${mother.row.name} is already pregnant.','${mother.row.name} is still raising a litter.',"A pregnancy needs the game\\'s pet storage, which is not available.",
-  'Choose a litter size from 1 to 4, or natural.','Age / growth must be a whole number from 0 to 100.','Pregnancy requires the native signed game clock.','Choose how far to advance the pregnancy.','Unknown pet cheat action.']);
+  'Choose a litter size from 1 to 4, or natural.','Age / growth must be a whole number from 6 to 100.','Pregnancy requires the native signed game clock.','Choose how far to advance the pregnancy.','Unknown pet cheat action.']);
  assert.deepEqual(english('browser-cheat-neglect.js'),['Neglect cheats require ${n}.']);
  assert.deepEqual(english('browser-cheat-inventory.js'),['Cheat inventory requires terminated native names.','Unknown inventory cheat action.']);
  assert.deepEqual(english('browser-cheat-rooms.js'),['Unknown room cheat action.']);

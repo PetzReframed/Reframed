@@ -1,0 +1,27 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [67, 145, 0],
+  "frames": [
+    {"name": "DroppedA", "bounds": [261, 200, 326, 345], "origin": [0, 0, 600, 600], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [259, 207, 324, 351], "origin": [0, 0, 600, 600], "flags": 0, "offset": 9860},
+    {"name": "", "bounds": [260, 203, 325, 348], "origin": [0, 0, 600, 600], "flags": 0, "offset": 19652},
+    {"name": "", "bounds": [262, 204, 327, 349], "origin": [0, 0, 600, 600], "flags": 0, "offset": 29512},
+    {"name": "", "bounds": [260, 210, 327, 352], "origin": [0, 0, 600, 600], "flags": 0, "offset": 39372},
+    {"name": "", "bounds": [261, 208, 326, 352], "origin": [0, 0, 600, 600], "flags": 0, "offset": 49028},
+    {"name": "", "bounds": [261, 208, 327, 352], "origin": [0, 0, 600, 600], "flags": 0, "offset": 58820},
+    {"name": "", "bounds": [261, 207, 326, 352], "origin": [0, 0, 600, 600], "flags": 4, "offset": 68612},
+    {"name": "GrabbedA", "bounds": [261, 200, 326, 345], "origin": [0, 0, 600, 600], "flags": 6, "offset": 78472},
+    {"name": "RestingA", "bounds": [261, 207, 326, 352], "origin": [0, 0, 600, 600], "flags": 6, "offset": 88332},
+    {"name": "DroppedB", "bounds": [258, 201, 322, 341], "origin": [0, 0, 600, 600], "flags": 2, "offset": 98192},
+    {"name": "", "bounds": [257, 207, 321, 348], "origin": [0, 0, 600, 600], "flags": 0, "offset": 107152},
+    {"name": "", "bounds": [258, 204, 321, 344], "origin": [0, 0, 600, 600], "flags": 0, "offset": 116176},
+    {"name": "", "bounds": [259, 205, 323, 346], "origin": [0, 0, 600, 600], "flags": 0, "offset": 125136},
+    {"name": "", "bounds": [258, 211, 324, 348], "origin": [0, 0, 600, 600], "flags": 0, "offset": 134160},
+    {"name": "", "bounds": [258, 208, 322, 348], "origin": [0, 0, 600, 600], "flags": 0, "offset": 143476},
+    {"name": "", "bounds": [258, 209, 323, 348], "origin": [0, 0, 600, 600], "flags": 0, "offset": 152436},
+    {"name": "", "bounds": [258, 207, 322, 348], "origin": [0, 0, 600, 600], "flags": 4, "offset": 161888},
+    {"name": "GrabbedB", "bounds": [258, 201, 322, 341], "origin": [0, 0, 600, 600], "flags": 6, "offset": 170912},
+    {"name": "RestingB", "bounds": [258, 207, 322, 348], "origin": [0, 0, 600, 600], "flags": 7, "offset": 179872}
+  ]
+}

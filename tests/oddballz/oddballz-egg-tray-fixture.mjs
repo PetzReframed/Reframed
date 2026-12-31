@@ -38,7 +38,7 @@ export async function exerciseSuspendedRetailTray(modernEggWorld,tree){
 
 function stockGrinnz(tree){
  const [name,tray,slot]=readFileSync(new URL('eggs/GRINNZ/odd/text/GZ.tag',tree),'latin1').trim().split(/\s+/);
- const frames=readOddballzFrameTable(readFileSync(new URL('eggs/GRINNZ/odd/filmstrips/GZ.flh',tree)));
+ const frames=readOddballzFrameTable(readFileSync(new URL('eggs/GRINNZ/odd/filmstrips/GZ.json',tree)));
  return {name,code:'GZ',tray:Number(tray),slot:Number(slot),filmstrip:{frames,named:n=>frames.find(f=>f.name===n)}};
 }
 export async function exerciseChangedRetailRoster(modernEggWorld,tree){

@@ -7,14 +7,10 @@ import { createNativeWeatherDormancy } from '../../web/petz/native-weather-dorma
 import { NATIVE_WEATHER_PARTICLE_TABLES } from '../../web/petz/native-weather-particles.js';
 import { createNativePetDrawing } from '../../web/petz/native-pet-drawing.js';
 import { createNativeFrameReference } from '../../web/petz/native-frame-reference.js';
-import { rareWeatherShader } from '../../web/petz/native-rare-weather-drawing.js';
-import { registerNativeScenePropTables } from '../../web/petz/native-kitchen-prop-tables.js';
+import { rareWeatherShader, shadeWeatherRgba } from '../../web/petz/native-rare-weather-drawing.js';
 import { composeBrowserFrameMotion, composeBrowserFramePoses } from '../../web/petz/browser-frame-motion.js';
 import { createBrowserFrameGpu, browserFrameGpuSample } from '../../web/petz/browser-frame-gpu.js';
 import { createBrowserFrameDisplay } from '../../web/petz/browser-frame-display.js';
-
-const YARD_PROP_ROOT = {};
-registerNativeScenePropTables('yardprop', YARD_PROP_ROOT, {});
 
 function referenceRareWeatherShade(pixels, info, origin, rect, mode, night, light, wind, bounds, copy = null, before = null) {
   const fog = mode === 'fog';
@@ -59,7 +55,7 @@ function referenceRareWeatherShade(pixels, info, origin, rect, mode, night, ligh
   }
 }
 
-test('WASM SIMD and scalar rare weather shaders match JS reference byte-for-byte including clipped scenery fixtures', async () => {
+test('WASM SIMD and scalar rare weather shaders match JS reference and RGBA presentation shader byte-for-byte', async () => {
   await nativeWasmKernelsLoaded;
   const scalar = await createNativeWasmKernels({ simd: false });
   assert.equal(nativeWasmKernels.ready, true);
@@ -139,37 +135,56 @@ test('WASM SIMD and scalar rare weather shaders match JS reference byte-for-byte
         }
       }
 
-      // Clipped beforeFixture parity against unclipped full-room beforeFixture
-      const propBounds = { field0: 12, field4: 18, field8: 49, fieldc: 55 };
-      const paintProp = (buf) => {
-        const rowStart = y => (info.topDown ? y + origin.y : info.height - 1 - y - origin.y) * info.stride;
-        for (let y = propBounds.field4; y < propBounds.fieldc; y++) {
-          for (let x = propBounds.field0; x < propBounds.field8; x++) {
-            if (((x + y) & 1) === 0) continue;
-            const at = rowStart(y) + (x + origin.x) * 3;
-            buf[at] = 30; buf[at + 1] = 180; buf[at + 2] = 45;
-          }
-        }
-      };
-      const unclippedPixels = basePixels.slice();
-      const clippedPixels = basePixels.slice();
+      // Overlapping dirty-rect decomposition and RGBA presentation shader parity against full-bounds 24-bit shader.
+      const fullPixels = basePixels.slice();
+      const splitPixels = basePixels.slice();
       const makeSurface = buf => ({
         bitmapForSurface: () => 1,
         describeBitmap: () => info,
         bitmapPixels: () => buf,
         bitmapOriginForSurface: () => origin,
       });
-      const unclippedShader = rareWeatherShader(makeSurface(unclippedPixels), {}, mode, night, light, wind, bounds);
-      const finishUnclipped = unclippedShader.beforeFixture(YARD_PROP_ROOT, bounds);
-      paintProp(unclippedPixels);
-      finishUnclipped();
+      rareWeatherShader(makeSurface(fullPixels), {}, mode, night, light, wind, bounds)(bounds);
+      rareWeatherShader(makeSurface(splitPixels), {}, mode, night, light, wind, bounds).shadeRects([
+        { field0: -64, field4: 0, field8: 40, fieldc: 60 },
+        { field0: 0, field4: 20, field8: width - 64, fieldc: height },
+        { field0: -64, field4: 50, field8: 20, fieldc: height },
+        { field0: 20, field4: 0, field8: width - 64, fieldc: 30 },
+      ]);
+      assert.deepEqual(splitPixels, fullPixels, `shadeRects overlap parity mismatch for ${mode}`);
 
-      const clippedShader = rareWeatherShader(makeSurface(clippedPixels), {}, mode, night, light, wind, bounds);
-      const finishClipped = clippedShader.beforeFixture(YARD_PROP_ROOT, bounds, propBounds);
-      paintProp(clippedPixels);
-      finishClipped();
-
-      assert.deepEqual(clippedPixels, unclippedPixels, `beforeFixture bounds clip mismatch for ${mode}`);
+      const subX = 13, subY = 9, subW = 97, subH = 53;
+      const rgba = new Uint8ClampedArray(subW * subH * 4);
+      const rowStart = y => (info.topDown ? y : info.height - 1 - y) * info.stride;
+      for (let ry = 0; ry < subH; ry++) {
+        for (let rx = 0; rx < subW; rx++) {
+          const s = rowStart(subY + ry) + (subX + rx) * 3;
+          const d = (ry * subW + rx) * 4;
+          rgba[d] = basePixels[s + 2];
+          rgba[d + 1] = basePixels[s + 1];
+          rgba[d + 2] = basePixels[s];
+          rgba[d + 3] = (rx === 0 && ry === 0) ? 0 : 255;
+        }
+      }
+      shadeWeatherRgba(rgba, subX + 10, subY + 20, subW, subH, {
+        mode, night, light, wind,
+        dx: 10 + origin.x, dy: 20 + origin.y,
+        minX: bounds.field0, minY: bounds.field4, maxX: bounds.field8, maxY: bounds.fieldc,
+      }, true);
+      assert.equal(rgba[0], basePixels[rowStart(subY) + subX * 3 + 2]);
+      assert.equal(rgba[1], basePixels[rowStart(subY) + subX * 3 + 1]);
+      assert.equal(rgba[2], basePixels[rowStart(subY) + subX * 3]);
+      assert.equal(rgba[3], 0);
+      for (let ry = 0; ry < subH; ry++) {
+        for (let rx = 0; rx < subW; rx++) {
+          if (rx === 0 && ry === 0) continue;
+          const s = rowStart(subY + ry) + (subX + rx) * 3;
+          const d = (ry * subW + rx) * 4;
+          assert.equal(rgba[d], fullPixels[s + 2], `RGBA R mismatch at (${rx},${ry}) for ${mode}`);
+          assert.equal(rgba[d + 1], fullPixels[s + 1], `RGBA G mismatch at (${rx},${ry}) for ${mode}`);
+          assert.equal(rgba[d + 2], fullPixels[s], `RGBA B mismatch at (${rx},${ry}) for ${mode}`);
+        }
+      }
     }
   }
 });

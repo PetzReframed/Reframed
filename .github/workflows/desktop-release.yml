@@ -189,13 +189,27 @@ jobs:
             /web/icons/
             /web/oddballz/icons/
             /web/babyz/icons/
-      - name: Cache locked Cargo downloads for the games
+      - name: Configure Rust targets and normalize vendored crate timestamps
+        id: rust-toolchain
+        run: |
+          set -euo pipefail
+          rustup default stable
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          fi
+          py=$(command -v python3 || command -v python)
+          "$py" tools/shared/prune_cargo_cache.py --prepare-vendor desktop/vendor --rustc-key >> "$GITHUB_OUTPUT"
+      - name: Cache locked Cargo downloads and compiled dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-          key: desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/Cargo.lock') }}
+            ~/.cargo/registry/src
+            desktop/target
+          key: desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust-toolchain.outputs.rustc }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock', 'desktop/vendor/**') }}
+          restore-keys: |
+            desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust-toolchain.outputs.rustc }}-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: desktop-game-data-${{ matrix.game }}
@@ -260,7 +274,7 @@ jobs:
             if [[ "$RUNNER_OS" == macOS ]]; then
               native_target=(--target "$(rustc -vV | sed -n 's/^host: //p')")
             fi
-            for filter in \
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" -- \
               native_resources_ \
               voice_install_ \
               desktop_update_ \
@@ -268,9 +282,7 @@ jobs:
               desktop_fullscreen::tests \
               desktop_rehoming_ \
               desktop_reports_ \
-              desktop_asset_editor_; do
-              cargo test --release --locked --features custom-protocol "${native_target[@]}" "$filter"
-            done
+              desktop_asset_editor_
           fi
       - name: Install the Windows WebView test driver
         if: runner.os == 'Windows' && matrix.game == 'petz'
@@ -282,6 +294,10 @@ jobs:
         run: |
           python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist/installers --updater-config "desktop/$GAME.conf.json" --check-windows-uninstall
           python -m tools.shared.desktop_updates --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist --config "desktop/$GAME.conf.json"
+      - name: Remove packaged game bundles and leaf binaries before caching Cargo dependencies
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" tools/shared/prune_cargo_cache.py --prune-target desktop/target
       - name: Keep the Windows installer for diagnosing a failed package
         if: failure() && runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

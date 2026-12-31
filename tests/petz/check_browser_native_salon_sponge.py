@@ -120,7 +120,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
   page,errors,poll,tick=start(context,origin,runtime)
   descriptor=native(page,ROSTER,pet_name);pet_id=descriptor['id'];result['descriptor']=descriptor
   current=native(page,AREA)
-  if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+  if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
@@ -212,7 +212,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   poll("()=>entryModule.applicationSession.snapshot().phase==='playing'",timeout=180);wait(20)
   current=native(page,AREA)
-  if current!='Salon':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Salon')
+  if current!='Salon':travel(page,poll,tick,'global66ab54', 0x3ca4,'Salon')
   wait(25);fresh=native(page,ROOM_STATE);inventory(fresh)
   assert not state()['trace'],'New runtime must not retain Sponge observer history'
   brush=lambda room:next(r for r in room['toys'] if r['module']=='Toyz/Wood Cat Brush.toy')

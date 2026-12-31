@@ -18,6 +18,8 @@ from server.oddballz.ne import nametable_bytes
 from server.petz.assets import lnz_sections
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from tools.petz.assets.kinds.filmstrips import blocks
+from tools.petz.assets.kinds import scripts as script_kind
+from tools.oddballz.assets.kinds import filmstrips as filmstrip_kind
 from tools.oddballz.assets.build import resources, verify
 from tools.oddballz.assets.tree import TREE_ROOT
 
@@ -85,8 +87,8 @@ class TreeTests(unittest.TestCase):
                 data = (TREE_ROOT / path).read_bytes()
                 self.assertEqual((len(data), digest(data)), (row["size"], row["sha256"]), path)
         self.assertEqual(len(found), 2839)
-        # Old picture formats exist only at import and export: the tree keeps none.
-        self.assertEqual(sorted(name for name in found if name.lower().endswith((".bmp", ".dib", ".png", ".gif"))), [])
+        # Old picture formats and binary FLH/SCP/ACT tables exist only at import and export: the tree keeps none.
+        self.assertEqual(sorted(name for name in found if name.lower().endswith((".bmp", ".dib", ".png", ".gif", ".flh", ".scp", ".act"))), [])
         self.assertEqual(sum(1 for name in found if name.endswith(".jxl")), 143)
         self.assertLess(max((TREE_ROOT / name).stat().st_size for name in found), 1 << 20)  # far below any Git host's limit
 
@@ -246,7 +248,9 @@ class TreeTests(unittest.TestCase):
     def test_scripts(self):
         found = {}
         for tree, row in self.of_type("SCP"):
-            library = scp.read(self.data(tree, row))
+            rebuilt = script_kind.encode_scp(json.loads(self.data(tree, row)))
+            self.assertEqual((len(rebuilt), digest(rebuilt)), (row["size"], row["sha256"]), (tree, row["name"]))
+            library = scp.read(rebuilt)
             self.assertEqual((library["size"], library["endPos"], library["word"]), (row["size"], 30064, 0))
             found[(tree, row["name"])] = (library["states"], library["startState"], len(library["actions"]))
         creatures = {tree.split("/")[1]: value for (tree, _), value in found.items() if tree.startswith("eggs/")}
@@ -326,9 +330,11 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(layouts, {("fmt ", "data"): 1692, ("fmt ", "fact", "data"): 27})
         self.assertEqual(where[("fmt ", "fact", "data")], {"eggs/GRINNZ/odd"})
         self.assertEqual(round(seconds), 1392)
-        tables_by_name = {(tree, row["name"]): self.data(tree, row) for tree, row in self.of_type("FLH")}
+        tables_by_name = {(tree, row["name"]): (row, filmstrip_kind.encode_flh(json.loads(self.data(tree, row))))
+                          for tree, row in self.of_type("FLH")}
         count = 0
-        for (tree, name), table in tables_by_name.items():
+        for (tree, name), (flh_row, table) in tables_by_name.items():
+            self.assertEqual((len(table), digest(table)), (flh_row["size"], flh_row["sha256"]), (tree, name))
             count += struct.unpack_from("<H", table, 4)[0]
             flm, = [row for other, row in self.of_type("FLM") if (other, row["name"]) == (tree, name)]
             self.assertEqual(sum(stride * rows for stride, rows in blocks(table)), flm["size"])

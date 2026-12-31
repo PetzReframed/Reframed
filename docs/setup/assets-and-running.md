@@ -381,12 +381,14 @@ place of the word. The word is still the button's text, hidden by the style shee
 keeps its name for screen readers and as its tooltip. The button is drawn as a raised key that lifts
 under the pointer and goes down when pressed; while it asks to start the audio it shows its text again.
 
-**Link preview.** `web/petz/index.html` carries a description and Open Graph tags (`og:title`, `og:description`,
-`og:site_name`, `og:image` = `/icons/icon-512.png`, `twitter:card` = `summary`, `theme-color`), so a chat or social
-site that is given the game's address shows its name, a sentence about it and the paw icon. The picture is named by
-a path on the same site, which the server answers like the other icons; a site that only accepts a full address for
-the picture shows the name and the sentence without it. A deployment that sets `PETZ_PUBLIC_URL` to its public
-address is sent the page with `og:url` and the picture as a full address
+**Link preview.** Each public page carries a description and Open Graph tags (`og:title`, `og:description`,
+`og:site_name`, `og:image`, `twitter:card` = `summary`, `theme-color`), so a chat or social site that is given its
+address shows its name, a sentence about it and its 512-pixel icon: `/icons/icon-512.png` on `/petz/`, `/games/` and
+`/petz/diagnostics.html`, `/oddballz/icons/icon-512.png` on `/oddballz/`, `/babyz/icons/icon-512.png` on `/babyz/`,
+`/petz/player/icon-512.png` on `/tools/petz-player/` and `/petz/image/icon-512.png` on `/tools/image-maker/`. The
+picture is named by a path on the same site, which the server answers like the other icons; a site that only accepts a
+full address for the picture shows the name and the sentence without it. A deployment that sets `PETZ_PUBLIC_URL` to
+its public address is sent each public page with `og:url` and the picture as a full address
 ([Public address for the link preview](deployment-menus-and-routes.md#public-address-for-the-link-preview)).
 
 ### Original application palette

@@ -65,7 +65,7 @@ def run(browser, origin, runtime):
         row = lambda d, name: d.locator('[data-native-control-id="1245"] [role=option]', has_text=name).first
 
         start(page, poll, runtime, origin)
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Editor'); d = dialog(252)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Editor'); d = dialog(252)
         # Page 7: the playscene editor's .wav files, then a press on Bird1.wav adds it to +c94.
         menu(d, 'Goto', 'Contact Sound'); d = dialog(259); wait(3)
         out['contactRows'] = rows(d).count(); out['contactStart'] = state()

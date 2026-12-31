@@ -136,7 +136,7 @@ def run(browser, origin, runtime, inspect=None):
         native(page, OBSERVE)
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         native(page, '(R,C,G)=>++G.salonObservation.visits')
-        entry = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Salon')
+        entry = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Salon')
         first = native(page, STATE); print(json.dumps({'stage': 'salon-first-entry', 'state': first}), flush=True)
         assert_inventory(first)
         if inspect is not None: inspect(page, first)
@@ -182,8 +182,7 @@ def run(browser, origin, runtime, inspect=None):
         native(page, OBSERVE)
         native(page, '(R,C,G)=>++G.salonObservation.visits')
         if startup_area != 'Salon':
-            travel(page, poll, tick, 'global66aacc' if startup_area == 'Adoption Center' else 'global66ab54',
-                   0x3c90 if startup_area == 'Adoption Center' else 0x3ca4, 'Salon')
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Salon')
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick()+30)
         restored = native(page, STATE)
         print(json.dumps({'stage': 'salon-after-refresh', 'state': restored}), flush=True)
@@ -235,8 +234,7 @@ def run_species(browser, origin, runtime, species):
             native(page, OBSERVE)
             current = native(page, AREA)
             if current != 'Salon':
-                travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54',
-                       0x3c90 if current == 'Adoption Center' else 0x3ca4, 'Salon')
+                travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Salon')
             poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick()+30)
             state = native(page, STATE)
             print(json.dumps({'stage':'salon-species-observed','runtime':runtime,'species':species,'state':state}), flush=True)
@@ -332,8 +330,7 @@ def run_upgrade(browser, origin, runtime, species):
             native(page,OBSERVE)
             area = native(page,AREA)
             if area != 'Salon':
-                travel(page,poll,tick,'global66aacc' if area=='Adoption Center' else 'global66ab54',
-                       0x3c90 if area=='Adoption Center' else 0x3ca4,'Salon')
+                travel(page,poll,tick,'global66ab54', 0x3ca4,'Salon')
             poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+30)
             state=native(page,STATE); save(label+'-inventory',state=state)
             assert_inventory(state,mode)

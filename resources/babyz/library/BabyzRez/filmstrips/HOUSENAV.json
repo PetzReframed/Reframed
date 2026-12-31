@@ -1,0 +1,31 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [227, 175, 0],
+  "frames": [
+    {"name": "HouseNav", "bounds": [58, 56, 200, 186], "origin": [0, 0, 600, 600], "flags": 6, "offset": 0},
+    {"name": "HouseNavAttic_D", "bounds": [76, 58, 179, 90], "origin": [0, 0, 600, 600], "flags": 6, "offset": 18720},
+    {"name": "HouseNavClos_D", "bounds": [112, 92, 144, 126], "origin": [0, 0, 600, 600], "flags": 6, "offset": 22048},
+    {"name": "HouseNavFam_D", "bounds": [78, 128, 127, 162], "origin": [0, 0, 600, 600], "flags": 6, "offset": 23136},
+    {"name": "HouseNavKit_D", "bounds": [130, 129, 178, 162], "origin": [0, 0, 600, 600], "flags": 6, "offset": 24904},
+    {"name": "HouseNavNurs_D", "bounds": [78, 92, 110, 126], "origin": [0, 0, 600, 600], "flags": 6, "offset": 26488},
+    {"name": "HouseNavPlay_D", "bounds": [146, 92, 178, 126], "origin": [0, 0, 600, 600], "flags": 6, "offset": 27576},
+    {"name": "HouseNavYard_D", "bounds": [61, 158, 194, 182], "origin": [0, 0, 600, 600], "flags": 6, "offset": 28664},
+    {"name": "HouseNavAttic_L", "bounds": [76, 58, 179, 90], "origin": [0, 0, 600, 600], "flags": 6, "offset": 31928},
+    {"name": "HouseNavClos_L", "bounds": [112, 92, 144, 126], "origin": [0, 0, 600, 600], "flags": 6, "offset": 35256},
+    {"name": "HouseNavFam_L", "bounds": [78, 128, 127, 162], "origin": [0, 0, 600, 600], "flags": 6, "offset": 36344},
+    {"name": "HouseNavKit_L", "bounds": [130, 129, 178, 162], "origin": [0, 0, 600, 600], "flags": 6, "offset": 38112},
+    {"name": "HouseNavNurs_L", "bounds": [78, 92, 110, 126], "origin": [0, 0, 600, 600], "flags": 6, "offset": 39696},
+    {"name": "HouseNavPlay_L", "bounds": [146, 92, 178, 126], "origin": [0, 0, 600, 600], "flags": 6, "offset": 40784},
+    {"name": "HouseNavYard_L", "bounds": [61, 7, 288, 182], "origin": [0, 0, 600, 600], "flags": 6, "offset": 41872},
+    {"name": "HouseNav_BL", "bounds": [112, 112, 144, 144], "origin": [0, 0, 600, 600], "flags": 6, "offset": 81772},
+    {"name": "HouseNav_L", "bounds": [112, 112, 144, 144], "origin": [0, 0, 600, 600], "flags": 6, "offset": 82796},
+    {"name": "HouseNav_TL", "bounds": [112, 112, 144, 144], "origin": [0, 0, 600, 600], "flags": 6, "offset": 83820},
+    {"name": "HouseNav_T", "bounds": [112, 112, 144, 144], "origin": [0, 0, 600, 600], "flags": 6, "offset": 84844},
+    {"name": "HouseNav_TR", "bounds": [112, 112, 144, 144], "origin": [0, 0, 600, 600], "flags": 6, "offset": 85868},
+    {"name": "HouseNav_R", "bounds": [112, 112, 144, 144], "origin": [0, 0, 600, 600], "flags": 6, "offset": 86892},
+    {"name": "HouseNav_BR", "bounds": [112, 112, 144, 144], "origin": [0, 0, 600, 600], "flags": 6, "offset": 87916},
+    {"name": "HouseNav_B", "bounds": [112, 112, 144, 144], "origin": [0, 0, 600, 600], "flags": 6, "offset": 88940},
+    {"name": "HouseNav_Tile", "bounds": [112, 112, 144, 144], "origin": [0, 0, 600, 600], "flags": 7, "offset": 89964}
+  ]
+}

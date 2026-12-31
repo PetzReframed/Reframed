@@ -38,6 +38,7 @@ function fixture(){
 }
 
 const retail=new URL('../../resources/oddballz/common/retail/',import.meta.url);
+const readRetail=path=>new Uint8Array(readFileSync(new URL(path.endsWith('.scp')?path.slice(0,-4)+'.json':path,retail)));
 function addRetailModel(f,owner,stem,read){
  for(const [key,path] of [['model','lnz/'+stem+'.lnz'],['header','animations/'+stem+'.bhd'],['scripts','scripts/'+stem+'.scp'],
   ['animation0','animations/'+stem+'0.bdt'],['animation1','animations/'+stem+'1.bdt']]){
@@ -59,7 +60,7 @@ test('Snow package authenticates each required animation and accepts manifests p
 
 test('Snow loads its own HAIR10 pixels in an egg-free bundle and rejects an absent picture',
  {skip:!existsSync(new URL('lnz/SNOW.lnz',retail))},async()=>{
- const f=fixture();addRetailModel(f,'snow','SNOW',path=>new Uint8Array(readFileSync(new URL(path,retail))));
+ const f=fixture();addRetailModel(f,'snow','SNOW',readRetail);
  const palette={rgb:new Uint8Array(768),colours:{index:n=>n,lookup:new Uint8Array(32768)}};
  const bmp=new Uint8Array(1078+128*64),header=new DataView(bmp.buffer);
  bmp.set([66,77]);header.setUint32(2,bmp.length,true);header.setUint32(10,1078,true);
@@ -85,7 +86,7 @@ test('shelf resources distinguish an old bundle from partially declared or misid
 
 test('retail Shelf loads both original LOLP animations and constructs the hidden model-backed type25',
  {skip:!existsSync(new URL('module.json',retail))},async()=>{
- const f=fixture();addRetailModel(f,'lollipop','LOLP',path=>new Uint8Array(readFileSync(new URL(path,retail))));
+ const f=fixture();addRetailModel(f,'lollipop','LOLP',readRetail);
  const resources=await api.loadOddballzShelfResources(await f.open()),lollipop=resources.lollipop;
  const shelf=createOddballzSprite(1);
  const owner=createOddballzLollipop(resources,{retail:true,shelf,stage:{width:640,height:480},stageRoot:'ODD',

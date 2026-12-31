@@ -848,37 +848,44 @@ class RebuiltKitchenTests(KitchenInputs):
         for attribute in ('role="img"', 'aria-label="Spoon"', 'data-toy-class="10071"', 'display="none"'):
             self.assertIn(attribute, spoon)
         self.assertIn('<g id="spoon-live" data-model=', html)
-        self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
+        spoon_start = html.index('id="spoon"')
+        spoon_html = html[spoon_start:html.index("</svg>", spoon_start)]
+        self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', spoon_html),
                          ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar",
                           "full-peas-food-jar", "full-bowl-of-meat-with-gravy", "full-oatmeal-food-bowl",
                           "full-treat"])
         self.assertIn('id="kitchen-closet" viewBox="0 0 1024 768" data-open="false" data-opening="681,210,923,358" '
                       'data-closing="681,210,707,358;850,210,862,358;906,210,923,358" '
                       'data-slots="698,220,751,264;751,217,804,261;804,214,857,258;', html)
-        # The first position shows the first six of the twelve toys. The buttons move it a row at a time to the
-        # limit, three positions in all, and each toy is drawn in every slot one of them brings it to.
+        # The first position shows the first six of the twelve stock toys plus six restored utensils (18 entries total).
+        # The buttons move it a row at a time to the limit, five positions in all, and each toy is drawn in every slot
+        # one of them brings it to.
         items = re.findall(r'<use data-closet-item="([\w-]+)" data-slot="(\d)" data-entry="(\d+)"', html)
         self.assertEqual([(toy, slot) for toy, slot, entry in items if slot == entry],
                          [("spoon", "0"), ("sponge", "1"), ("rag", "2"), ("milk-bottle", "3"), ("peas-food-jar", "4"),
                           ("carrot-food-jar", "5")])
         self.assertEqual(sorted({(int(entry), toy) for toy, _, entry in items})[6:],
                          [(6, "banana-food-jar"), (7, "veggies-food-bowl"), (8, "bowl-of-meat-with-gravy"),
-                          (9, "oatmeal-food-bowl"), (10, "cracker-box"), (11, "cookie-jar")])
-        self.assertEqual(len(items), 18)
+                          (9, "oatmeal-food-bowl"), (10, "cracker-box"), (11, "cookie-jar"),
+                          (12, "blue-sippy-cup"), (13, "green-sippy-cup"), (14, "purple-sippy-cup"),
+                          (15, "green-spoon"), (16, "white-spoon"), (17, "wooden-spoon")])
+        self.assertEqual(len(items), 30)
         # The right cabinet door opens with one of env_cabintetopen00, 01, 08 and 09 and shuts with one of
         # env_cabinetclose00, 02 and 13.
         door = json.loads(re.search(r'id="kitchen-door-audio">(.*?)</script>', html)[1])
         self.assertEqual((len(door["clips"]), door["open"], door["close"]), (7, [0, 1, 2, 3], [4, 5, 6]))
-        # The Spoon's, Milk Bottle's, Sponge's, Rag's, the two treat boxes' and the six foods' flags hold the closet's
-        # category: a gentle release over EntireArea puts them back. The slots give them, and the foods the refrigerator
-        # does not hold, the Sponge, the Rag and the Cookie Jar come as hidden models.
-        self.assertIn('data-columns="3" data-limit="3" data-keeps="banana-food-jar,bowl-of-meat-with-gravy,'
-                      'carrot-food-jar,cookie-jar,cracker-box,milk-bottle,oatmeal-food-bowl,peas-food-jar,rag,sponge,spoon,'
-                      'veggies-food-bowl" data-drop="681,210,923,358">', html)
+        # The Spoon's, Milk Bottle's, Sponge's, Rag's, the two treat boxes', the six foods' and the six restored
+        # utensils' entries hold the closet's category: a gentle release over EntireArea puts them back.
+        self.assertIn('data-columns="3" data-limit="5" data-keeps="banana-food-jar,blue-sippy-cup,'
+                      'bowl-of-meat-with-gravy,carrot-food-jar,cookie-jar,cracker-box,green-sippy-cup,green-spoon,'
+                      'milk-bottle,oatmeal-food-bowl,peas-food-jar,purple-sippy-cup,rag,sponge,spoon,'
+                      'veggies-food-bowl,white-spoon,wooden-spoon" data-drop="681,210,923,358">', html)
         self.assertEqual(sorted(set(re.findall(r'<use data-closet-item="[\w-]+" data-slot="\d" '
                                                 r'data-entry="\d+" data-takes="([\w-]+)"', html))),
-                         ["banana-food-jar", "bowl-of-meat-with-gravy", "carrot-food-jar", "cookie-jar", "cracker-box",
-                          "milk-bottle", "oatmeal-food-bowl", "peas-food-jar", "rag", "sponge", "spoon", "veggies-food-bowl"])
+                         ["banana-food-jar", "blue-sippy-cup", "bowl-of-meat-with-gravy", "carrot-food-jar",
+                          "cookie-jar", "cracker-box", "green-sippy-cup", "green-spoon", "milk-bottle",
+                          "oatmeal-food-bowl", "peas-food-jar", "purple-sippy-cup", "rag", "sponge", "spoon",
+                          "veggies-food-bowl", "white-spoon", "wooden-spoon"])
         # The first fill's Cracker Box is carried at its saved rectangle, (805, 376)-(892, 438), with RestingA,
         # GrabbedA and the 15 frames of DroppedA, and a new box's size. Its four crackers come as hidden models, each
         # with RestingA, GrabbedA and the 11 frames of DroppedA and edible at 100

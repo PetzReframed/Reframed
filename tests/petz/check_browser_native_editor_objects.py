@@ -239,7 +239,7 @@ def run(browser,origin,runtime,custom=False):
    assert native(page,MOUSE)['popup']==0,'Shell +554 is cleared when the popup closes'
    return shape
   start(page,poll,runtime,origin)
-  travel(page,poll,tick,'global66aacc',0x3c90,'Editor');d=dialog(252)
+  travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor');d=dialog(252)
   d=above_page(d);out['empty']=objects();assert out['empty']['page']==13 and out['empty']['count']==0,out
   d.locator('[data-native-control-id="1258"]').click();wait(4)
   out['created']=objects();o=out['created']['objects']
@@ -472,7 +472,7 @@ def run(browser,origin,runtime,custom=False):
   saved=objects()['objects']
   # Reload, open the playscene from the page-0 list and look at page 13 again.
   page.close();page,errors,poll=session(context);start(page,poll,runtime,origin)
-  travel(page,poll,tick,'global66aacc',0x3c90,'Editor');d=dialog(252)
+  travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor');d=dialog(252)
   d.locator('[data-native-control-id="1379"]').select_option(label=NAME);wait(3);d=dialog(252)
   d=above_page(d);out['reopened']=objects()
   strip=lambda rows:[{k:v for k,v in x.items() if k not in('selected','inScene')} for x in rows]
@@ -521,7 +521,7 @@ def run(browser,origin,runtime,custom=False):
   if custom:
    # Mode 22: leave the Editor, enter the saved playscene from Go To > Custom Scenes, run updates, leave.
    out['leave']=travel(page,poll,tick,'global66ab54',0x3ca4,'Adoption Center');del out['leave']['rows']
-   press(page,poll,tick,'global66aacc',0x3c90);poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+   press(page,poll,tick,'global66ab54', 0x3ca4);poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
    page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
    poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")
    page.locator(f'[data-native-submenu-panel] [role=menuitem]:text-is("{NAME}")').click()

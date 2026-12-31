@@ -73,6 +73,7 @@
 import {buildReframedHex} from './browser-reframed-hex.js';
 import {portablePetHex} from './browser-hex-options.js';
 import {writePetHexFile} from './pet-hex-file.js';
+import {compileReframedPetToBinary,decompilePetSaveToReframedBytes,isReframedPetSaveBytes} from './reframed-pet-save.js';
 import {createRecycleBin} from './browser-recycle-bin.js';
 import {openCaseTextColorPicker} from './browser-case-text-color-picker.js';
 import {identifyLocalPetFile} from './browser-local-pet-files.js';
@@ -87,7 +88,7 @@ import {createLocalFilesWindow,LOCAL_FILES_RESULTS_KEPT,localFilesSize} from '..
 import {createBrowserStorageSummary} from './browser-saved-data.js';
 import {editorFileCategory,editorFileType,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS,LOCAL_FILE_LIMITS,localFileLimits,LocalFileError,identifyLocalFile,localFileName,localFileFolder,localFileOffKey,localFileKept,localFilesOff,loadLocalBreedTools,localFileNeedsBreedTools,preparePetFolders} from './browser-local-files-types.js';
 import {openBrowserLocalFilesStore,setBrowserLocalFilesActive,setBrowserLocalBreedsActive,localFileKey,readBrowserLocalFilesOff,writeBrowserLocalFilesOff} from './browser-local-files-store.js';
-import {readBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,exportTargetFile,ExportTargetError} from './browser-export-target.js';
+import {readBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,exportTargetFile,exportTargetNeededModule,ExportTargetError} from './browser-export-target.js';
 const MiB=1024*1024,RESULTS_KEPT=LOCAL_FILES_RESULTS_KEPT,VOICE='voice',EDITOR='editor',RECYCLE='recycle';
 // Where the game keeps the pig and the bunny while each is off (native-pigs-bunnies.js): the window lists them in
 // Breeds: Pigz and Breeds: Bunnyz all the same, and not in these folders; and the animal whose choice the box is.
@@ -101,7 +102,7 @@ function reopenedPlace(value){
  return{...(typeof value.subfolder==='string'&&value.subfolder.length<=128?{subfolder:value.subfolder}:{}),folder:localFileFolder(value.folder)||[VOICE,EDITOR,RECYCLE,'breeds'].includes(value.folder)?value.folder:LOCAL_FILE_FOLDERS[0].id,chosen:typeof value.chosen==='string'&&value.chosen.length<=600?value.chosen:null,list:number(value.list),folders:number(value.folders),results};
 }
 // The codes with a sentence of their own (localFiles.refused.<code>); any other code reads as "could not be stored".
-export const BROWSER_LOCAL_FILE_REFUSALS=new Set(['folder-count','folder-quota','sound-size','sound-list','sound-list-name','sound-list-root','sound-list-count','sound-list-duplicate','sound-list-size','too-large','empty','unreadable','skin-size','skin-format','texture-format','png-unreadable','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','item','item-id','playscene-unsupported','playscene-damaged','playscene-picture','playscene-sound','scene-original','scene-current','scene-editing','scene-toys','busy','game-unavailable','pet','program','archive','mod-pack','unknown','exists','file-changed','original-name','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store','skin-refused','skin-not-allowed','switch-not-allowed','pigs-not-allowed','off-pig-pet','off-bunny-pet','off-scene-current','off-scene-editing','off-scene-toys','off-toy-out','off-clothes-worn','off-breed-pet','off-breed-last','off-other','breed-tools','pet-damaged','pet-unknown','pet-exists','pet-adopted','pet-store','pet-waiting','pet-not-loaded','pet-window','pet-newborn','pet-mother','pet-put-away','pet-delete-failed','pet-action-not-allowed','pet-delete-not-allowed','import-not-allowed','dogz-companion','dogz-one','petz4-kind','petz4-breed','petz4-dressed','petz4-litter','petz4-newborn','petz4-unreadable','petz5-hosted']);
+export const BROWSER_LOCAL_FILE_REFUSALS=new Set(['folder-count','folder-quota','sound-size','sound-list','sound-list-name','sound-list-root','sound-list-count','sound-list-duplicate','sound-list-size','too-large','empty','unreadable','skin-size','skin-format','texture-format','png-unreadable','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','item','item-id','playscene-unsupported','playscene-damaged','playscene-picture','playscene-sound','scene-original','scene-current','scene-editing','scene-toys','busy','game-unavailable','pet','program','archive','mod-pack','unknown','exists','file-changed','original-name','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store','skin-refused','skin-not-allowed','switch-not-allowed','pigs-not-allowed','off-pig-pet','off-bunny-pet','off-scene-current','off-scene-editing','off-scene-toys','off-toy-out','off-clothes-worn','off-breed-pet','off-breed-last','off-other','breed-tools','pet-damaged','pet-unknown','pet-exists','pet-adopted','pet-store','pet-waiting','pet-not-loaded','pet-window','pet-newborn','pet-mother','pet-put-away','pet-delete-failed','pet-action-not-allowed','pet-delete-not-allowed','import-not-allowed','dogz-companion','dogz-one','petz4-kind','petz4-breed','petz4-dressed','petz4-litter','petz4-newborn','petz4-unreadable','petz4-template','petz5-hosted','petz5-template']);
 // The sentence for a refusal. Its code travels beside it for the checks (data-code).
 export function browserLocalFileRefusal(error,t){
  const code=error instanceof LocalFileError||typeof error?.code==='string'?error.code:'other',detail=String(error?.detail??'').slice(0,80);
@@ -554,7 +555,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     const tools=await loadLocalBreedTools(),others=[],d=found.info,parent=String(d.parent).replace(/\.(cat|dog)$/i,'');
     for(const r of (await p.store.list()).filter(r=>PETZ_SPECIES.some(s=>s.key===r.folder)&&r.key!==localFileKey(found.folder,found.name))){const other=await p.store.read(r.key);if(other)others.push(tools.inspect(other.name,other.bytes));}
     const clash=tools.clash(d,others);if(clash)throw new LocalFileError('breed:'+clash.code,clash.detail);
-    about=(found.renamed?t('localFiles.note.breedNamed',{name:found.name}):'')+' '+t('customBreeds.accepted',{name:d.breedName,parent,id:d.id})+(d.petz4?' '+t('customBreeds.petz4',{name:d.breedName,parent}):'')+(d.replaces?' '+t('customBreeds.replaces',{name:d.breedName,parent}):'')+(d.palette!==null&&!(await p.store.list()).some(r=>r.folder==='palettes'&&r.name.toLowerCase()===(d.palette+'.bmp').toLowerCase())?' '+t('customBreeds.palette.missing',{name:d.breedName,palette:d.palette}):'');
+    about=(found.renamed?t('localFiles.note.breedNamed',{name:found.name}):'')+' '+t('customBreeds.accepted',{name:d.breedName,parent,id:d.id})+(d.petz4?' '+t('customBreeds.petz4',{name:d.breedName,parent}):'')+(d.replaces?' '+t('customBreeds.replaces',{name:d.breedName,parent}):'')+(d.palette!==null&&!(await p.store.list()).some(r=>r.folder==='palettes'&&[d.palette.toLowerCase()+'.bmp',d.palette.toLowerCase()+'.palette.json'].includes(r.name.toLowerCase()))?' '+t('customBreeds.palette.missing',{name:d.breedName,palette:d.palette}):'');
    }
    const now=nativeUnixTime(Date.now()),ready=await changeFile(found.folder,found.name,{bytes:found.bytes,stat:{ctime:now,mtime:now},replace});
    const notes=about+(found.converted&&found.kind!=='texture'?t(found.kind==='skin'?'localFiles.note.convertedSkin':'localFiles.note.convertedMusic'):'')+t(ready?(found.folder==='sounds'?'localFiles.note.soundReady':found.folder==='skinz'?'localFiles.note.ready':'localFiles.note.available'):running()?'localFiles.note.restart':'localFiles.note.start');
@@ -588,7 +589,9 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     const pet=pets&&['pet','unknown','program'].includes(reason?.code)?identifyLocalPetFile(file.name,given):null;
     if(pet?.version==='dogz1'||!pet&&['program','unknown'].includes(reason?.code)&&/^dogz\.exe$/i.test(file.name)&&pets){dogz.push({pet,file,given,reason});return;}
     if(!pet)throw reason;
-    await addPet(pet,[{name:file.name,bytes:given,mtime:file.lastModified}],file);return;
+    const petBytes=pet.compiledBytes??given;
+    const petInput=pet.compiledBytes?new File([petBytes],pet.name,{lastModified:file.lastModified}):file;
+    await addPet(pet,[{name:petInput.name,bytes:petBytes,mtime:file.lastModified}],petInput);return;
    }
    await addFound(found,conflicts);
   }
@@ -697,7 +700,8 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
      }else if(folder==='petz'){
       const pet=identifyLocalPetFile(name,data);
       if(pet?.version!=='petz5'||!pets)throw new LocalFileError('pet-store');
-      await addPet(pet,[],{name,arrayBuffer:async()=>data});
+      const petBytes=pet.compiledBytes??data,petName=pet.name??name;
+      await addPet(pet,[],{name:petName,arrayBuffer:async()=>petBytes});
      }else{
       if(localFileNeedsBreedTools(name,data,folder))await loadLocalBreedTools();
       const found=identifyLocalFile(name,data,{exact:true,folder});
@@ -737,7 +741,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    await changeFile(p.folder,q.entry.name,null,source);await carry(p.folder,q.entry.name);p.chosen=null;return t(q.entry.status==='replaced'?'localFiles.done.deletedRestored':'localFiles.done.deleted',{name:q.entry.name});
   }
   async function rename(entry,typed,folder){
-   const kind=localFileFolder(folder).accepts,ending=LOCAL_FILE_KINDS[kind].extension;
+   const kind=localFileFolder(folder).accepts,ending=folder==='palettes'&&/\.palette\.json$/i.test(entry.name)?'.palette.json':LOCAL_FILE_KINDS[kind].extension;
    const name=localFileName((typed.toLowerCase().endsWith(ending)?typed.slice(0,-ending.length):typed)+ending,kind);
    if(name===entry.name)return'';
    if(name.toLowerCase()!==entry.name.toLowerCase()&&original(folder,name))throw new LocalFileError(external(folder)?'scene-original':'original-name');
@@ -854,13 +858,34 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // passed over.
   const read=async entry=>{
    const target=readBrowserExportTarget(storage),folder=petsFolder(p.folder)?'petz':p.folder,force=ignore.box?.checked===true;
-   try{if(target==='petz4'&&folder!=='petz')exportTargetFile(target,folder,null,{force});
+   try{
+    if(target==='petz4'&&['skinz','palettes','textures','area'].includes(folder))exportTargetFile(target,folder,null,{force});
     const file=petsFolder(p.folder)?await petFile(entry):external(p.folder)?await scene('read',{name:entry.name}):await p.store.read(entry.key);
     if(file&&folder==='petz'&&target==='reframed'){
-     const appearance=portablePetHex(p.game?.hex,file.bytes);
-     return appearance===undefined?file:{...file,bytes:writePetHexFile(file.bytes,appearance)};
+     const made=exportTargetFile(target,folder,file,{force});
+     const binary=isReframedPetSaveBytes(made.bytes)?compileReframedPetToBinary(made.bytes):made.bytes;
+     const appearance=portablePetHex(p.game?.hex,binary);
+     if(appearance===undefined)return made;
+     const packed=writePetHexFile(binary,appearance);
+     return {...made,bytes:binary===made.bytes?packed:decompilePetSaveToReframedBytes(packed)};
     }
-    const made=file&&exportTargetFile(target,folder,file,{force});
+    let resolveBreedParent=null,resolveItemTemplate=null;
+    if(file&&target==='petz5'){
+     const needed=exportTargetNeededModule(target,folder,file);
+     if(needed?.kind==='breed'){
+      let parentBytes=await game()?.breedModule?.(needed.container)??null;
+      if(!(parentBytes instanceof Uint8Array)){
+       const {loadNativeStockModuleBytes}=await import('./native-application-loader.js');
+       parentBytes=await loadNativeStockModuleBytes(needed.container).catch(()=>null);
+      }
+      resolveBreedParent=()=>parentBytes;
+     }else if(needed?.kind==='item'){
+      const {loadNativeStockModuleBytes}=await import('./native-application-loader.js');
+      const templateBytes=await loadNativeStockModuleBytes(needed.container).catch(()=>null);
+      resolveItemTemplate=()=>templateBytes;
+     }
+    }
+    const made=file&&exportTargetFile(target,folder,file,{force,resolveBreedParent,resolveItemTemplate});
     return made?.ignored?{...made,done:t('localFiles.done.forced',{name:made.name,items:made.ignored.map(row=>t('localFiles.forced.'+row.code,{detail:row.detail})).join('; ')})}:made;
    }catch(error){if(error instanceof ExportTargetError)throw new LocalFileError(target+'-'+error.code,error.detail);throw error;}
   };

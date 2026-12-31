@@ -25,6 +25,8 @@ import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExa
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
 import {bookName} from "./book-plan.mjs";
 import {BABYZ_PHOTO_PREFIX, BABYZ_PHOTO_LIMIT} from "./photos.mjs";
+import {BABYZ_PALETTE_LIMIT, BABYZ_PALETTES_FOLDER, BABYZ_TEXTURE_BYTES, BABYZ_TEXTURE_LIMIT,
+  BABYZ_TEXTURES_FOLDER} from "./textures.mjs";
 import {readCareFields, validFoodPreference} from "./care-fields.mjs";
 import {adoptionProgress} from "./house-import.mjs";
 import {roomToyPlan} from "./room-restore.mjs";
@@ -42,14 +44,19 @@ export const BABYZ_BACKUP_SETTINGS_MEMBER = "Babyz/Settings/storage.json", BABYZ
 // settingsBytes holds the Baby Books with the rooms: two full books of long captions pass 1 MiB, and 16 MiB hold more
 // than ten full books of the longest captions.
 export const BABYZ_BACKUP_LIMITS = Object.freeze({babies: HOUSE_SAVE_COUNT, babyBytes: HOUSE_SAVE_BYTES, settingsKeys: 1024, settingsBytes: 16 * 1048576,
-  photos: BABYZ_PHOTO_LIMIT, photoBytes: 64 * 1024 * 1024});
-const MEMBER = /^(?:backup\.json|Babyz\/Babies\/[0-9a-f]{64}\.baby|Babyz\/Settings\/storage\.json|Babyz\/Photos\/[^/\\\x00-\x1f]+)$/;
+  photos: BABYZ_PHOTO_LIMIT, photoBytes: 64 * 1024 * 1024, textures: BABYZ_TEXTURE_LIMIT, textureBytes: BABYZ_TEXTURE_BYTES,
+  palettes: BABYZ_PALETTE_LIMIT, paletteBytes: BABYZ_TEXTURE_BYTES});
+const MEMBER = /^(?:backup\.json|Babyz\/Babies\/[0-9a-f]{64}\.baby|Babyz\/Settings\/storage\.json|Babyz\/Photos\/[^/\\\x00-\x1f]+|Babyz\/Textures\/[^/\\\x00-\x1f]+|Babyz\/Palettes\/[^/\\\x00-\x1f]+)$/;
 const ID = /^[0-9a-f]{64}$/;
 const babyMember = id => "Babyz/Babies/" + id + ".baby";
 const PHOTO_PATHS = "Photos\\", PHOTO_MEMBERS = "Babyz/Photos/", STORE_PHOTO_PATHS = "PetzPix\\";
+const TEXTURE_PATHS = "Textures\\", TEXTURE_MEMBERS = "Babyz/Textures/";
+const PALETTE_PATHS = "Palettes\\", PALETTE_MEMBERS = "Babyz/Palettes/";
 const LISTED = "Player backup files do not match its backup.json list.";
 const MALFORMED_BABIES = "Babies backup has missing or malformed entries.";
 const MALFORMED_PHOTOS = "Photo backup has missing or malformed entries.";
+const MALFORMED_TEXTURES = "Texture backup has missing or malformed entries.";
+const MALFORMED_PALETTES = "Palette backup has missing or malformed entries.";
 const encoder = new TextEncoder();
 
 function foreign(mark) {
@@ -70,14 +77,38 @@ async function keptPhotos(photos) {
   }
 }
 
+async function keptTextures(textures) {
+  const store = textures ? await textures.open({create: false}) : null;
+  if (!store) return [];
+  try {
+    const {files} = await store.loadFiles({folders: [BABYZ_TEXTURES_FOLDER]});
+    return files;
+  } finally {
+    store.close();
+  }
+}
+
+async function keptPalettes(textures) {
+  const store = textures ? await textures.open({create: false}) : null;
+  if (!store) return [];
+  try {
+    const {files} = await store.loadFiles({folders: [BABYZ_PALETTES_FOLDER]});
+    return files;
+  } finally {
+    store.close();
+  }
+}
+
 // Only a house baby can be selected in the public house. A prepared code adoption needs
 // its own page. Check the pointer against this ZIP, never against the receiving browser.
 function checkHousehold(settings, babies, houseFirst, unreadableIds) {
   const ids = [];
   const selected = settings.find(([key]) => key === HOUSE_BABY_KEY)?.[1];
+  const emptySelection = selected === "";
   const group = settings.find(([key]) => key === HOUSE_PLAYMATES_KEY)?.[1];
   const home = new Set();
   const visiting = new Set();
+  let householdCount = 0;
   for (const [key, value] of settings) {
     if (key === RECORDS_KEY) readRecordLibrary(value);
     if (key.startsWith(babyzFavoriteFoodKey("")) && !validFoodPreference(JSON.parse(value))) {
@@ -102,7 +133,10 @@ function checkHousehold(settings, babies, houseFirst, unreadableIds) {
         throw new Error("The imported baby is missing or has invalid settings.");
       }
       readCareFields(source.save);
-      if (id !== houseFirst && !visiting.has(id)) home.add(id);
+      if (id !== houseFirst) {
+        householdCount++;
+        if (!visiting.has(id)) home.add(id);
+      }
       visiting.delete(id);
       if (selected === id) included = true;
     }
@@ -111,13 +145,21 @@ function checkHousehold(settings, babies, houseFirst, unreadableIds) {
     const id = key.slice(ADOPTION_PREFIX.length);
     if (babies.some(baby => baby.id === id)) throw new Error("Two babies share a save identifier.");
     ids.push(id);
-    if ((record.house || id === houseFirst) && !visiting.has(id)) home.add(id);
+    if (record.house || id === houseFirst || visiting.has(id)) {
+      householdCount++;
+      if (!visiting.has(id)) home.add(id);
+    }
     if (record.house && selected === id) included = true;
     // The first house baby is active when there is no explicit selection.
     if (record.house || selected !== undefined) visiting.delete(id);
   }
   if (visiting.size) throw new Error("A baby visiting Grandma's House is missing or still active.");
-  if (selected !== undefined && !included) throw new Error("The selected house baby is missing from the backup.");
+  if (emptySelection) {
+    if (!householdCount) throw new Error("The selected house baby is missing from the backup.");
+    if (group !== undefined) throw new Error("The Play Together group does not match the babies at home in this backup.");
+  } else if (selected !== undefined && !included) {
+    throw new Error("The selected house baby is missing from the backup.");
+  }
   if (group !== undefined) {
     const active = selected ?? houseFirst, guests = playmateIds(group, active);
     if (!home.has(active) || !guests || guests.some(id => !home.has(id))) {
@@ -164,7 +206,7 @@ export async function restoreRoomToys({doc, file, files = [file], storage, confi
 // Back Up. photos: as above. Answers {file, babies, settings, photos, leftOut}: the ZIP and the number of babies,
 // room-state names and photos it holds; leftOut counts the babyz:baby: names that cannot be read, which stay in this
 // browser as they are.
-export async function exportBabyzBackup({storage, photos = null, liveVisits = new Map(), houseFirst}) {
+export async function exportBabyzBackup({storage, photos = null, textures = null, liveVisits = new Map(), houseFirst}) {
   // Date playing babies in the ZIP without advancing local care times. If the
   // store is full, the first change of clothes or first word can be a new key.
   const visits = new Map();
@@ -181,9 +223,19 @@ export async function exportBabyzBackup({storage, photos = null, liveVisits = ne
     throw new Error("Back Up stopped because a saved baby exceeds the 1 MiB limit for Restore.");
   }
   const photoFiles = await keptPhotos(photos);
-  if (!babies.length && !settings.length && !photoFiles.length) throw new Error("This browser keeps nothing of Babyz to back up.");
+  const textureFiles = await keptTextures(textures);
+  const paletteFiles = await keptPalettes(textures);
+  if (!babies.length && !settings.length && !photoFiles.length && !textureFiles.length && !paletteFiles.length) {
+    throw new Error("This browser keeps nothing of Babyz to back up.");
+  }
   if (babies.length > BABYZ_BACKUP_LIMITS.babies) throw new Error("This browser keeps more babies than a backup carries.");
   if (photoFiles.length > BABYZ_BACKUP_LIMITS.photos) throw new Error("This browser keeps more photos than a backup carries.");
+  if (textureFiles.length > BABYZ_BACKUP_LIMITS.textures) {
+    throw new Error("This browser keeps more textures than a backup carries.");
+  }
+  if (paletteFiles.length > BABYZ_BACKUP_LIMITS.palettes) {
+    throw new Error("This browser keeps more palettes than a backup carries.");
+  }
   const settingBytes = checkedSettingsBytes(settings);
   const listed = [];
   for (const baby of babies) {
@@ -193,14 +245,22 @@ export async function exportBabyzBackup({storage, photos = null, liveVisits = ne
     ...(listed.length ? {babies: listed} : {}),
     ...(settingBytes ? {settings: {id: await digest(settingBytes), size: settingBytes.length, keys: settings.length}} : {}),
     ...(photoFiles.length ? {photos: photoFiles.map(photo => ({id: photo.id, path: PHOTO_PATHS + photo.name,
-      size: photo.bytes.length, ctime: photo.stat.ctime, mtime: photo.stat.mtime}))} : {})};
+      size: photo.bytes.length, ctime: photo.stat.ctime, mtime: photo.stat.mtime}))} : {}),
+    ...(textureFiles.length ? {textures: textureFiles.map(tex => ({id: tex.id, path: TEXTURE_PATHS + tex.name,
+      size: tex.bytes.length, ctime: tex.stat.ctime, mtime: tex.stat.mtime}))} : {}),
+    ...(paletteFiles.length ? {palettes: paletteFiles.map(pal => ({id: pal.id, path: PALETTE_PATHS + pal.name,
+      size: pal.bytes.length, ctime: pal.stat.ctime, mtime: pal.stat.mtime}))} : {})};
   const writer = createBackupArchiveWriter();
   writer.add(GAME_BACKUP_LIST, {bytes: encoder.encode(JSON.stringify(manifest))});
   for (const baby of babies) writer.add(babyMember(baby.id), {bytes: baby.save});
   if (settingBytes) writer.add(BABYZ_BACKUP_SETTINGS_MEMBER, {bytes: settingBytes});
   for (const photo of photoFiles) writer.add(PHOTO_MEMBERS + photo.name, {bytes: photo.bytes});
+  for (const tex of textureFiles) writer.add(TEXTURE_MEMBERS + tex.name, {bytes: tex.bytes});
+  for (const pal of paletteFiles) writer.add(PALETTE_MEMBERS + pal.name, {bytes: pal.bytes});
   return {file: new File(writer.finish(), backupArchiveFilename(BABYZ_BACKUP_FORMAT), {type: "application/zip", lastModified: 0}),
-    babies: babies.length, settings: settings.length, photos: photoFiles.length, leftOut: unreadable};
+    babies: babies.length, settings: settings.length, photos: photoFiles.length,
+    ...(textureFiles.length ? {textures: textureFiles.length} : {}),
+    ...(paletteFiles.length ? {palettes: paletteFiles.length} : {}), leftOut: unreadable};
 }
 
 // backup.json's babies, checked for their shape alone.
@@ -225,6 +285,38 @@ function listedPhotos(list) {
     if (!exactKeys(entry, ["id", "path", "size", "ctime", "mtime"]) || !name || /[\\/]/.test(name) || !ID.test(entry.id) ||
         !Number.isSafeInteger(entry.size) || entry.size < 1 || entry.size > BABYZ_BACKUP_LIMITS.photoBytes) throw new Error(MALFORMED_PHOTOS);
     return {entry, member: PHOTO_MEMBERS + name};
+  });
+}
+
+function listedTextures(list) {
+  if (!Array.isArray(list) || !list.length || list.length > BABYZ_BACKUP_LIMITS.textures) {
+    throw new Error(MALFORMED_TEXTURES);
+  }
+  return list.map(entry => {
+    const name = typeof entry?.path === "string" && entry.path.startsWith(TEXTURE_PATHS)
+      ? entry.path.slice(TEXTURE_PATHS.length)
+      : "";
+    if (!exactKeys(entry, ["id", "path", "size", "ctime", "mtime"]) || !name || /[\\/]/.test(name) || !ID.test(entry.id) ||
+        !Number.isSafeInteger(entry.size) || entry.size < 54 || entry.size > BABYZ_BACKUP_LIMITS.textureBytes) {
+      throw new Error(MALFORMED_TEXTURES);
+    }
+    return {entry, name, member: TEXTURE_MEMBERS + name};
+  });
+}
+
+function listedPalettes(list) {
+  if (!Array.isArray(list) || !list.length || list.length > BABYZ_BACKUP_LIMITS.palettes) {
+    throw new Error(MALFORMED_PALETTES);
+  }
+  return list.map(entry => {
+    const name = typeof entry?.path === "string" && entry.path.startsWith(PALETTE_PATHS)
+      ? entry.path.slice(PALETTE_PATHS.length)
+      : "";
+    if (!exactKeys(entry, ["id", "path", "size", "ctime", "mtime"]) || !name || /[\\/]/.test(name) || !ID.test(entry.id) ||
+        !Number.isSafeInteger(entry.size) || entry.size < 2 || entry.size > BABYZ_BACKUP_LIMITS.paletteBytes) {
+      throw new Error(MALFORMED_PALETTES);
+    }
+    return {entry, name, member: PALETTE_MEMBERS + name};
   });
 }
 
@@ -339,31 +431,49 @@ function placePhotos(entries, catalog, records) {
 }
 
 // Both restore commands check the entire archive before changing any records.
-async function readBabyzBackup(file, photos, houseFirst) {
+async function readBabyzBackup(file, photos, houseFirst, textures = null) {
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
   const withPhotos = Object.hasOwn(manifest, "photos");
+  const withTextures = Object.hasOwn(manifest, "textures");
+  const withPalettes = Object.hasOwn(manifest, "palettes");
   if (Number.isSafeInteger(manifest.version) && manifest.version > BABYZ_BACKUP_VERSION) {
     throw new Error("This backup was made by a newer Babyz page than this one. Update the page, then restore again.");
   }
   if (!exactKeys(manifest, ["format", "version", ...(withBabies ? ["babies"] : []), ...(withSettings ? ["settings"] : []),
-    ...(withPhotos ? ["photos"] : [])]) || ![1, BABYZ_BACKUP_VERSION].includes(manifest.version) ||
-      withPhotos && manifest.version === 1) throw new Error("This file is not a supported Babyz backup.");
-  if (!withBabies && !withSettings && !withPhotos) throw new Error("This backup holds no baby, no room and no photo.");
+    ...(withPhotos ? ["photos"] : []), ...(withTextures ? ["textures"] : []), ...(withPalettes ? ["palettes"] : [])]) ||
+      ![1, BABYZ_BACKUP_VERSION].includes(manifest.version) ||
+      (withPhotos || withTextures || withPalettes) && manifest.version === 1) {
+    throw new Error("This file is not a supported Babyz backup.");
+  }
+  if (!withBabies && !withSettings && !withPhotos && !withTextures && !withPalettes) {
+    throw new Error("This backup holds no baby, no room and no photo.");
+  }
   const entries = withBabies ? listedBabies(manifest.babies) : [];
   const photoList = withPhotos ? listedPhotos(manifest.photos) : [];
+  const textureList = withTextures ? listedTextures(manifest.textures) : [];
+  const paletteList = withPalettes ? listedPalettes(manifest.palettes) : [];
   const expected = [...entries.map(entry => babyMember(entry.key)), ...(withSettings ? [BABYZ_BACKUP_SETTINGS_MEMBER] : []),
-    ...photoList.map(photo => photo.member)];
+    ...photoList.map(photo => photo.member), ...textureList.map(tex => tex.member),
+    ...paletteList.map(pal => pal.member)];
   if (expected.length !== members.size || expected.some(member => !members.has(member))) throw new Error(LISTED);
   if (photoList.length && !photos) {
     throw new Error("This backup has photos, which this page cannot keep. Open the page from the game's server, then restore again.");
   }
-  // Every member is read now, with its SHA-256: a baby and the settings are small, and a photo is within the photo
-  // store's own bound.
+  if (textureList.length && !textures) {
+    throw new Error("This backup has textures, which this page cannot keep. Open the page from the game's server, then restore again.");
+  }
+  if (paletteList.length && !textures) {
+    throw new Error("This backup has palettes, which this page cannot keep. Open the page from the game's server, then restore again.");
+  }
+  // Every member is read now, with its SHA-256: a baby and the settings are small, and a photo or texture is within
+  // its store's own bound.
   const ids = new Map(), bytesOf = new Map(), files = new Map();
   for (const [member, found] of members) {
     const limit = member === BABYZ_BACKUP_SETTINGS_MEMBER ? BABYZ_BACKUP_LIMITS.settingsBytes :
-      member.startsWith(PHOTO_MEMBERS) ? BABYZ_BACKUP_LIMITS.photoBytes : BABYZ_BACKUP_LIMITS.babyBytes;
+      member.startsWith(PHOTO_MEMBERS) ? BABYZ_BACKUP_LIMITS.photoBytes :
+      member.startsWith(TEXTURE_MEMBERS) ? BABYZ_BACKUP_LIMITS.textureBytes :
+      member.startsWith(PALETTE_MEMBERS) ? BABYZ_BACKUP_LIMITS.paletteBytes : BABYZ_BACKUP_LIMITS.babyBytes;
     if (found.size > limit) throw new Error("This backup holds more than a Babyz page keeps.");
     const bytes = await found.read(), id = await digest(bytes);
     bytesOf.set(member, bytes);
@@ -371,9 +481,13 @@ async function readBabyzBackup(file, photos, houseFirst) {
     files.set(id, bytes);
   }
   if (photoList.some(({entry, member}) => ids.get(member) !== entry.id)) throw new Error(LISTED);
+  if (textureList.some(({entry, member}) => ids.get(member) !== entry.id)) throw new Error(LISTED);
+  if (paletteList.some(({entry, member}) => ids.get(member) !== entry.id)) throw new Error(LISTED);
   // The photo store's own checks, in the paths below C:\Petz its entries name.
   const photoEntries = photoList.length ? await photos.entries(photoList.map(({entry}) =>
     ({...entry, path: STORE_PHOTO_PATHS + entry.path.slice(PHOTO_PATHS.length)})), files) : [];
+  const textureEntries = textureList.length ? await textures.entries(textureList, bytesOf) : [];
+  const paletteEntries = paletteList.length ? await textures.paletteEntries(paletteList, bytesOf) : [];
   const babies = withBabies ? entries.map(entry => {
     const member = babyMember(entry.key), save = bytesOf.get(member);
     if (save.length !== entry.size || ids.get(member) !== entry.id) throw new Error(LISTED);
@@ -389,14 +503,14 @@ async function readBabyzBackup(file, photos, houseFirst) {
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
   // Code adoptions are small care records in settings, separate from the native saves.
   const adoptions = checkHousehold(settings ?? [], babies ?? [], houseFirst);
-  return {babies, settings, adoptions, photoEntries, withBabies, withSettings};
+  return {babies, settings, adoptions, photoEntries, textureEntries, paletteEntries, withBabies, withSettings};
 }
 
 // Restore only the selected adoption. The same roster slot identifies every
 // house's starter, so require its permanent id on both sides, even after a rename.
-export async function restoreAdoptionFromBackup({file, storage, photos, houseFirst, id, catalog, matches,
+export async function restoreAdoptionFromBackup({file, storage, photos, textures = null, houseFirst, id, catalog, matches,
   day, confirm, currentBaby, liveVisits}) {
-  const {settings} = await readBabyzBackup(file, photos, houseFirst);
+  const {settings} = await readBabyzBackup(file, photos, houseFirst, textures);
   currentBaby();
   const key = ADOPTION_PREFIX + id, record = settings?.find(([name]) => name === key);
   const here = readAdoption(key, storage.getItem(key)), saved = record && readAdoption(...record);
@@ -430,10 +544,10 @@ export async function restoreAdoptionFromBackup({file, storage, photos, houseFir
 }
 
 // Only a full restore opens the gallery and installs photos and room settings.
-export async function restoreBabyzBackup({file, storage, photos = null, houseFirst, savedHere, confirm,
+export async function restoreBabyzBackup({file, storage, photos = null, textures = null, houseFirst, savedHere, confirm,
   atStart = new Map(babyzEntries(storage)), liveVisits = new Map()}) {
-  const {babies, settings, adoptions, photoEntries, withBabies, withSettings} =
-    await readBabyzBackup(file, photos, houseFirst);
+  const {babies, settings, adoptions, photoEntries, textureEntries, paletteEntries, withBabies, withSettings} =
+    await readBabyzBackup(file, photos, houseFirst, textures);
   // Before Save the starter has no separate ID. A retained baby can already
   // know that starter, including a meeting the browser could not write yet.
   function keepsMeeting(starter) {
@@ -573,14 +687,18 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
     // Only a ZIP containing the stock first baby can select it by omitting the key.
     // An adoption prepared for a separate page also has no house flag or selection.
     if (withSettings && !next.has(HOUSE_BABY_KEY) && !adoptions.includes(houseFirst)) {
-      const active = houseBaby(storage, null);
-      if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
-      else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");
-      // A rooms-only or private-page ZIP leaves the household in play. A stock
-      // ZIP without a group opens solo, even if later house babies are retained.
-      const group = storage.getItem(HOUSE_PLAYMATES_KEY);
-      const guests = playmateIds(group, next.get(HOUSE_BABY_KEY) ?? houseFirst);
-      if (guests && !guests.some(id => next.has(GRANDMA_PREFIX + id))) next.set(HOUSE_PLAYMATES_KEY, group);
+      if (storage.getItem(HOUSE_BABY_KEY) === "") {
+        next.set(HOUSE_BABY_KEY, "");
+      } else {
+        const active = houseBaby(storage, null);
+        if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
+        else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");
+        // A rooms-only or private-page ZIP leaves the household in play. A stock
+        // ZIP without a group opens solo, even if later house babies are retained.
+        const group = storage.getItem(HOUSE_PLAYMATES_KEY);
+        const guests = playmateIds(group, next.get(HOUSE_BABY_KEY) ?? houseFirst);
+        if (guests && !guests.some(id => next.has(GRANDMA_PREFIX + id))) next.set(HOUSE_PLAYMATES_KEY, group);
+      }
     }
     for (const [key, value] of visits) next.set(key, value);
     if (withSettings) checkedSettingsBytes([...next].filter(([key]) => babyzRoomStateKey(key)));
@@ -629,18 +747,39 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
       store.restoreEntries(undo);
     };
   }
-  if (photoEntries.length) {
-    const album = await photos.open({create: true});
-    try {
-      placePhotos(photoEntries, await album.catalog(), records);
-      added = (await album.restoreFiles(photoEntries, {beforeCommit: replaceRecords})).imported;
-    } catch (error) {
-      rollback?.();
-      throw error;
-    } finally {
-      album.close();
+  let textureStore = null, addedTextures = 0, addedPalettes = 0;
+  const storeEntries = [...textureEntries, ...paletteEntries];
+  try {
+    if (storeEntries.length) {
+      textureStore = await textures.open({create: true});
+      await textureStore.fits(storeEntries);
     }
-  } else replaceRecords();
+    if (photoEntries.length) {
+      const album = await photos.open({create: true});
+      try {
+        placePhotos(photoEntries, await album.catalog(), records);
+        added = (await album.restoreFiles(photoEntries, {beforeCommit: replaceRecords})).imported;
+      } catch (error) {
+        rollback?.();
+        throw error;
+      } finally {
+        album.close();
+      }
+    } else replaceRecords();
+    if (textureStore) {
+      try {
+        if (textureEntries.length) addedTextures = (await textureStore.restoreFiles(textureEntries)).imported;
+        if (paletteEntries.length) addedPalettes = (await textureStore.restoreFiles(paletteEntries)).imported;
+      } catch (error) {
+        rollback?.();
+        throw error;
+      }
+    }
+  } finally {
+    textureStore?.close();
+  }
   return {babies: babies?.length ?? 0, settings: settings?.length ?? 0, photos: added,
+          ...(addedTextures ? {textures: addedTextures} : {}),
+          ...(addedPalettes ? {palettes: addedPalettes} : {}),
           ...(adoptions.length ? {adoptions} : {})};
 }

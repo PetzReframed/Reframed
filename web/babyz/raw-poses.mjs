@@ -6,9 +6,11 @@ import {rotateRawOffset} from "../shared/texture-orientation.js";
 
 export const LAZY_FRAMES = Symbol.for("babyz.lazyFrames");
 export const LAZY_LAYERS = Symbol.for("babyz.lazyLayers");
+export const RAW_POSE_SOURCE = Symbol.for("babyz.rawPoseSource");
 
 const AFTER_TILT_BASE = -7;
 const TILE = 256;
+const MAX_TILE = 1024;
 const TRANSPARENT = 253;
 const TEAR_LEVEL = 10;
 const TOY_LANDING_BALL = 122;
@@ -332,7 +334,15 @@ function roomMapping(source, palette) {
   const mapping = new Uint8Array(256);
   for (let i = 0; i < source.length && i < 256; i++) {
     const rgb = parseInt(source[i].slice(1), 16);
-    if (i > 0 && i < 255 && rgb === room[i]) {
+    if (i === TRANSPARENT && (rgb === room[TRANSPARENT] || rgb === 0xff00ff)) {
+      mapping[i] = TRANSPARENT;
+      continue;
+    }
+    if (source.length <= 16 && rgb === 0xff00ff) {
+      mapping[i] = TRANSPARENT;
+      continue;
+    }
+    if (i > 0 && i < 255 && i !== TRANSPARENT && rgb === room[i]) {
       mapping[i] = i;
       continue;
     }
@@ -345,6 +355,7 @@ function roomMapping(source, palette) {
     let best = 1, bestDist = Infinity;
     const limit = Math.min(255, room.length);
     for (let j = 1; j < limit; j++) {
+      if (j === TRANSPARENT) continue;
       const dr = ((room[j] >> 16) & 255) - ((center >> 16) & 255);
       const dg = ((room[j] >> 8) & 255) - ((center >> 8) & 255);
       const db = (room[j] & 255) - (center & 255);
@@ -359,41 +370,179 @@ function roomMapping(source, palette) {
   return mapping;
 }
 
-function decodeIndexedDib(bytes) {
-  const offset = bytes[0] === 0x42 && bytes[1] === 0x4d ? 14 : 0;
+const opaquePaletteLutCache = new WeakMap();
+
+function opaquePaletteNearestLut(palette) {
+  let lut = opaquePaletteLutCache.get(palette);
+  if (lut) return lut;
+  const room = palette.map(color => parseInt(color.slice(1), 16));
+  const limit = Math.min(255, room.length);
+  lut = new Uint8Array(32768);
+  for (let key = 0; key < 32768; key++) {
+    const r = Math.round(((key >> 10) & 31) * 255 / 31);
+    const g = Math.round(((key >> 5) & 31) * 255 / 31);
+    const b = Math.round((key & 31) * 255 / 31);
+    let best = 1, bestDist = Infinity;
+    for (let j = 1; j < limit; j++) {
+      if (j === TRANSPARENT) continue;
+      const dr = ((room[j] >> 16) & 255) - r;
+      const dg = ((room[j] >> 8) & 255) - g;
+      const db = (room[j] & 255) - b;
+      const dist = dr * dr + dg * dg + db * db;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = j;
+        if (dist === 0) break;
+      }
+    }
+    lut[key] = best;
+  }
+  opaquePaletteLutCache.set(palette, lut);
+  return lut;
+}
+
+function textureBitfieldChannel(mask) {
+  mask >>>= 0;
+  if (!mask) return () => 0;
+  let shift = 0;
+  while (((mask >>> shift) & 1) === 0) shift++;
+  const max = (mask >>> shift) >>> 0;
+  if (max !== 0xffffffff && ((max + 1) & max) !== 0) return null;
+  return pixel => Math.round(((((pixel >>> 0) & mask) >>> shift) * 255) / max);
+}
+
+export function decodeBabyzTextureBitmap(bytes, palette = null) {
+  if (!(bytes instanceof Uint8Array)) return bytes;
+  const offset = bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d ? 14 : 0;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (offset + 40 > bytes.length || view.getUint32(offset, true) !== 40) {
+  if (offset + 40 > bytes.length) {
+    throw new Error("Unsupported texture bitmap header.");
+  }
+  const headerSize = view.getUint32(offset, true);
+  if (![40, 52, 56, 108, 124].includes(headerSize) || offset + headerSize > bytes.length) {
     throw new Error("Unsupported texture bitmap header.");
   }
   const width = view.getInt32(offset + 4, true);
   const rawHeight = view.getInt32(offset + 8, true);
   const height = Math.abs(rawHeight);
   const topDown = rawHeight < 0;
+  const planes = view.getUint16(offset + 12, true);
   const bits = view.getUint16(offset + 14, true);
   const compression = view.getUint32(offset + 16, true);
-  const used = view.getUint32(offset + 32, true) || 256;
-  if (bits !== 8 || compression !== 0 || width <= 0 || height <= 0 || used > 256) {
-    throw new Error("Texture bitmap must be an uncompressed 8-bit DIB or BMP.");
+  const used = view.getUint32(offset + 32, true);
+  const indexed = (bits === 1 || bits === 4 || bits === 8) && compression === 0;
+  const direct = ((bits === 16 || bits === 24 || bits === 32) && compression === 0) ||
+    ((bits === 16 || bits === 32) && compression === 3);
+  if (planes !== 1 || (!indexed && !direct) || width <= 0 || height <= 0 ||
+      width > MAX_TILE || height > MAX_TILE) {
+    throw new Error("Texture bitmap must be an uncompressed Windows DIB or BMP up to 1024 × 1024.");
   }
-  const paletteOffset = offset + 40;
-  const pixelOffset = offset ? view.getUint32(10, true) : paletteOffset + used * 4;
-  const stride = (width + 3) & ~3;
-  if (paletteOffset + used * 4 > bytes.length || pixelOffset + stride * height > bytes.length) {
-    throw new Error("Truncated 8-bit texture bitmap.");
+  const stride = ((width * bits + 31) >>> 5) * 4;
+  if (indexed) {
+    const paletteCount = used || (1 << bits);
+    if (paletteCount < 1 || paletteCount > 256) {
+      throw new Error("Unsupported texture bitmap palette.");
+    }
+    const paletteOffset = offset + headerSize;
+    const minPixelOffset = paletteOffset + paletteCount * 4;
+    const pixelOffset = offset ? view.getUint32(10, true) : minPixelOffset;
+    if (paletteOffset + paletteCount * 4 > bytes.length || pixelOffset < minPixelOffset ||
+        pixelOffset + stride * height > bytes.length) {
+      throw new Error("Truncated indexed texture bitmap.");
+    }
+    const sourcePalette = new Array(paletteCount);
+    for (let i = 0; i < paletteCount; i++) {
+      const b = bytes[paletteOffset + i * 4];
+      const g = bytes[paletteOffset + i * 4 + 1];
+      const r = bytes[paletteOffset + i * 4 + 2];
+      sourcePalette[i] = `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+    }
+    const pixels = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+      const srcRow = topDown ? y : height - 1 - y;
+      const rowAt = pixelOffset + srcRow * stride;
+      const dstRow = y * width;
+      if (bits === 8) {
+        for (let x = 0; x < width; x++) {
+          const idx = bytes[rowAt + x];
+          if (idx >= paletteCount) throw new Error("Texture pixel exceeds bitmap palette.");
+          pixels[dstRow + x] = idx;
+        }
+      } else if (bits === 4) {
+        for (let x = 0; x < width; x++) {
+          const byte = bytes[rowAt + (x >>> 1)];
+          const idx = (x & 1) === 0 ? (byte >>> 4) & 0x0f : byte & 0x0f;
+          if (idx >= paletteCount) throw new Error("Texture pixel exceeds bitmap palette.");
+          pixels[dstRow + x] = idx;
+        }
+      } else {
+        for (let x = 0; x < width; x++) {
+          const idx = (bytes[rowAt + (x >>> 3)] >>> (7 - (x & 7))) & 1;
+          if (idx >= paletteCount) throw new Error("Texture pixel exceeds bitmap palette.");
+          pixels[dstRow + x] = idx;
+        }
+      }
+    }
+    return {width, height, pixels, palette: sourcePalette};
   }
-  const sourcePalette = [];
-  for (let i = 0; i < used; i++) {
-    const b = bytes[paletteOffset + i * 4];
-    const g = bytes[paletteOffset + i * 4 + 1];
-    const r = bytes[paletteOffset + i * 4 + 2];
-    sourcePalette.push(`#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`);
+
+  if (!Array.isArray(palette) || !palette.length) {
+    throw new Error("Direct-color texture bitmaps require a Babyz room palette.");
   }
+  let rChannel = null, gChannel = null, bChannel = null;
+  if (bits === 16 || compression === 3) {
+    if (compression === 3 && offset + 52 > bytes.length) {
+      throw new Error("Truncated bitfield texture bitmap.");
+    }
+    const rMask = compression === 3 ? view.getUint32(offset + 40, true) : 0x7c00;
+    const gMask = compression === 3 ? view.getUint32(offset + 44, true) : 0x03e0;
+    const bMask = compression === 3 ? view.getUint32(offset + 48, true) : 0x001f;
+    rChannel = textureBitfieldChannel(rMask);
+    gChannel = textureBitfieldChannel(gMask);
+    bChannel = textureBitfieldChannel(bMask);
+    if (!rChannel || !gChannel || !bChannel || (!rMask && !gMask && !bMask)) {
+      throw new Error("Unsupported bitfield texture bitmap.");
+    }
+  }
+  const minPixelOffset = compression === 3 ? offset + Math.max(headerSize, 52) : offset + headerSize;
+  const pixelOffset = offset ? view.getUint32(10, true) : minPixelOffset;
+  if (pixelOffset < minPixelOffset || pixelOffset + stride * height > bytes.length) {
+    throw new Error("Truncated direct-color texture bitmap.");
+  }
+  const lut = opaquePaletteNearestLut(palette);
   const pixels = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
     const srcRow = topDown ? y : height - 1 - y;
-    pixels.set(bytes.subarray(pixelOffset + srcRow * stride, pixelOffset + srcRow * stride + width), y * width);
+    let src = pixelOffset + srcRow * stride;
+    let dst = y * width;
+    for (let x = 0; x < width; x++, dst++) {
+      let r, g, b;
+      if (bits === 24) {
+        b = bytes[src]; g = bytes[src + 1]; r = bytes[src + 2];
+        src += 3;
+      } else if (bits === 32 && compression === 0) {
+        b = bytes[src]; g = bytes[src + 1]; r = bytes[src + 2];
+        src += 4;
+      } else if (bits === 16) {
+        const word = view.getUint16(src, true);
+        r = rChannel(word); g = gChannel(word); b = bChannel(word);
+        src += 2;
+      } else {
+        const dword = view.getUint32(src, true);
+        r = rChannel(dword); g = gChannel(dword); b = bChannel(dword);
+        src += 4;
+      }
+      if (r === 255 && g === 0 && b === 255) {
+        pixels[dst] = TRANSPARENT;
+      } else {
+        const r5 = Math.round(r * 31 / 255);
+        const g5 = Math.round(g * 31 / 255);
+        const b5 = Math.round(b * 31 / 255);
+        pixels[dst] = lut[(r5 << 10) | (g5 << 5) | b5];
+      }
+    }
   }
-  return {width, height, pixels, palette: sourcePalette};
+  return {width, height, pixels, palette: null};
 }
 
 function parseTextureList(rows) {
@@ -430,17 +579,37 @@ function lookupRawTexture(textures, name) {
 }
 
 function normalizeTextureBitmap(raw, mode, tile, palette) {
-  if (!raw || tile[0] !== TILE || tile[1] !== TILE) return null;
-  if (raw instanceof Uint8Array) raw = decodeIndexedDib(raw);
+  if (!raw || !Array.isArray(tile) || tile.length < 2) return null;
+  const surfaceWidth = tile[0];
+  const surfaceHeight = tile[1];
+  if (
+    !Number.isInteger(surfaceWidth) || !Number.isInteger(surfaceHeight) ||
+    surfaceWidth < 1 || surfaceWidth > MAX_TILE || surfaceHeight < 1 || surfaceHeight > MAX_TILE
+  ) {
+    return null;
+  }
+  if (raw instanceof Uint8Array) raw = decodeBabyzTextureBitmap(raw, palette);
   if (Array.isArray(raw.colors) && raw.colors.length === 256 && typeof raw.pixels === "string") {
     return {preconverted: raw};
   }
   let pixels = typeof raw.pixels === "string" ? base64ToBytes(raw.pixels) : Uint8Array.from(raw.pixels);
-  if (pixels.length !== raw.width * raw.height) {
+  let width = raw.width;
+  let height = raw.height;
+  if (pixels.length !== width * height) {
     throw new Error("Texture pixel count does not match width and height.");
   }
-  if (raw.width > tile[0] || raw.height > tile[1]) {
-    throw new Error("Texture is larger than its tile.");
+  if (width > surfaceWidth || height > surfaceHeight) {
+    const clipW = Math.min(width, surfaceWidth);
+    const clipH = Math.min(height, surfaceHeight);
+    const clipped = new Uint8Array(clipW * clipH);
+    const topOffset = height - clipH;
+    for (let y = 0; y < clipH; y++) {
+      const from = (topOffset + y) * width;
+      clipped.set(pixels.subarray(from, from + clipW), y * clipW);
+    }
+    pixels = clipped;
+    width = clipW;
+    height = clipH;
   }
   if (Array.isArray(raw.palette) && raw.palette.length && palette.length) {
     const map = roomMapping(raw.palette, palette);
@@ -454,13 +623,32 @@ function normalizeTextureBitmap(raw, mode, tile, palette) {
     }
   }
   return {
-    width: raw.width,
-    height: raw.height,
+    width,
+    height,
+    ...(surfaceWidth !== TILE ? {surfaceWidth} : {}),
+    ...(surfaceHeight !== TILE ? {surfaceHeight} : {}),
     pixels,
-    pixelsBase64: typeof raw.pixels === "string" && !raw.palette ? raw.pixels : bytesToBase64(pixels),
+    pixelsBase64: typeof raw.pixels === "string" && !raw.palette && width === raw.width && height === raw.height
+      ? raw.pixels
+      : bytesToBase64(pixels),
     remap: mode > 0,
     partial: mode >= 2,
     transparent,
+  };
+}
+
+export function preconvertBabyzTexture(raw, mode, tile, ballColor, palette) {
+  if (ballColor < 10 || ballColor > 229) return null;
+  const bitmap = normalizeTextureBitmap(raw, mode, tile, palette);
+  if (!bitmap) return null;
+  if (bitmap.preconverted) return bitmap.preconverted;
+  return {
+    width: bitmap.width,
+    height: bitmap.height,
+    ...(bitmap.surfaceWidth !== undefined ? {surfaceWidth: bitmap.surfaceWidth} : {}),
+    ...(bitmap.surfaceHeight !== undefined ? {surfaceHeight: bitmap.surfaceHeight} : {}),
+    pixels: bitmap.pixelsBase64,
+    colors: Array.from({length: 256}, (_, value) => mapTextureColor(bitmap, value, ballColor)),
   };
 }
 
@@ -516,6 +704,8 @@ function createTextureResolver(sections, textures, palette) {
       const entry = bitmap.preconverted ?? {
         width: bitmap.width,
         height: bitmap.height,
+        ...(bitmap.surfaceWidth !== undefined ? {surfaceWidth: bitmap.surfaceWidth} : {}),
+        ...(bitmap.surfaceHeight !== undefined ? {surfaceHeight: bitmap.surfaceHeight} : {}),
         pixels: bitmap.pixelsBase64,
         colors: Array.from({length: 256}, (_, value) => mapTextureColor(bitmap, value, ballColor)),
       };
@@ -553,13 +743,13 @@ function parsePaintList(rows, totalCount) {
     }
     const [ux, uy, uz] = values.slice(2, 5);
     const length = Math.hypot(ux, uy, uz);
-    if (values[0] < 0 || values[0] >= totalCount || !length) {
+    if (values[0] < 0 || values[0] >= totalCount || !Number.isFinite(length)) {
       throw new Error("[Paint Ballz] row needs a valid ball and direction.");
     }
     return {
       ball: values[0],
       diameterPercent: values[1],
-      direction: [ux / length, uy / length, uz / length],
+      direction: length ? [ux / length, uy / length, uz / length] : [0, 0, 0],
       fill: values[5],
       fuzz: values[7],
       outline: values[8],
@@ -734,7 +924,7 @@ function createLazyFramesProxy(frameCount, resolveFrame, mapEntry = null) {
   });
 }
 
-function createLazyLayersProxy(frameCount, getModifiedPositions, initialPatches = null) {
+export function createLazyLayersProxy(frameCount, getModifiedPositions, initialPatches = null) {
   const cache = new Map();
   const overrides = Object.assign(Object.create(null), initialPatches);
   const parsePair = key => {
@@ -777,7 +967,7 @@ function createLazyLayersProxy(frameCount, getModifiedPositions, initialPatches 
   });
 }
 
-function createLazyFrameLookup(frameCount, resolveValue) {
+export function createLazyFrameLookup(frameCount, resolveValue) {
   const cache = new Map();
   const overrides = Object.create(null);
   const getEntry = index => {
@@ -835,7 +1025,7 @@ function resolveDirectory(directory) {
 }
 
 function resolveDecodedGroup(rawGroup, directory, groupIndex) {
-  if (rawGroup instanceof Uint8Array) return readBallzAnimationFrames(rawGroup, directory, groupIndex).frames;
+  if (rawGroup instanceof Uint8Array) return readBallzAnimationFrames(rawGroup, directory, groupIndex, {arena: true}).frames;
   if (Array.isArray(rawGroup)) return rawGroup;
   if (rawGroup && Array.isArray(rawGroup.frames)) return rawGroup.frames;
   throw new TypeError(`getGroupFrames(${groupIndex}) must return BDT Uint8Array bytes or decoded frames.`);
@@ -907,10 +1097,11 @@ export function buildBabyLiveFormFromRaw({
     const [parent, x, y, z, color, edge] = fields;
     const diameter = fields[10], group = fields[12], texSlot = fields[13];
     const sizeReference = fields.length === 15 ? fields[14] : -1;
-    if (group === 0 && sizeReference >= -1 && sizeReference < count && edge >= -1 && edge < palette.length &&
-        parent >= 0 && parent < count && color >= 0 && color < palette.length &&
-        (diameter > 0 || sizeReference >= 0) &&
-        (texSlot === -1 || hasVisiblePixels(texSlot, color))) {
+    const unomittedTooth = group === 1 && (slot === 4 || slot === 5) && !omitted.has(count + slot);
+    if ((group === 0 || unomittedTooth) && sizeReference >= -1 && sizeReference < count &&
+        edge >= -1 && edge < palette.length && parent >= 0 && parent < count &&
+        color >= 0 && color < palette.length && (diameter > 0 || sizeReference >= 0) &&
+        (slot >= 18 || unomittedTooth || texSlot === -1 || hasVisiblePixels(texSlot, color))) {
       attachments.set(count + slot, {
         index: count + slot, parent, offset: [x, y, z], diameter, color, edge,
         outline: fields[9], fuzz: fields[7], texture: texSlot, sizeReference,
@@ -1031,6 +1222,7 @@ export function buildBabyLiveFormFromRaw({
     }
   }
 
+  const totalBallCount = count + addedRows.length;
   const polygons = [];
   for (const row of sections.polygons ?? []) {
     const fields = parseLnzNumbers(row);
@@ -1038,14 +1230,23 @@ export function buildBabyLiveFormFromRaw({
       throw new Error("Invalid [Polygons] row.");
     }
     const [a, b, c, d, fill, left, right, fuzz, tex] = fields;
-    const outline = fields.length === 10 ? fields[9] : -1;
+    const rawOutline = fields.length === 10 ? fields[9] : -1;
+    const outline = rawOutline === -2 ? (left === -1 && right === -1 ? -1 : 0) : rawOutline;
     if (Math.min(a, b, c, d) < 0) throw new Error("Negative [Polygons] vertex.");
-    if (Math.max(a, b, c, d) >= count) continue;
-    if (fill < 0 || fill >= palette.length || (left !== -1 && left !== fill) || (right !== -1 && right !== fill) ||
-        fuzz !== 0 || tex !== -1 || outline !== -1) {
+    if (Math.max(a, b, c, d) >= totalBallCount) continue;
+    if (fill < 0 || fill >= palette.length || left < -1 || left >= palette.length ||
+        right < -1 || right >= palette.length || fuzz < -1 || fuzz > 8 ||
+        tex < -1 || outline < -1 || outline > 1) {
       throw new Error("Unsupported [Polygons] material.");
     }
-    polygons.push({vertices: [a, b, c, d], fill});
+    const poly = {vertices: [a, b, c, d], fill};
+    if (left >= 0 && left !== fill) poly.left = left;
+    if (right >= 0 && right !== fill) poly.right = right;
+    if (fuzz > 0) poly.fuzz = fuzz;
+    if (outline !== -1) poly.outline = outline;
+    const resolvedTex = resolveTexture(tex, fill);
+    if (resolvedTex !== null) poly.texture = resolvedTex;
+    polygons.push(poly);
   }
 
   const {eyes, lidColors} = parseEyesAndLidColors(sections, materials, palette);
@@ -1269,6 +1470,7 @@ export function hydrateBabyAppearancesFromRaw({
 
   const layers = createLazyLayersProxy(dir.frameCount, getSeed1Positions);
 
+  let branchProjections = null;
   let projection;
   const canShareProjection = sharedProjection && appearances.projection !== null;
   const parsedProjection = canShareProjection && masterLnzText
@@ -1279,6 +1481,7 @@ export function hydrateBabyAppearancesFromRaw({
     const seed1ProjectRows = seed1Sections["project ball"] ?? [];
     const sameRows = (a, b) => a.length === b.length && a.every((row, i) => row === b[i]);
     const branchRulesList = rows.map(selected => parseProjectBallSpecs({"project ball": selected}, seed1Total));
+    branchProjections = branchRulesList;
     const choices = rows.map((selected, branchIndex) => {
       if (sameRows(selected, seed1ProjectRows)) return null;
       const branchRules = branchRulesList[branchIndex];
@@ -1345,6 +1548,16 @@ export function hydrateBabyAppearancesFromRaw({
   const hydrated = {...appearances, positions, layers};
   if (projection !== undefined) hydrated.projection = projection;
   else delete hydrated.projection;
+  Object.defineProperty(hydrated, RAW_POSE_SOURCE, {
+    value: {
+      directory: dir,
+      readRawFrame,
+      cuPositions,
+      defaultMoves: seed1Moves,
+      defaultProjections: seed1Projections,
+      branchProjections,
+    },
+  });
   return hydrated;
 }
 
@@ -1395,7 +1608,7 @@ async function resolveBundlePalette(bundle) {
 // Hydrate the hosted stock house's live baby form at runtime from an opened `/api/babyz/bundle/`
 // instance (`openBabyzBundle`), combining `BABY.bhd`, on-demand `BABY0..N.bdt` clips from `animations/BABY`,
 // `BABYMASTER.lnz`, `CU.lnz`, stock appearance textures and lightweight `#baby-live` house metadata.
-export async function hydrateBabyLiveFormFromBundle(bundle, baseMeta = null) {
+export async function hydrateBabyLiveFormFromBundle(bundle, baseMeta = null, {customTextures = null} = {}) {
   if (!bundle?.manifest || (typeof bundle.animationReader !== "function" && typeof bundle.animationModel !== "function")) {
     throw new TypeError("hydrateBabyLiveFormFromBundle requires an opened Babyz bundle.");
   }
@@ -1470,6 +1683,7 @@ export async function hydrateBabyLiveFormFromBundle(bundle, baseMeta = null) {
   if (baseMeta?.clothing !== undefined) rawForm.clothing = baseMeta.clothing;
   if (baseMeta?.layerScripts !== undefined) rawForm.layerScripts = baseMeta.layerScripts;
   if (baseMeta?.face !== undefined) rawForm.face = baseMeta.face;
+  if (customTextures instanceof Map) rawForm.customTextures = customTextures;
   if (baseMeta?.appearances) {
     rawForm.appearances = hydrateBabyAppearancesFromRaw({
       directory: dir,
@@ -1662,9 +1876,20 @@ export function buildToyLiveModelFromRaw({
     if ((fields.length !== 9 && fields.length !== 10) || !fields.every(Number.isInteger)) {
       throw new Error("Invalid toy [Polygons] row.");
     }
-    const [a, b, c, d, fill] = fields;
-    if (Math.min(a, b, c, d) >= 0 && Math.max(a, b, c, d) < count && fill >= 0 && fill < palette.length) {
-      polygons.push({vertices: [a, b, c, d], fill});
+    const [a, b, c, d, fill, left, right, fuzz, tex] = fields;
+    const rawOutline = fields.length === 10 ? fields[9] : -1;
+    const outline = rawOutline === -2 ? (left === -1 && right === -1 ? -1 : 0) : rawOutline;
+    if (Math.min(a, b, c, d) >= 0 && Math.max(a, b, c, d) < totalCount && fill >= 0 && fill < palette.length &&
+        left >= -1 && left < palette.length && right >= -1 && right < palette.length &&
+        fuzz >= -1 && fuzz <= 8 && tex >= -1 && outline >= -1 && outline <= 1) {
+      const poly = {vertices: [a, b, c, d], fill};
+      if (left >= 0 && left !== fill) poly.left = left;
+      if (right >= 0 && right !== fill) poly.right = right;
+      if (fuzz > 0) poly.fuzz = fuzz;
+      if (outline !== -1) poly.outline = outline;
+      const resolvedTex = resolveTexture(tex, fill);
+      if (resolvedTex !== null) poly.texture = resolvedTex;
+      polygons.push(poly);
     }
   }
 
