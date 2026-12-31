@@ -22,7 +22,7 @@ const releases='https://github.com/PetzReframed/Reframed/releases/latest/downloa
 const platforms=[['Windows','windows-x64.exe'],['macOS','macos-universal.dmg'],['Linux','linux-x64.deb']];
 const games=[['petz5','/petz/','Petz Reframed','Petz-Reframed','/icons/icon-192.png'],
  ['oddballz','/oddballz/','Oddballz Reframed','Oddballz-Reframed','/oddballz/icons/icon-192.png'],
- ['online','/online/','Petz Online','Petz-Online','/icons/icon-192.png']];
+ ['online','/online/','Petz Reframed Online','Petz-Reframed-Online','/icons/icon-192.png']];
 const babyzGame=['babyz','/babyz/','Babyz Reframed','Babyz-Reframed','/babyz/icons/icon-192.png'];
 const allGames=[...games,babyzGame];
 // The greyed card: [id, name, icon].
@@ -119,7 +119,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
 
 test('a link preview of the chooser is the site\'s: its own title and description, the picture, card and colour of Petz 5\'s',()=>{
  const preview=source=>source.split(/\r?\n/).filter(line=>/<meta (?:name="(?:description|twitter:card|theme-color)"|property="og:)/.test(line)).map(line=>line.trim());
- const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed, Oddballz Reframed, Babyz Reframed or Petz Online in your browser, or choose a desktop download.';
+ const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed, Oddballz Reframed, Babyz Reframed or Petz Reframed Online in your browser, or choose a desktop download.';
  assert.equal(own.length,12);
  assert.deepEqual(own.filter(line=>!petz.includes(line)),[`<meta name="description" content="${description}">`,'<meta property="og:title" content="Reframed">',`<meta property="og:description" content="${description}">`]);
  assert.ok(own.includes('<meta property="og:site_name" content="Reframed">'));
@@ -130,7 +130,7 @@ test('every public game, tool and diagnostics page carries a 12-tag link preview
   ['games/index.html','Reframed','/icons/icon-512.png','#f2c230'],
   ['petz/index.html','Petz Reframed','/icons/icon-512.png','#f2c230'],
   ['oddballz/index.html','Oddballz Reframed','/oddballz/icons/icon-512.png','#0c4a4d'],
-  ['online/index.html','Petz Online · Family Room','/icons/icon-512.png','#215a5c'],
+  ['online/index.html','Petz Reframed Online · Family Room','/icons/icon-512.png','#215a5c'],
   ['petz/player/index.html','Petz Player','/petz/player/icon-512.png','#0055e6'],
   ['petz/image/index.html','Image Maker','/petz/image/icon-512.png','#0055e6'],
   ['petz/diagnostics.html','Browser Diagnostics','/icons/icon-512.png','#f2c230']

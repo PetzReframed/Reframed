@@ -1,4 +1,4 @@
-# Bringing a pet to Petz Online
+# Bringing a pet to Petz Reframed Online
 
 Sign in and select one Petz 5 `.pet` file. If the pet uses a custom breed, select its matching `.cat` or
 `.dog` in the same file picker. Include loose textures and a palette if needed. The picker accepts a `.pzsound` pack with the pet,

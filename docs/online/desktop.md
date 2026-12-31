@@ -1,7 +1,7 @@
-# Petz Online for Windows
+# Petz Reframed Online for Windows
 
-Run `Petz-Online-windows-x64.exe` from the [desktop releases](https://github.com/PetzReframed/Reframed/releases)
-to open the [Petz Online lobby](https://reframed.petzonline.party/online/) in a separate window. The launcher needs
+Run `Petz-Reframed-Online-windows-x64.exe` from the [desktop releases](https://github.com/PetzReframed/Reframed/releases)
+to open the [Petz Reframed Online lobby](https://reframed.petzonline.party/online/) in a separate window. The launcher needs
 an internet connection. You can also open the lobby directly in a browser.
 
 ## Signing in
@@ -25,7 +25,7 @@ in Windows PowerShell with the .NET Framework [C# compiler](https://learn.micros
 ./tools/shared/build_online_desktop.ps1
 ```
 
-The script writes `build/online/Petz-Online-windows-x64.exe` and checks its launch arguments and browser fallback.
+The script writes `build/online/Petz-Reframed-Online-windows-x64.exe` and checks its launch arguments and browser fallback.
 It does not open a browser. To verify sign-in, launch the executable, approve Discord access and check that the
 same window returns to the signed-in lobby. Close and reopen it to check session persistence.
 

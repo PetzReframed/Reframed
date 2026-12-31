@@ -1,6 +1,6 @@
-# Petz Online
+# Petz Reframed Online
 
-Choose **Petz Online** from the game chooser or open the [Windows launcher](desktop.md).
+Choose **Petz Reframed Online** from the game chooser or open the [Windows launcher](desktop.md).
 Sign in with Discord and join the Family Room. Eight people can play together.
 Each player has a colored hand and a matching dot in the player list. There is no chat.
 

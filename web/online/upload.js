@@ -54,7 +54,7 @@ export async function prepareUpload(fileList) {
     if (folder === "catz" || folder === "dogz" || folder === "palettes") await loadLocalBreedTools();
     const { info } = checkLocalFile(folder, name, data);
     if (folder === "textures" && (info.bits !== 8 || info.width > 256 || info.height > 256)) {
-      throw Error("Choose 8-bit BMP textures up to 256 by 256 pixels for Petz Online.");
+      throw Error("Choose 8-bit BMP textures up to 256 by 256 pixels for Petz Reframed Online.");
     }
     files.push({ folder, name, data: encode(data) });
   }

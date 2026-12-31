@@ -7,6 +7,7 @@ Reframed is a fan project that lets you play PF.Magic’s virtual pet games in y
 | <img src="web/icons/icon-192.png" width="24" height="24" alt=""> **Petz Reframed** | [Play Petz](https://reframed.petzonline.party/petz/) | [Windows][petz-win] · [macOS][petz-mac] · [Linux (.deb)][petz-linux] |
 | <img src="web/oddballz/icons/icon-192.png" width="24" height="24" alt=""> **Oddballz Reframed** | [Play Oddballz](https://reframed.petzonline.party/oddballz/) | [Windows][odd-win] · [macOS][odd-mac] · [Linux (.deb)][odd-linux] |
 | <img src="web/babyz/icons/icon-192.png" width="24" height="24" alt=""> **Babyz Reframed** | [Play Babyz](https://reframed.petzonline.party/babyz/) | [Windows][babyz-win] · [macOS][babyz-mac] · [Linux (.deb)][babyz-linux] |
+| <img src="web/icons/icon-192.png" width="24" height="24" alt=""> **Petz Reframed Online** | [Play Online](https://reframed.petzonline.party/online/) | [Windows][online-win] |
 
 [Game chooser](https://reframed.petzonline.party/games/) · [All releases](https://github.com/PetzReframed/Reframed/releases) · [Discord](https://discord.com/invite/6YS8SAqZsV) · [Report a bug](https://github.com/PetzReframed/Reframed/issues)
 
@@ -74,3 +75,4 @@ The 15 [Babyz MIDI arrangements](docs/babyz/songs.md#reframed-arrangements) crea
 [babyz-win]: https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-windows-x64.exe
 [babyz-mac]: https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-macos-universal.dmg
 [babyz-linux]: https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-linux-x64.deb
+[online-win]: https://github.com/PetzReframed/Reframed/releases/latest/download/Petz-Reframed-Online-windows-x64.exe

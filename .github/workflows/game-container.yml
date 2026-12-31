@@ -246,7 +246,7 @@ jobs:
           test -s resources/petz/help/Petz5.hlp
           test -s resources/petz/help/Petz5.cnt
           "$READY_WORK/venv/bin/python" -m unittest tests.shared.test_help_resources
-      - name: Check File Manager, Help, Rehome and Petz Online with the built assets
+      - name: Check File Manager, Help, Rehome and Petz Reframed Online with the built assets
         if: env.CHECK_PETZ == 'true'
         env:
           REQUIRED_NODE_TEST: '.+'

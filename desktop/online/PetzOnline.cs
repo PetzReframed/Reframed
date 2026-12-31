@@ -6,8 +6,8 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Petz Online")]
-[assembly: AssemblyProduct("Petz Online")]
+[assembly: AssemblyTitle("Petz Reframed Online")]
+[assembly: AssemblyProduct("Petz Reframed Online")]
 
 public static class PetzOnline
 {
@@ -52,7 +52,7 @@ public static class PetzOnline
                 // A blocked or unavailable browser can still have a valid install path.
             }
         }
-        MessageBox.Show("Could not open a browser. Visit " + Lobby, "Petz Online",
+        MessageBox.Show("Could not open a browser. Visit " + Lobby, "Petz Reframed Online",
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
         return 1;
     }

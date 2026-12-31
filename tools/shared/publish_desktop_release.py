@@ -1,4 +1,4 @@
-"""Publish the nine checked desktop installers and the Petz Online launcher from a trusted GitHub Actions run."""
+"""Publish the nine checked desktop installers and the Petz Reframed Online launcher from a trusted GitHub Actions run."""
 
 import argparse
 import hashlib
@@ -16,7 +16,7 @@ else:
 
 REPOSITORY = 'PetzReframed/Reframed'
 ASSETS = tuple(installer_name(game, platform) for game in LABELS for platform in PACKAGES) + (
-    'Petz-Online-windows-x64.exe',
+    'Petz-Reframed-Online-windows-x64.exe',
 )
 
 

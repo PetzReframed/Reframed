@@ -1,4 +1,4 @@
-# Discord sign-in for Petz Online
+# Discord sign-in for Petz Reframed Online
 
 Anyone with a Discord account can sign in from the lobby. The website and the
 [Windows launcher](desktop.md) use the same HTTPS service. Finish sign-in in

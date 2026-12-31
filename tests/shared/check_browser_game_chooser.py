@@ -162,12 +162,12 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert look['title'] == 'Reframed' and look['heading'] == 'Choose a game' and look['lang'] == 'en' and look['isolated'] is True, look
         assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [
             ('petz5', '/petz/', 'Petz Reframed'), ('oddballz', '/oddballz/', 'Oddballz Reframed'),
-            ('online', '/online/', 'Petz Online')], look
+            ('online', '/online/', 'Petz Reframed Online')], look
         assert look['scroll'][0] == width, look
         soon = page.evaluate(SOON)
         assert (soon['game'], soon['disabled'], soon['focusable'], soon['tabIndex'], soon['name'], soon['label'], soon['downloads'], soon['filter'], soon['picture']) == (
             'babyz', 'true', 0, -1, 'Babyz Reframed', 'Coming soon', 0, 'grayscale(1)', [192, 192, True]), soon
-        assert soon['names'] == [['Petz Reframed', True], ['Oddballz Reframed', True], ['Petz Online', True], ['Babyz Reframed', True]], soon
+        assert soon['names'] == [['Petz Reframed', True], ['Oddballz Reframed', True], ['Petz Reframed Online', True], ['Babyz Reframed', True]], soon
         assert page.get_by_role('group', name='Babyz Reframed Coming soon', exact=True).is_visible()
         assert len({tile['background'] for tile in look['tiles']}) == len(look['tiles']), look
         for t in look['tiles']:

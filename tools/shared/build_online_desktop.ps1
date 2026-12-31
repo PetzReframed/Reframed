@@ -7,9 +7,9 @@ $compiler = Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeD
 $source = Join-Path $root 'desktop/online/PetzOnline.cs'
 $icon = Join-Path $root 'web/icons/favicon.ico'
 $directory = New-Item -ItemType Directory -Path $OutputDirectory -Force
-$exe = Join-Path $directory.FullName 'Petz-Online-windows-x64.exe'
+$exe = Join-Path $directory.FullName 'Petz-Reframed-Online-windows-x64.exe'
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll "/win32icon:$icon" "/out:$exe" $source
-if ($LASTEXITCODE -ne 0) { throw 'Petz Online did not compile.' }
+if ($LASTEXITCODE -ne 0) { throw 'Petz Reframed Online did not compile.' }
 
 # Check the release executable's launch requests without opening a real sign-in session.
 $entry = [Reflection.Assembly]::LoadFile($exe).EntryPoint
@@ -26,7 +26,7 @@ foreach ($option in $options[0..($options.Length - 2)]) {
     if ($option.UseShellExecute -or ![IO.Path]::IsPathRooted($option.FileName) -or
         [IO.Path]::GetFileName($option.FileName) -ine 'msedge.exe' -or
         $option.Arguments -cne ('--no-first-run --user-data-dir="' + $profile + '" --app=' + $lobby)) {
-        throw 'Expected an Edge app window with the Petz Online profile.'
+        throw 'Expected an Edge app window with the Petz Reframed Online profile.'
     }
 }
 Write-Output $exe
