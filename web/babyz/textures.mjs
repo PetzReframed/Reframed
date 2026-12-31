@@ -13,6 +13,11 @@ export const BABYZ_PALETTES_FOLDER = "palettes";
 export const BABYZ_TEXTURE_BYTES = 4 * 1024 * 1024;
 export const BABYZ_TEXTURE_LIMIT = 512;
 export const BABYZ_TEXTURE_TOTAL_BYTES = 64 * 1024 * 1024;
+export const BABYZ_SKINZ_FOLDER = "skinz";
+export const BABYZ_SKIN_BYTES = 16 * 1024 * 1024;
+export const BABYZ_SKIN_LIMIT = 128;
+export const BABYZ_SKIN_TOTAL_BYTES = 64 * 1024 * 1024;
+export const NATIVE_SKIN_BMP_BYTES = 54 + 800 * 600 * 3;
 export const BABYZ_PALETTE_LIMIT = 256;
 export const BABYZ_PALETTE_TOTAL_BYTES = 16 * 1024 * 1024;
 
@@ -123,8 +128,47 @@ export function babySaveTextureStems(bytes) {
   return stems;
 }
 
+export function checkSkinBitmap(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 54 || bytes[0] !== 0x42 || bytes[1] !== 0x4d) {
+    throw new BabyzFileError("skin-format", "Use an uncompressed 800 × 600 24-bit Windows bitmap (.bmp) or PNG.");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(14, true) !== 40) {
+    throw new BabyzFileError("skin-format", "Use an uncompressed 800 × 600 24-bit Windows bitmap (.bmp) or PNG.");
+  }
+  const width = view.getInt32(18, true);
+  const height = view.getInt32(22, true);
+  const bits = view.getUint16(28, true);
+  if (width !== 800 || Math.abs(height) !== 600 || bits !== 24) {
+    throw new BabyzFileError(
+      "skin-size",
+      `Case skins must be 800 × 600 24-bit bitmaps (received ${Math.abs(width)} × ${Math.abs(height)}, ${bits}-bit).`,
+    );
+  }
+  if (bytes.length < NATIVE_SKIN_BMP_BYTES || view.getUint32(10, true) !== 54 ||
+      view.getUint16(26, true) !== 1 || view.getUint32(30, true) !== 0) {
+    throw new BabyzFileError("skin-format", "Use an uncompressed 800 × 600 24-bit Windows bitmap (.bmp) or PNG.");
+  }
+  if (bytes.length > BABYZ_SKIN_BYTES) {
+    throw new BabyzFileError("too-large", "Each Case skin can be up to 16 MB.");
+  }
+  return {width: 800, height: 600, bottomUp: height > 0};
+}
+
 function createTextureKinds(LocalFileError, paletteMod = null) {
   const check = (folder, name, bytes) => {
+    if (folder === BABYZ_SKINZ_FOLDER) {
+      try {
+        photoName(name);
+        const info = checkSkinBitmap(bytes);
+        return {folder, name, info};
+      } catch (error) {
+        if (error instanceof BabyzFileError && (error.code === "skin-size" || error.code === "skin-format")) {
+          throw new LocalFileError(error.code);
+        }
+        throw new LocalFileError("skin-format");
+      }
+    }
     if (folder === BABYZ_PALETTES_FOLDER && paletteMod) {
       try {
         const stem = paletteMod.paletteFileName(name);
@@ -146,6 +190,18 @@ function createTextureKinds(LocalFileError, paletteMod = null) {
     }
   };
   const checkHead = (folder, name, head, size) => {
+    if (folder === BABYZ_SKINZ_FOLDER) {
+      try {
+        photoName(name);
+      } catch {
+        throw new LocalFileError("skin-format");
+      }
+      if (!Number.isSafeInteger(size) || size < NATIVE_SKIN_BMP_BYTES || size > BABYZ_SKIN_BYTES ||
+          !(head instanceof Uint8Array) || head.length < 2 || head[0] !== 0x42 || head[1] !== 0x4d) {
+        throw new LocalFileError("skin-format");
+      }
+      return;
+    }
     if (folder === BABYZ_PALETTES_FOLDER && paletteMod) {
       try {
         paletteMod.paletteFileName(name);
@@ -178,18 +234,22 @@ function createTextureKinds(LocalFileError, paletteMod = null) {
     }
   };
   return Object.freeze({
-    kept: folder => folder === BABYZ_TEXTURES_FOLDER || (Boolean(paletteMod) && folder === BABYZ_PALETTES_FOLDER),
+    kept: folder => folder === BABYZ_TEXTURES_FOLDER || folder === BABYZ_SKINZ_FOLDER ||
+      (Boolean(paletteMod) && folder === BABYZ_PALETTES_FOLDER),
     check,
     checkStored: check,
     checkHead,
-    pictured: (folder, name) => folder === BABYZ_TEXTURES_FOLDER || (folder === BABYZ_PALETTES_FOLDER && !/\.json$/i.test(String(name ?? ""))),
+    pictured: (folder, name) => folder === BABYZ_TEXTURES_FOLDER || folder === BABYZ_SKINZ_FOLDER ||
+      (folder === BABYZ_PALETTES_FOLDER && !/\.json$/i.test(String(name ?? ""))),
     sounded: () => false,
     whole: () => true,
     folderLimits: folder => folder === BABYZ_TEXTURES_FOLDER
       ? {files: BABYZ_TEXTURE_LIMIT, totalBytes: BABYZ_TEXTURE_TOTAL_BYTES}
       : folder === BABYZ_PALETTES_FOLDER
         ? {files: BABYZ_PALETTE_LIMIT, totalBytes: BABYZ_PALETTE_TOTAL_BYTES}
-        : null,
+        : folder === BABYZ_SKINZ_FOLDER
+          ? {files: BABYZ_SKIN_LIMIT, totalBytes: BABYZ_SKIN_TOTAL_BYTES}
+          : null,
   });
 }
 
@@ -214,9 +274,9 @@ export async function openBabyzTextureStore({
   const activeKeeper = keeper ?? keepMod.browserPictureKeeper();
   const kinds = createTextureKinds(filesCore.LocalFileError, paletteMod);
   const limits = {
-    fileBytes: BABYZ_TEXTURE_BYTES,
-    files: BABYZ_TEXTURE_LIMIT + BABYZ_PALETTE_LIMIT,
-    totalBytes: BABYZ_TEXTURE_TOTAL_BYTES + BABYZ_PALETTE_TOTAL_BYTES,
+    fileBytes: BABYZ_SKIN_BYTES,
+    files: BABYZ_TEXTURE_LIMIT + BABYZ_PALETTE_LIMIT + BABYZ_SKIN_LIMIT,
+    totalBytes: BABYZ_TEXTURE_TOTAL_BYTES + BABYZ_PALETTE_TOTAL_BYTES + BABYZ_SKIN_TOTAL_BYTES,
     nameLength: PHOTO_NAME_LIMIT,
   };
   try {

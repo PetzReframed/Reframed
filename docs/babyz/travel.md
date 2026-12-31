@@ -154,6 +154,7 @@ Open **General Options** above the room. **OK** applies the changes. **Cancel** 
 - [Sound settings](rooms.md#sound-settings) control music, effects and room sounds. While the dialog is open, current and new sounds use the last confirmed choices.
 - **Auto Save Photos** sends the next [picture](photos-and-baby-book.md#the-camera-on-the-house-page) straight to the gallery. Turn it off here to review each photo again.
 - **Choose a ToyChest** previews the available chests. The toys move only when you press **OK**. A smaller chest leaves extra toys in the room.
+- **Use Petz Reframed Carrying Case** replaces the Babyz chest with the [Petz Reframed Carrying Case](rooms.md#petz-reframed-carrying-case), enabling **Case Skin** (`Default`, `Mythos Case`, `Travel` and any custom skins added in [File Manager](photos-and-baby-book.md#local-files)), **Button Colors...** and **Petz Door Locked**. Changes apply when you press **OK**.
 - **Turn off bubbles** stops new bubbles from the [Bubble Machine](toys.md#the-bubble-machine), bathtub and [bubble suit](clothing.md#the-bath-and-the-bubble-suit). Bubbles already in the room drift and pop as usual. The machine keeps pumping and a baby can still wear the suit. The house keeps this choice under `babyz:bubbles-off` in the [backup](storage.md#back-up).
 
 The controls follow dialog 128 and include an explicit area sound switch. The original's Windows startup setting and warning reset are absent. The gallery switch requires photo storage and the chest selector needs two or more chest models.

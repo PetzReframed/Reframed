@@ -243,7 +243,11 @@ export function bindSpoon(doc, clock = globalThis) {
   doc.addEventListener("babyz-closet-take", event => {
     // SpriteCloset makes a new Spoon (0x660ec8).
     const variant = variants.get(event.detail.toy);
-    if (variant && !scene.dataset.heldToy) makeSpoon(variant, event.detail);
+    const target = event.detail.scene ?? scene;
+    if (variant && !target.dataset.heldToy) {
+      makeSpoon(variant, event.detail, target);
+      event.detail.taken = true;
+    }
   });
   scene.addEventListener("babyz-spoons-restore", ({detail}) => {
     const {width, height} = svg.viewBox.baseVal;
