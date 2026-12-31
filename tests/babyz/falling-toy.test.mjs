@@ -108,7 +108,7 @@ test("a toy falls in front of a case that it overlaps and that reaches 10 below 
   assert.equal(overCase(under, [140, 100, 160, 120], 139), false);
 });
 
-test("a toy let go slower than 100 near a short ledge lies on it and slides to a stop at half its friction", () => {
+test("a toy let go slower than 15 near a short ledge lies on it, while a faster throw flies past", () => {
   const toy = motion({ledges: [LEDGE]});
   // Its bottom, at 115, lies between 27 above the ledge's top and 15 below the ledge's bottom.
   toy.start([140, 95], 6, 0);
@@ -117,11 +117,25 @@ test("a toy let go slower than 100 near a short ledge lies on it and slides to a
   // The ledge holds its bottom at 120. It slides 6, then 1.8, and stops, keeping 0.3 of its speed in each update.
   assert.deepEqual(toy.places, [[146, 100], [147, 100], [147, 100]]);
   assert.deepEqual([toy.rests(), toy.contacts, toy.toy.dataset.moving], [1, [], undefined]);
+  // A throw at 15 or faster near the same ledge flies freely instead of snapping onto the ledge.
+  const thrown = motion({ledges: [LEDGE]});
+  thrown.start([140, 95], 12, -20);
+  thrown.run(1);
+  assert.ok(thrown.places[0][1] < 95, `the thrown toy rose to ${thrown.places[0]}`);
   // A pillow lies on no ledge and falls.
   const pillow = motion({ledges: [LEDGE], landsOnLedges: false});
   pillow.start([140, 95], 6, 0);
   pillow.run(1);
   assert.deepEqual(pillow.places, [[146, 103]]);
+});
+
+test("a toy that slides completely off the end of a short ledge drops to the floor", () => {
+  const toy = motion({ledges: [LEDGE]});
+  // Placed near the right end of LEDGE (100..200) with speed 14 (< 15), its first slide step puts left=200 >= right.
+  toy.start([186, 95], 14, 0);
+  toy.run();
+  assert.ok(toy.places.at(-1)[1] + 20 > 200, `the toy landed on the floor at ${toy.places.at(-1)}`);
+  assert.equal(toy.rests(), 1);
 });
 
 test("a toy that falls onto a short ledge bounces off its top and stays on it when it bounces slower than 12", () => {
