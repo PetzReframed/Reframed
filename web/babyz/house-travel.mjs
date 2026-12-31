@@ -677,7 +677,12 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     for (const room of sections.keys()) {
       const place = baby(room);
       place.removeAttribute("id");
+      place.setAttribute("href", "#entry-reference-0");
       place.setAttribute("display", "none");
+      for (const attr of ["data-turn", "data-roll", "data-held", "data-held-ball", "data-layers",
+                          "data-selected-ball", "data-container", "data-entry-variant"]) {
+        place.removeAttribute(attr);
+      }
       delete place.dataset.babyAbsent;
     }
     const keptStatus = status?.textContent;

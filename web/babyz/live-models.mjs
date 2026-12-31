@@ -1488,6 +1488,10 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     }
     if (lidColors && base?.lids) Object.assign(lidColors, base.lids);
     if (nextForm.lidColors && lidColors) Object.assign(lidColors, nextForm.lidColors);
+    if (base?.scripts) {
+      const scriptData = doc.getElementById("baby-scripts");
+      if (scriptData) scriptData.dataset.scripts = base.scripts;
+    }
     // The stock belly is also the pillow pivot. Other pages still need it for torso tracking.
     if (nextForm.baseBallCount > 4 && nextForm.ballPoints?.["data-pillow-ball"] !== 4) {
       nextForm.ballPoints = {...nextForm.ballPoints, "data-belly-ball": 4};
@@ -1502,7 +1506,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     }
     // Older house pages can lack the drum and book pivot in their base scripts.
     const idle = nextForm.landingBall !== undefined && doc.getElementById("baby-scripts");
-    if (idle) {
+    if (idle?.dataset?.scripts) {
       const scripts = JSON.parse(idle.dataset.scripts);
       if (scripts.pivotBalls && (scripts.drum || scripts.toyLanding)) {
         const pivots = [...new Set([...scripts.pivotBalls, nextForm.landingBall])].sort((a, b) => a - b);
@@ -1519,7 +1523,6 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   let cleanupPlaymateFrames = null;
   if (form) {
     if (prefix) {
-      if (base.scripts) doc.getElementById("baby-scripts").dataset.scripts = base.scripts;
       cleanupPlaymateFrames = playmateFrames(doc, prefix, base, form);
       if (form.lidColors && lidColors) Object.assign(lidColors, form.lidColors);
     } else {
