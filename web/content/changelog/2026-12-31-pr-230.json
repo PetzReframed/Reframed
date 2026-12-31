@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Babyz Reframed floating alert notices, such as pressing the Camera with no Babyz out in the room, now clear automatically after a few seconds and dismiss immediately when bringing a baby out, changing rooms, or pressing Escape."
+    },
+    {
+      "type": "fix",
+      "message": "The Babyz Reframed desktop app now opens at its native 1024x790 game size and frames the menu bar, loading screen, and rooms cleanly without web-page margins or card borders."
+    }
+  ]
+}
