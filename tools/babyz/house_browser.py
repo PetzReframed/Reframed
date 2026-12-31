@@ -14,6 +14,7 @@ from server.petz.ui_assets import sprite_png
 from tools.babyz.adoption import adoption_catalog, new_baby
 from tools.babyz.baby_book import book_artwork, photo_palette
 from tools.babyz.chest import chest_view
+from tools.babyz.petz_case import petz_case_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_feeding import FRESH_CARE
@@ -113,6 +114,8 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 #babyz-house { --bar-height:22px; position:relative; box-sizing:border-box;
   width:min(calc(var(--room-width) + 4px), 100vw); max-width:none; margin:0 auto;
   background:ButtonFace; border:2px solid ButtonShadow; border-top:0 }
+#babyz-house[data-toolbar-hidden] { --bar-height:0px }
+#babyz-house[data-toolbar-hidden] #house-toolbar { display:none !important }
 #babyz-house:has(#house-car-controls:not([hidden])) { --car-height:2.5rem }
 #babyz-house:not([data-original]):has(#house-car-controls:not([hidden])) { min-width:min(18rem, 100vw) }
 #babyz-house:not([data-original]) .room-viewport { max-width:var(--room-width); margin-inline:auto }
@@ -142,6 +145,13 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
     box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px ButtonFace }
   #house-toolbar #house-right-tap[aria-pressed=true] { background:#0a246a; color:#fff;
     box-shadow:inset 1px 1px #404040, inset -1px -1px #fff }
+}
+@media (max-width: 560px) {
+  #house-toolbar { font-size:11px !important }
+  #house-toolbar nav button { padding:2px 4px !important }
+  #house-toolbar > button[data-port-command] { width:20px !important; min-width:20px !important }
+  #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:2px !important }
+  #house-toolbar #house-right-tap { margin-left:2px; padding:0 4px }
 }
 .house-room > p:first-child { display:none }
 .house-menu { box-sizing:border-box; position:fixed; margin:0; padding:2px; min-width:180px;
@@ -237,8 +247,19 @@ dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-acti
 .babyz-classic-menu button:disabled { color:#808080 !important; text-shadow:1px 1px #fff }
 .babyz-classic-menu hr { border:0; height:2px; margin:3px 2px; border-top:1px solid #808080; border-bottom:1px solid #fff }
 @media (max-width:1055px) {
-  .house-menu > button { min-height:44px }
+  html:not([data-reframed-desktop=true]) .house-menu > button { min-height:44px }
 }
+html[data-reframed-desktop=true], html[data-reframed-desktop=true] body {
+  min-height:100dvh; background:#202020 }
+html[data-reframed-desktop=true] body {
+  display:flex; flex-direction:column; justify-content:center; overflow:hidden }
+html[data-reframed-desktop=true] #babyz-house {
+  --room-width:min(100vw, calc((100dvh - var(--bar-height) - var(--car-height, 0px)) * var(--room-w, 1024) / var(--room-h, 768))) !important;
+  width:min(var(--room-width), 100vw); border:0 }
+html[data-reframed-desktop=true] #babyz-house[data-original] {
+  width:min(var(--native-width), 100vw) }
+html[data-reframed-desktop=true] #babyz-house[data-original] .room-viewport {
+  max-height:calc(100dvh - 2 * var(--bar-height) - var(--car-height, 0px)) }
 @media (max-width:540px) {
   #house-toolbar nav button { padding:2px 3px !important; font-size:11px !important; letter-spacing:-.02em }
   #house-toolbar > button[data-port-command] { width:20px; min-width:20px }
@@ -670,6 +691,11 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     chest, chest_sounds = chest_view(game_dir, colors, width, height, language)
     if chest:
         sounds["chest"] = chest_sounds
+        petz_case, petz_case_audio = petz_case_view(game_dir, language)
+        if petz_case_audio:
+            sounds["petzCase"] = petz_case_audio
+    else:
+        petz_case = ""
     frame_model = ""
     if hosted and (game_dir / "Resource/Toyz/Red Picture Frame.toy").is_file():
         frame = movable_toy_view(game_dir, width, height, colors, "Red Picture Frame", instance="-camera",
@@ -760,15 +786,20 @@ You can get toys back from the supply closets.</p></div>
               f'<h2 id="house-speech-title">Speak to Baby</h2>{VOICE_LINE}'
               '<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>'
               if voice else "")
+    tools = '<button type="button" popovertarget="house-tools-menu">Tools</button>' if petz_case else ""
+    tools_menu = ("""<div popover id="house-tools-menu" class="house-menu" role="menu" aria-label="Tools">
+<button type="button" id="house-toy-case-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-toy-case">Toy Case...</button>
+</div>""" if petz_case else "")
     if hosted and stock_house:
         pose_view = hosted_stock_pose_view(pose_view)
     destinations = "".join(f'<button type="button" role="menuitem" data-go-to="{part.room}">{part.room}</button>' for part in order)
-    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
+    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-w:{width}; --room-h:{height}; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
 <header id="house-toolbar"><nav aria-label="Game">
 <button type="button" popovertarget="house-files">File</button>
 <button type="button" popovertarget="house-settings">Options</button>
 <button type="button" popovertarget="house-goto">Go To</button>
-{babies}{speak}<button type="button" popovertarget="house-web-menu">Web</button>
+{babies}{speak}{tools}
+<button type="button" popovertarget="house-web-menu">Web</button>
 <button type="button" popovertarget="house-help-menu">Help</button>
 </nav><h1 id="house-room" class="house-sr-only">{FIRST_ROOM}</h1>
 <button type="button" id="house-right-tap" aria-pressed="false" title="Lift a baby, change a picture or replay a record on the next tap">Right tap</button>
@@ -782,7 +813,8 @@ You can get toys back from the supply closets.</p></div>
 <button type="button" id="house-cleanup-button" role="menuitem" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz...</button>
 </div>
 <nav popover id="house-goto" class="house-menu" role="menu" aria-label="Go To">{destinations}</nav>
-{babies_menu}{speech_menu}<div popover id="house-web-menu" class="house-menu" role="menu" aria-label="Web"></div>
+{babies_menu}{speech_menu}{tools_menu}
+<div popover id="house-web-menu" class="house-menu" role="menu" aria-label="Web"></div>
 <div popover id="house-help-menu" class="house-menu" role="menu" aria-label="Help">
 <button type="button" id="house-help-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-help">Babyz Help...</button>
 <button type="button" id="house-welcome-open" role="menuitem" aria-haspopup="dialog" aria-controls="babyz-welcome-dialog" hidden>Welcome...</button>
@@ -801,7 +833,7 @@ You can get toys back from the supply closets.</p></div>
 {named}<output id="house-cleanup-status" class="house-sr-only" aria-live="polite"></output>
 {storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {help_panels}<div id="house-internal-state" hidden aria-hidden="true">{care}<output id="baby-touch" aria-live="polite"></output></div>
-{frame_model}{chest}{controls}{pose_view}</main>"""
+{frame_model}{chest}{petz_case}{controls}{pose_view}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
     data += movable_dolls(game_dir, colors, {name for part in order for name in part.dolls})
     lines = "\n".join(part.lines for part in order if part.lines)
@@ -823,6 +855,8 @@ document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.
 document.addEventListener("babyz-camera-shutter", () => playFoley(houseSounds.camera, "shutter", 0));
 document.addEventListener("babyz-chest-sound", event =>
   playFoley(houseSounds.chest?.[event.detail.name] ?? {{}}, event.detail.sound, event.detail.index));
+document.addEventListener("babyz-petz-case-sound", event =>
+  playFoley(houseSounds.petzCase?.[event.detail.bank] ?? {{}}, event.detail.sound, event.detail.index));
 document.addEventListener("babyz-crib-intercom", event =>
   playFoley(houseSounds.intercom, event.detail.sound, event.detail.index));
 document.addEventListener("babyz-petting-sound", event =>

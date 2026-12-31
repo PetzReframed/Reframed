@@ -162,8 +162,8 @@ class RecordPlayerTests(unittest.TestCase):
             "groups": {"resting": [0], "grabbed": [1], "dropped": [2, 3]}, "holdMagic": [300, 310]})
         self.assertEqual(data["needle"], {"resting": [[0, 493, 404]], "playing": [[1, 493, 404], [2, 492, 404]],
                                           "grabbed": [[3, 494, 403]], "dropped": [[4, 495, 402], [5, 493, 403]]})
-        self.assertEqual((data["cabinet"], data["slots"][0], data["slots"][19], data["columns"], data["scroll"]),
-                         ([226, 0, 402, 205], [276, 10, 287, 85], [375, 100, 386, 182], 10, 0))
+        self.assertEqual((data["cabinet"], data["mask"], data["slots"][0], data["slots"][19], data["columns"], data["scroll"]),
+                         ([226, 0, 402, 205], [10, 0, 12, 6], [276, 10, 287, 85], [375, 100, 386, 182], 10, 0))
         # Three songs fill one row of ten, less the second row shown: the cabinet's buttons cannot move it.
         self.assertEqual(data["limit"], 0)
         self.assertEqual((data["player"], data["holdMagic"], data["colors"]), (list(PLAYER_RECT), [300, 300], 20))
@@ -175,6 +175,9 @@ class RecordPlayerTests(unittest.TestCase):
                                         *(f"record-away-{color}" for color in range(20)),
                                         *(f"record-player-{index}" for index in range(4)),
                                         *(f"record-needle-{index}" for index in range(6))])
+        self.assertIn('data-record-closet-mask="" pointer-events="none"', layer)
+        self.assertLess(layer.index("data-cabinet-records="), layer.index("data-record-closet-mask="))
+        self.assertLess(layer.index("data-record-closet-mask="), layer.index("data-record-player="))
         self.assertIn('<g id="record-player" data-record-player="" data-toy-kind="record-player" '
                       'data-toy-size="100" data-toy-class="10062" ', layer)
         self.assertIn('data-draw-rect="405,409,485,469" pointer-events="all" '
@@ -193,8 +196,11 @@ class RecordPlayerTests(unittest.TestCase):
                           for index, file in enumerate(CABINET_ORDER)])
         self.assertEqual(layer.count('data-toy-class="10063" data-toy-adjectives="6,-1,48,-1,-1,-1,5,8,100,50,50,'),
                          len(CABINET_ORDER))
-        self.assertTrue(layer.endswith('<g data-needle="" transform="translate(493 404)">'
-                                       '<use href="#record-needle-0"/></g></svg>'))
+        self.assertIn('<g data-needle="" transform="translate(493 404)">'
+                      '<use href="#record-needle-0"/></g></svg>', layer)
+        self.assertIn('id="family-room-records-search"', layer)
+        self.assertIn('data-closet-search="family-room-records"', layer)
+        self.assertIn('data-closet-search-empty="family-room-records-search"', layer)
         # The sounds: a record's pickups and drops, the player's two scratches and the case's slot 1.
         sounds = json.loads(re.search(r'<script type="application/json" id="record-audio">(.*?)</script>', scripts)[1])
         self.assertEqual({bank: {key: value for key, value in sounds[bank].items() if key != "clips"}

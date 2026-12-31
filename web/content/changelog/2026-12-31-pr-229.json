@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Simplified the Playroom toy closet in Babyz Reframed to keep only the combined Surprise gift box on the shelves while still letting you pull off the lid, hide toys inside, close it again and put loose lids back."
+    },
+    {
+      "type": "add",
+      "message": "Added mouse-wheel scrolling to every open closet and storage in Babyz Reframed, plus recessed search strips on the Playroom toy closet, Clothes Closet (with a clothing category filter), open Kitchen food closet, Attic storage closet and Family Room record cabinet."
+    }
+  ]
+}

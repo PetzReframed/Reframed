@@ -78,7 +78,11 @@ export function bindRecords(doc, clock = globalThis) {
   const roomOf = item => item.node.closest(".scene");
   const timersOf = item => roomOf(item).babyzTimers ?? clock;
   const data = JSON.parse(source.textContent);
-  const {rects, groups, onPlayer, needle, cabinet, slots, columns, scroll, limit, player, holdMagic} = data;
+  const {rects, groups, onPlayer, needle, cabinet, mask, slots, columns, scroll, limit, player, holdMagic} = data;
+  const cabinetButtons = Array.from(svg.querySelectorAll("[data-closet-button]"),
+    node => (node.dataset.hit ?? "").split(",").map(Number)).filter(rect => rect.length === 4);
+  const coveredByCabinetMask = point =>
+    Boolean((mask && inside(mask, point)) || cabinetButtons.some(rect => inside(rect, point)));
   const files = data.songs.map(song => song.file);
   function readCustom() {
     try {
@@ -168,15 +172,25 @@ export function bindRecords(doc, clock = globalThis) {
   // SpriteRecordCloset::RunClicks sets the taken slot's count to 14, and SpriteCloset::RunAlways plays the case sound
   // for a slot whose count is 1 (VA 0x660cd4). The cabinet starts at the middle of its positions
   // (SpriteRecordCloset::LoadToyzData, VA 0x675cce).
+  const songName = record => record.file.replace(/\.midi?$/i, "");
+  let filterPredicate = null, visibleRecords = null;
+  function shownRecords() {
+    return visibleRecords ?? records;
+  }
+  function applyRecordFilter(predicate) {
+    filterPredicate = predicate;
+    visibleRecords = predicate ? records.filter(record => predicate({name: songName(record)})) : null;
+    return visibleRecords ? visibleRecords.length : records.length;
+  }
   function cabinetRange() {
     if (!custom.size) return {limit: limit ?? 0, position: scroll};
     const steps = Math.max(0, Math.ceil(records.length / columns) - slots.length / columns + 1);
     return {limit: steps, position: Math.trunc(steps / 2)};
   }
   const closet = bindCloset(doc, svg, {
-    slots, columns, ...cabinetRange(), isOpen: () => !section?.hidden, refresh: () => refreshCabinet(),
-    refill: () => dispatch("babyz-record-cabinet")}, clock);
-  const songAt = slot => records[closet.entryAt(slot)];
+    slots, columns, ...cabinetRange(), area: cabinet, isOpen: () => !section?.hidden, refresh: () => refreshCabinet(),
+    refill: () => dispatch("babyz-record-cabinet"), filter: applyRecordFilter}, clock);
+  const songAt = slot => shownRecords()[closet.entryAt(slot)];
   const playerNode = svg.querySelector("[data-record-player]"), needleNode = svg.querySelector("[data-needle]");
   const body = {node: playerNode, use: playerNode.querySelector("use"), frame: data.body.groups.resting[0],
                 where: "floor", timer: null, at: null};
@@ -259,7 +273,7 @@ export function bindRecords(doc, clock = globalThis) {
       if (section.hidden || event.buttons || event.pointerType === "touch" || home.dataset.heldToy ||
           event.target.closest?.("input,button,.movable-toy,[data-record-layer]")) return leaveSlot();
       const point = roomPoint(event, home);
-      const slot = point && inside(cabinet, point) ? closet.claim(point) : -1;
+      const slot = point && inside(cabinet, point) && !coveredByCabinetMask(point) ? closet.claim(point) : -1;
       if (slot < 0 || home.querySelector('[data-held="true"]')) return leaveSlot();
       overSlot = slot;
       nameSong(available(slot) ? songAt(slot) : null);
@@ -1014,7 +1028,7 @@ export function bindRecords(doc, clock = globalThis) {
       grab(record, event, point, record.where);
       return;
     }
-    if (button !== 0 || scene !== home || !inside(cabinet, point)) return;
+    if (button !== 0 || scene !== home || !inside(cabinet, point) || coveredByCabinetMask(point)) return;
     const slot = slots.findIndex((rect, index) => inside(rect, point) && available(index));
     if (slot < 0) return;
     const record = takeDisc(songAt(slot).file, true);
@@ -1104,7 +1118,12 @@ export function bindRecords(doc, clock = globalThis) {
     const range = cabinetRange();
     closet.limit = range.limit;
     closet.start = range.position;
-    closet.reset();
+    if (filterPredicate) {
+      closet.updateFilterCount(applyRecordFilter(filterPredicate));
+      refreshCabinet();
+    } else {
+      closet.reset();
+    }
     closet.resume();
     if (persist && removed.size) removeSavedDiscs(removed);
   }

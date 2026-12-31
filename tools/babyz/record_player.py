@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile
-from tools.babyz.closet import Closet, closet_buttons, closet_sounds, scroll_limit
+from tools.babyz.closet import Closet, closet_buttons, closet_search_bar, closet_sounds, scroll_limit
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of
 from tools.babyz.nursery_browser import PLASTIC_DROP, PLASTIC_PICKUP, filmstrip_group, sound_bank, toy_banner, toy_class_setting
 from tools.babyz.nursery_preview import named_frame
@@ -166,6 +166,13 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
     corner = (point[0] + NEEDLE_CORNER[0], point[1] + NEEDLE_CORNER[1])
     needles = frames_of(player, NEEDLE_FILMSTRIP)
     needle_groups = group_indices(needles, NEEDLE_FILMSTRIP, NEEDLE_GROUPS)
+    mask_image = ""
+    mask_rect = None
+    if any(resource.kind == "FLH" and resource.name == "RECORD_CLOSET_MASK" for resource in room.resources):
+        mask_frames = frames_of(room, "RECORD_CLOSET_MASK")
+        mask_frame = mask_frames[named_frame(mask_frames, "RECORD_CLOSET_MASK", "Mask")]
+        mask_rect = list(bounds(mask_frame))
+        mask_image = frame_image(mask_frame, colors, 'data-record-closet-mask="" pointer-events="none"')
     data = {
         "rects": {index: [first[index]["left"], first[index]["top"], first[index]["width"], first[index]["height"]]
                   for index in shown},
@@ -177,7 +184,9 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
                      for group, indices in on_player.items()},
         "needle": {group: [[index, corner[0] - needles[index]["right"], corner[1] - needles[index]["top"]]
                            for index in indices] for group, indices in needle_groups.items()},
-        "cabinet": list(bounds(area)), "slots": [list(rect) for rect in slots], "columns": COLUMNS,
+        "cabinet": list(bounds(area)),
+        **({"mask": mask_rect} if mask_rect is not None else {}),
+        "slots": [list(rect) for rect in slots], "columns": COLUMNS,
         "scroll": scroll_step(len(files)), "limit": scroll_limit(len(files), CABINET_CLOSET),
         "player": list(player_rect), "holdMagic": list(HOLD_MAGIC),
         "colors": len(COLORS), "songs": [{"file": file, "banner": banner(file)} for file in files]}
@@ -214,14 +223,14 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
     values = {**disc, 2: 47, 21: 50, 22: 0, 38: 0}
     adjectives = ",".join(str(values.get(i, -1)) for i in range(39))
     layer = (f'<svg class="closet-contents" id="family-room-records" viewBox="0 0 {width} {height}">'
-             f'<defs>{library}</defs><g data-cabinet-records="">{cabinet_records}</g>'
+             f'<defs>{library}</defs><g data-cabinet-records="">{cabinet_records}</g>{mask_image}'
              f'<g id="record-player" data-record-player="" data-toy-kind="record-player" '
              f'data-toy-size="{values[8]}"{toy_class_setting(player)}{toy_banner(player)} data-toy-adjectives="{adjectives}" '
              f'data-draw-rect="{left},{top},{right},{bottom}" pointer-events="all" '
              f'cursor="grab" transform="translate({body_x} {body_y})"><use href="#record-player-{resting_body}"/></g>'
              f'<g data-records="">{loose}</g>'
              f'<g data-needle="" transform="translate({dx} {dy})"><use href="#record-needle-{resting_needle}"/></g>'
-             f'{closet_buttons(room, colors, CABINET_CLOSET)}</svg>')
+             f'{closet_buttons(room, colors, CABINET_CLOSET)}</svg>{closet_search_bar("Family Room")}')
     resources = game_dir / "Resource"
     listing, waves = resources / "BabyzRez.dll", resources / "BabyzSnd.dll"
     shared = listing.is_file() and waves.is_file()

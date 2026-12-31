@@ -139,6 +139,7 @@ The [container check](../../.github/workflows/game-container.yml) builds from th
 
 | Bug | Summary |
 | --- | --- |
+| [The desktop app framed the house with web-page margins](bugs/port/desktop-window-web-margins.md) | Open the Babyz desktop window at `1024 × 790` and fit the menu bar and `4:3` room on `#202020` without web padding or card borders. |
 | [An incomplete Babyz card could replace the wrong part of the chooser](bugs/port/chooser-card-markers.md) | The server leaves the chooser unchanged when the Babyz card markers are missing, repeated or reversed. |
 | [A house replacement could break the running game](bugs/port/house-replacement.md) | If a prepared file changes while the server is running, the browser can still load the version verified at startup. |
 | [Back Up could fail in a tab left open across updates](bugs/port/long-running-backup.md) | The hosted house loads the ZIP tools on entry so an older tab can still back up a household. |

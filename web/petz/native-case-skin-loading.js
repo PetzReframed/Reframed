@@ -1,4 +1,4 @@
-import {caseBadgeFrames,caseCameraFrames,caseToolbarOpenings} from './native-case-control-colors.js';
+import {CASE_TOOLBAR_WIDTHS,NATIVE_CASE_SKIN_CROPS,caseBadgeFrames,caseCameraFrames,caseToolbarOpenings} from '../shared/browser-case-colors.js';
 import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
@@ -8,59 +8,10 @@ import {createNativeStackDestruction} from './native-stack-destruction.js';
 import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
 import {createNativeCaseSkinFrames} from './native-case-skin-frames.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-//438790..4391d2: Case skin loader. Every crop below is an original438540 call.
-export const NATIVE_CASE_SKIN_CROPS=Object.freeze([
- Object.freeze(["SizeAA", 26, 324, 156, 554, 26, 324, 1]),
- Object.freeze(["SizeBA", 275, 64, 582, 296, 275, 64, 1]),
- Object.freeze(["SizeCA", 603, 325, 748, 378, 645, 297, 1]),
- Object.freeze(["SizeAB", 26, 324, 156, 554, 26, 324, 1]),
- Object.freeze(["SizeBB", 275, 64, 582, 296, 275, 64, 1]),
- Object.freeze(["SizeCB", 603, 325, 748, 378, 645, 297, 1]),
- Object.freeze(["ButtA", 296, 133, 381, 155, 276, 64, 0]),
- Object.freeze(["ButtA", 47, 393, 132, 415, 27, 324, 2]),
- Object.freeze(["ButtA", 318, 156, 381, 178, 276, 87, 2]),
- Object.freeze(["ButtA", 69, 416, 132, 438, 27, 347, 3]),
- Object.freeze(["ButtB", 296, 133, 381, 155, 276, 42, 0]),
- Object.freeze(["ButtB", 47, 393, 132, 415, 27, 302, 2]),
- Object.freeze(["ButtB", 318, 156, 381, 178, 276, 64, 2]),
- Object.freeze(["ButtB", 69, 416, 132, 438, 27, 324, 3]),
- Object.freeze(["ButtC", 686, 340, 711, 363, 646, 297, 0]),
- Object.freeze(["ButtC", 511, 512, 535, 535, 471, 470, 3]),
- Object.freeze(["ButtD", 296, 109, 341, 132, 276, 64, 0]),
- Object.freeze(["ButtD", 47, 369, 92, 392, 27, 323, 3]),
- Object.freeze(["ButtD2", 296, 109, 341, 131, 303, 66, 0]),
- Object.freeze(["ButtD2", 47, 369, 92, 392, 55, 325, 3]),
- Object.freeze(["ButtE", 344, 389, 363, 412, 257, 344, 0]),
- Object.freeze(["ButtE", 113, 369, 132, 392, 27, 325, 2]),
- Object.freeze(["ButtE", 362, 109, 381, 132, 276, 64, 2]),
- Object.freeze(["ButtE", 511, 480, 530, 503, 425, 435, 3]),
- Object.freeze(["ButtF", 712, 339, 731, 362, 646, 297, 0]),
- Object.freeze(["ButtF", 511, 542, 530, 565, 445, 497, 2]),
- Object.freeze(["ButtF", 342, 109, 361, 132, 276, 64, 2]),
- Object.freeze(["ButtF", 93, 368, 112, 392, 27, 323, 3]),
- Object.freeze(["ToyzA", 397, 107, 549, 271, 272, 57, 1]),
- Object.freeze(["Scroll_Cursor", 344, 424, 363, 435, 144, 211, 0]),
- Object.freeze(["Scroll_Cursor", 511, 424, 530, 436, 311, 211, 3]),
- Object.freeze(["ButtIconA", 296, 156, 318, 178, 276, 87, 0]),
- Object.freeze(["ButtIconA", 47, 416, 68, 438, 27, 347, 2]),
- Object.freeze(["ButtIconA", 344, 448, 364, 470, 324, 379, 2]),
- Object.freeze(["ButtIconA", 511, 448, 532, 470, 491, 379, 2]),
- Object.freeze(["ButtIconA", 212, 438, 232, 460, 192, 369, 2]),
- Object.freeze(["ButtIconA", 240, 438, 261, 460, 220, 369, 2]),
- Object.freeze(["ButtIconA", 212, 466, 232, 488, 192, 397, 2]),
- Object.freeze(["ButtIconA", 240, 466, 261, 488, 220, 397, 3]),
- Object.freeze(["ButtIconB", 296, 156, 318, 178, 276, 64, 0]),
- Object.freeze(["ButtIconB", 47, 416, 68, 438, 27, 324, 2]),
- Object.freeze(["ButtIconB", 344, 448, 364, 470, 324, 356, 2]),
- Object.freeze(["ButtIconB", 511, 448, 532, 470, 491, 356, 2]),
- Object.freeze(["ButtIconB", 212, 438, 232, 460, 192, 346, 2]),
- Object.freeze(["ButtIconB", 240, 438, 261, 460, 220, 346, 2]),
- Object.freeze(["ButtIconB", 212, 466, 232, 488, 192, 374, 2]),
- Object.freeze(["ButtIconB", 240, 466, 261, 488, 220, 374, 3]),
-]);
+export {NATIVE_CASE_SKIN_CROPS};
 // The template reserves 85 pixels for the expanded toolbar. Trim the side
 // padding of its four cells once, retaining the untrimmed tiny-case frames.
-const toolbarWidths={ButtD:39,ButtC:23,ButtF:12,ButtE:11};
+const toolbarWidths=CASE_TOOLBAR_WIDTHS;
 function appendFittedToolbar(frames,strip){
  for(const [name,left,top,right,bottom,anchorX,anchorY,mode] of NATIVE_CASE_SKIN_CROPS){
   const width=toolbarWidths[name];if(!width)continue;

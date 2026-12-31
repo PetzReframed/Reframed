@@ -217,6 +217,13 @@ class HostedNurseryTests(unittest.TestCase):
         self.assertIn("border:0; box-sizing:border-box", START_PAGE_STYLE)
         self.assertNotIn("border:2px solid #808080", START_PAGE_STYLE)
         self.assertIn("background:ButtonFace; border:2px solid ButtonShadow; border-top:0", HOUSE_STYLE)
+        self.assertIn("html[data-reframed-desktop=true], html[data-reframed-desktop=true] body", START_PAGE_STYLE)
+        self.assertIn("html[data-reframed-desktop=true] #babyz-start-host [data-game-view]", START_PAGE_STYLE)
+        self.assertIn("html:not([data-reframed-desktop=true]) #babyz-start-host .house-menu > button { min-height:44px }",
+                      START_PAGE_STYLE)
+        self.assertIn("html[data-reframed-desktop=true] #babyz-house {", HOUSE_STYLE)
+        self.assertIn("width:min(var(--room-width), 100vw); border:0", HOUSE_STYLE)
+        self.assertIn("html:not([data-reframed-desktop=true]) .house-menu > button { min-height:44px }", HOUSE_STYLE)
 
     def test_start_page_splits_the_house_into_a_lightweight_shell_and_compressed_payload(self):
         from server.shared.babyz_house import HOUSE_MARKER, load_stock_house, referenced_assets

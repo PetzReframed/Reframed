@@ -7,6 +7,11 @@ import test from "node:test";
 import {song} from "./midi-fixture.mjs";
 import {addRecord, readRecordLibrary, RECORDS_KEY} from "../../web/babyz/record-library.mjs";
 import {BABYZ_BACKUP_FORMAT, BABYZ_BACKUP_LIMITS, exportBabyzBackup, restoreBabyzBackup, restoreRoomToys} from "../../web/babyz/backup.mjs";
+import {babyzCaseSkinStore, NATIVE_SKIN_BMP_BYTES} from "../../web/babyz/case-skins.mjs";
+import {babyzTextureStore} from "../../web/babyz/textures.mjs";
+import {createBrowserPictureKeeper} from "../../web/shared/browser-picture-keep.js";
+import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
+import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
 import {keepBook} from "../../web/babyz/book-plan.mjs";
 import {ADOPTION_PREFIX, BABYZ_ROOMS, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, IMPORT_PREFIX, babyzBabyKey,
   babyzEntries, babyzFavoriteFoodKey, babyzRelationsKey, houseBabies, houseBaby, housePlaymates, keepBaby, readMeetings, resetBabyzStorage}
@@ -809,3 +814,143 @@ test("room restore never reads an arbitrary module or writes over a changed room
   await assert.rejects(restoreRoomToys({doc, storage, confirm, file: roomFile("Nursery", rattle, rattle)}), /storage/i);
   assert.equal(storage.length, 0);
 });
+
+function skinDatabases() {
+  const databases = new Map();
+  return {
+    open(name, version) {
+      const model = databases.get(name) ?? sharedIndexedDB(), inner = model.indexedDB("tab").open(name, version);
+      let aborted = false;
+      const outer = {transaction: {abort() { aborted = true; }}};
+      inner.onupgradeneeded = event => {
+        outer.result = inner.result;
+        outer.onupgradeneeded?.(event);
+      };
+      inner.onsuccess = () => {
+        if (aborted) {
+          outer.error = new DOMException("The upgrade was aborted.", "AbortError");
+          outer.onerror?.({preventDefault() {}});
+          return;
+        }
+        databases.set(name, model);
+        outer.result = inner.result;
+        outer.onsuccess?.();
+      };
+      return outer;
+    },
+  };
+}
+
+function makeSkinBmp(seed = 1) {
+  const bytes = new Uint8Array(NATIVE_SKIN_BMP_BYTES);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0, 0x4d42, true);
+  view.setUint32(2, bytes.length, true);
+  view.setUint32(10, 54, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, 800, true);
+  view.setInt32(22, 600, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 24, true);
+  for (let i = 54; i < bytes.length; i++) bytes[i] = (i * seed) & 255;
+  return bytes;
+}
+
+function makeTextureBmp() {
+  const bytes = new Uint8Array(54 + 1024 + 16);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0, 0x4d42, true);
+  view.setUint32(2, bytes.length, true);
+  view.setUint32(10, 54 + 1024, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, 4, true);
+  view.setInt32(22, 4, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 8, true);
+  for (let i = 0; i < 16; i++) bytes[54 + 1024 + i] = i + 10;
+  return bytes;
+}
+
+test("household Back Up and Restore round-trip custom Case skins alongside textures and refuse malformed skin entries",
+  async () => {
+    await loadBrowserPictureJxl({encoder: true});
+    const keeper = createBrowserPictureKeeper({Worker: null, quiet: 0});
+    const load = async name => name === "browser-picture-keep.js"
+      ? {browserPictureKeeper: () => keeper}
+      : import("../../web/shared/" + name);
+
+    const {save, id, storage} = await household();
+    const members = await unzip((await exportBabyzBackup({storage})).file);
+    const manifest = parsed(members["backup.json"]);
+    const baby = `Babyz/Babies/${id}.baby`;
+    const rest = {[baby]: members[baby], [SETTINGS]: members[SETTINGS]};
+    const validSkin = makeSkinBmp(3);
+    const skinDigest = await sha256(validSkin);
+    const skinEntry = {id: skinDigest, path: "Skinz\\Meadow.bmp", size: validSkin.length, ctime: 10, mtime: 20};
+
+    const badCases = [
+      [archive({...manifest, skins: []}, rest), "Skin backup has missing or malformed entries."],
+      [archive({...manifest, skins: [{...skinEntry, path: "Textures\\Meadow.bmp"}]},
+        {...rest, "Babyz/Skinz/Meadow.bmp": validSkin}), "Skin backup has missing or malformed entries."],
+      [archive({...manifest, skins: [{...skinEntry, size: 100}]},
+        {...rest, "Babyz/Skinz/Meadow.bmp": new Uint8Array(100)}), "Skin backup has missing or malformed entries."],
+      [archive({...manifest, skins: [skinEntry]}, rest), "Player backup files do not match its backup.json list."],
+      [archive({...manifest, skins: [skinEntry]}, {...rest, "Babyz/Skinz/Meadow.bmp": validSkin}),
+        "This backup has Case skins, which this page cannot keep. Open the page from the game's server, then restore again."],
+    ];
+    const before = [...storage.values];
+    for (const [badFile, message] of badCases) {
+      await assert.rejects(restoreBabyzBackup({file: badFile, storage}), {message});
+      assert.deepEqual([...storage.values], before);
+    }
+
+    const srcDb = skinDatabases();
+    const srcTextures = babyzTextureStore({indexedDB: srcDb, keeper, load});
+    const srcSkins = babyzCaseSkinStore({indexedDB: srcDb, keeper, load});
+    const texBytes = makeTextureBmp();
+    const actBytes = new Uint8Array(768);
+    for (let i = 0; i < 256; i++) {
+      actBytes[i * 3] = i;
+      actBytes[i * 3 + 1] = 255 - i;
+      actBytes[i * 3 + 2] = (i * 3) & 255;
+    }
+    await srcTextures.putFiles([{name: "quilt_tile.bmp", bytes: texBytes}], {time: 100});
+    await srcTextures.putPalettes([{name: "sunny.act", bytes: actBytes}], {time: 110});
+    await srcSkins.putSkin({name: "Meadow.bmp", bytes: validSkin, time: 120});
+    storage.setItem("babyz:petz-case-enabled", "true");
+    storage.setItem("babyz:petz-case-skin", "custom:meadow.bmp");
+
+    const exported = await exportBabyzBackup({storage, textures: srcTextures, skins: srcSkins});
+    assert.equal(exported.textures, 1);
+    assert.equal(exported.palettes, 1);
+    assert.equal(exported.skins, 1);
+    const unzipped = await unzip(exported.file);
+    assert.deepEqual(unzipped["Babyz/Skinz/Meadow.bmp"], validSkin);
+    assert.deepEqual(unzipped["Babyz/Textures/quilt_tile.bmp"], texBytes);
+    assert.equal(JSON.parse(new TextDecoder().decode(unzipped["Babyz/Palettes/sunny.palette.json"])).format,
+      "reframed-palette-v1");
+
+    const dstStorage = memoryStorage(OTHERS);
+    const dstDb = skinDatabases();
+    const dstTextures = babyzTextureStore({indexedDB: dstDb, keeper, load});
+    const dstSkins = babyzCaseSkinStore({indexedDB: dstDb, keeper, load});
+    const counts = await restoreBabyzBackup({
+      file: exported.file,
+      storage: dstStorage,
+      textures: dstTextures,
+      skins: dstSkins,
+    });
+    assert.equal(counts.textures, 1);
+    assert.equal(counts.palettes, 1);
+    assert.equal(counts.skins, 1);
+    assert.equal(dstStorage.getItem("babyz:petz-case-enabled"), "true");
+    assert.equal(dstStorage.getItem("babyz:petz-case-skin"), "custom:meadow.bmp");
+    const restoredSkin = await dstSkins.readSkin("Meadow.bmp");
+    assert.deepEqual(restoredSkin.bytes, validSkin);
+    const restoredTexMap = await dstTextures.loadMap();
+    assert.deepEqual(restoredTexMap.get("QUILT_TILE"), texBytes);
+    const restoredPalMap = await dstTextures.loadPalettesMap();
+    assert.equal(restoredPalMap.get("SUNNY")?.name, "sunny.palette.json");
+    for (const [key, value] of OTHERS) assert.equal(dstStorage.getItem(key), value);
+    void save;
+  });

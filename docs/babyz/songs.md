@@ -144,7 +144,7 @@ The renderer always starts with the Reframed scores, even if `BABYZ_GAME_DIR` is
 
 ## The prepared Family Room
 
-Add `--songs <folder>`, the folder the songs were rendered into, to the room tool's Family Room or to the house tool ([preparing the rooms](prepared-pages.md#prepare-and-open-the-other-rooms)). [`record_player.py`](../../tools/babyz/record_player.py) reads the cabinet's slots, the record, player and needle frames, the sounds and the songs from the installation, and [`records.mjs`](../../web/babyz/records.mjs) plays them in the browser at the pages' nominal 30 ms update. The cabinet counts its slots and scrolls with its Up and Down buttons, (380, 65)–(399, 103), through the [shared closet module](../../web/babyz/closet.mjs), as every category closet does ([the closets](rooms.md#the-closets)). With the fifteen installed songs its limit is 1, so the buttons light and press but do not move it. Without `--songs` the page draws the cabinet without its records and the Record Player at rest ([what the prepared rooms leave out](rooms.md#what-the-prepared-rooms-leave-out)).
+Add `--songs <folder>`, the folder the songs were rendered into, to the room tool's Family Room or to the house tool ([preparing the rooms](prepared-pages.md#prepare-and-open-the-other-rooms)). [`record_player.py`](../../tools/babyz/record_player.py) reads the cabinet's slots, the record, player and needle frames, the sounds and the songs from the installation, and [`records.mjs`](../../web/babyz/records.mjs) plays them in the browser at the pages' nominal 30 ms update. The cabinet counts its slots and scrolls with its Up and Down buttons, (380, 65)–(399, 103), and with the mouse wheel through the [shared closet module](../../web/babyz/closet.mjs), as every category closet does ([the closets](rooms.md#the-closets)). A recessed search strip in the cabinet's bottom sill filters both stock and custom MIDI songs by name without changing their saved colours or scroll position. With the fifteen installed songs its limit is 1, so the buttons light and press but do not move it. Without `--songs` the page draws the cabinet without its records and the Record Player at rest ([what the prepared rooms leave out](rooms.md#what-the-prepared-rooms-leave-out)).
 
 - **The cabinet.** Each slot shows its song's record in the frame and the place that `SpriteRecordCloset::Draw` gives it, with the banner as the slot's tooltip. The page keeps the song table, each song's file and colour in the cabinet's order, under `babyz:Family Room:record-colors` ([Babyz browser storage](storage.md#what-the-browser-keeps)). A kept song keeps its colour, a song no longer installed leaves the table, and a new one takes the rarest colour, a random one among ties, as `FUN_00674a3e` picks it. The songs are listed in name order without regard to case, where the original takes the order in which Windows lists the folder.
 - **Taking a record.** A press on a slot puts a new record of its song in the hand, `GrabbedS` with its point (300, 300) under the pointer, and plays a plastic pickup. After 14 updates the cabinet plays `CaseOpen01.wav`. The slot stays empty while any copy of that song is in the Family Room, on its player or in the travelling chest.
@@ -189,12 +189,13 @@ What the page leaves out:
 - What the flag at shell byte `0x2b` that the music goal tests means.
 - How the timing of the standing dance compares with the running original.
 - How the game decides that it has been bought.
-- Whether the Family Room's mask prop, `Record_Closet_Mask.flm`, draws above the cabinet's records, and which sound, if any, a record makes when it goes on the player.
+- Which sound, if any, a record makes when it goes on the player.
 - Which routine, if any, plays `Record.toy`'s own sound list and its `RECORD_DROP` recording.
 - How close a rendered song sounds to the original's DirectMusic playback.
 
 ## Bugs
 
+- [Record cabinet discs drew over the right frame and scroll arrows](bugs/port/record-cabinet-mask-layer.md)
 - [The record cabinet did not show the song in the banner](bugs/port/record-label.md)
 - [The Record Player and instruments drifted off the house clock](bugs/port/music-clock.md)
 - [Babies could react to a song that never started](bugs/port/silent-record-start.md)

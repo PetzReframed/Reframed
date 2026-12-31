@@ -1,0 +1,7 @@
+# Record cabinet discs drew over the right frame and scroll arrows
+
+In `Family Room.env`, `Record_Closet_Mask` (`Record_Closet_Mask.flm`, `(378, 0)–(401, 183)`) covers the right post of the record cabinet and the resting Up and Down scroll arrows (`(380, 65)–(399, 103)`), masking the right half of the rightmost cabinet slots (`370..391`). [`room_browser.py`](../../../../tools/babyz/room_browser.py) baked `RECORD_CLOSET_MASK` into the static props image below `#family-room-records`, so [`record_player.py`](../../../../tools/babyz/record_player.py) drew `<g data-cabinet-records="">` on top of the cabinet frame and arrows, and [`records.mjs`](../../../../web/babyz/records.mjs) allowed presses inside the masked right edge to take the hidden half of slot 9 or 19.
+
+[`record_player.py`](../../../../tools/babyz/record_player.py) now places `RECORD_CLOSET_MASK` immediately above `<g data-cabinet-records="">` and below the loose discs, turntable and lit or depressed scroll buttons inside `#family-room-records`, and exports its rectangle in `#family-room-record-data`. [`records.mjs`](../../../../web/babyz/records.mjs) ignores cabinet slot hovers and pickups inside the mask rectangle and scroll button hit boxes.
+
+[`test_record_player.py`](../../../../tests/babyz/test_record_player.py) checks the mask layer order and exported mask bounds, and [`records.test.mjs`](../../../../tests/babyz/records.test.mjs) checks that presses on the masked edge leave the covered slot untouched while keeping the exposed part clickable.

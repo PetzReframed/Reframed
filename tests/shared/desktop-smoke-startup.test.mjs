@@ -158,7 +158,15 @@ test('packaged smoke rejects unsuppressed browser context menu', async () => {
   assert.equal(result.measured, false);
 });
 
-async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, gamesHidden = true} = {}) {
+async function runBabyzStartup({
+  resourcesFlag = false,
+  voiceAvailable = true,
+  gamesHidden = true,
+  desktopMarker = true,
+  viewport = [1024, 790],
+  houseBounds = {left: 0, top: 0, width: 1024, height: 790},
+  barHeight = 22,
+} = {}) {
   let start, failure, polls = 0, readyArmed = false;
   const clicks = [];
   let optionsOpen = false, filesOpen = false;
@@ -178,6 +186,8 @@ async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, ga
     click() { clicks.push(name); action?.(); },
   });
   const byId = {
+    'babyz-house': houseBounds ? {getBoundingClientRect: () => houseBounds} : null,
+    'house-toolbar': {getBoundingClientRect: () => ({height: barHeight})},
     'room-entry-pose': {},
     'babyz-back-up': {disabled: false},
     'babyz-local-files-open': {},
@@ -187,6 +197,7 @@ async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, ga
     'babyz-desktop-exit': button('Exit', () => filesOpen),
   };
   const document = {
+    documentElement: {dataset: desktopMarker ? {reframedDesktop: 'true'} : {}},
     body: {dispatchEvent: () => false},
     getElementById: id => byId[id] ?? null,
     querySelector(selector) {
@@ -224,6 +235,7 @@ async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, ga
   }
   runInNewContext(smoke.replace("await import(location.origin + '/shared/browser-i18n.js')", 'fixtureI18n'), {
     window, document, location, fixtureI18n, URL, fetch, performance,
+    innerWidth: viewport[0], innerHeight: viewport[1],
     MouseEvent: class MouseEvent { constructor(type, init) { this.type = type; Object.assign(this, init); } },
     setTimeout(resolve) { if (++polls > 6) throw Error('Unexpected wait'); resolve(); },
   });
@@ -231,9 +243,35 @@ async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, ga
   return {failure, clicks, readyArmed};
 }
 
-test('installed Babyz smoke checks modules, voice, shared i18n, desktop menus and File > Exit', async () => {
+test('installed Babyz smoke checks modules, voice, shared i18n, desktop frame, menus and File > Exit', async () => {
   const result = await runBabyzStartup();
   assert.deepEqual(result, {failure: undefined, clicks: ['Options', 'File', 'Exit'], readyArmed: true});
+});
+
+for (const [name, viewport, values] of [
+  ['native 1024x790', [1024, 790], [0, 0, 1024, 790]],
+  ['wide 1280x800', [1280, 800], [121.33, 0, 1037.33, 800]],
+  ['maximized 1920x1080', [1920, 1080], [254.67, 0, 1410.67, 1080]],
+  ['narrow 800x700', [800, 700], [0, 39, 800, 622]],
+]) test('installed Babyz smoke accepts ' + name + ' desktop frame', async () => {
+  const [left, top, width, height] = values;
+  const result = await runBabyzStartup({viewport, houseBounds: {left, top, width, height}});
+  assert.equal(result.failure, undefined);
+});
+
+for (const [name, overrides, pattern] of [
+  ['missing desktop document marker', {desktopMarker: false}, /Missing Babyz desktop document marker/],
+  ['web-padded 1024x768 box inside 1280x800 window', {
+    viewport: [1280, 800],
+    houseBounds: {left: 128, top: 16, width: 1024, height: 768},
+  }, /Babyz frame does not fit the packaged desktop window/],
+  ['off-center frame', {
+    viewport: [1024, 790],
+    houseBounds: {left: 8, top: 0, width: 1024, height: 790},
+  }, /Babyz frame does not fit the packaged desktop window/],
+]) test('installed Babyz smoke rejects ' + name, async () => {
+  const result = await runBabyzStartup(overrides);
+  assert.match(result.failure, pattern);
 });
 
 test('installed Babyz smoke rejects desktop resources flag, missing voice engine or visible game chooser link', async () => {

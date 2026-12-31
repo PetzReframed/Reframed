@@ -1089,7 +1089,7 @@ const toyRolls = {
   "star-ball": [[9, 40], ...rubberBall], "duo-ball": [[9, 35], ...rubberBall],
   "beach-ball": [[9, 15], [10, 10, 1], [19, 45], [23, 45], [25, 90], [26, 90], [27, 90], [36, 90]],
   rattle: rattleToy, "amoeba-rattle": rattleToy, "polka-dot-rattle": rattleToy,
-  "surprise-box": surpriseToy, "surprise-box-open": surpriseToy, "surprise-lid": surpriseToy,
+  "surprise-box": surpriseToy, "surprise-lid": surpriseToy,
   "toy-car": [[9, 35], [10, 30, 5], [26, 25], [33, 75]],
   "blue-brush": [[9, 55], [10, 29, 5], [19, 15], [23, 15], [24, 15], [26, 15], [30, 90], [32, 90]],
   block: [[9, 35], [10, 28, 5], [19, 90], [23, 15], [24, 35], [26, 35]],
@@ -1553,7 +1553,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const stored = validRect ? saved : {};
     if (traits) {
       // A hidden model is a source of new copies, never a toy in play.
-      const model = !validRect && !isClosetCopy(toy) && (dropper || block || treat || toy.dataset?.closetModel !== undefined);
+      const model = !validRect && !isClosetCopy(toy) && (dropper || block || treat || surpriseLid ||
+        toy.dataset?.closetModel !== undefined);
       return rollToyTraits(traits, stored, model ? () => 0 : draw);
     }
     // A garment's initializer sets friction 40 and draws elasticity 20 to 30 (White Diaper RVA 0x119b-0x11a1,
@@ -4637,7 +4638,7 @@ function drawable(doc, model) {
 
 // A copy of a room's toy under `id`, drawn above it and bound as a toy of its own. A copy of a template's model is
 // drawn above the template.
-function copyToy(model, id, clock, above = model.ownerSVGElement, {bucket, restoring = false} = {}) {
+function copyToy(model, id, clock, above = model.ownerSVGElement, {bucket, restoring = false, startingScene} = {}) {
   const view = model.ownerSVGElement.cloneNode(true), toy = view.querySelector("[role=button]");
   if (stockMotion.has(model)) Object.assign(toy.dataset, stockMotion.get(model));
   // Earlier saves left the model's size on the copy and omitted the size field.
@@ -4674,34 +4675,43 @@ function copyToy(model, id, clock, above = model.ownerSVGElement, {bucket, resto
   if (home) home.append(view);
   else above.after(view);
   toy.dataset.bound = "";
-  bindNurseryToy(toy, clock, bucket?.closest(".scene"));
+  bindNurseryToy(toy, clock, startingScene ?? bucket?.closest(".scene"));
   return toy;
 }
 
 // A closet's slot gives the hand a new toy of a kind the room carries: a copy of the room's own toy of that kind, with
 // an id of its own (babyz/rooms.md#the-closets). It returns whether the room has such a toy.
-// A travelling Medicine Bottle still uses the dropper model from its own cabinet.
-export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis, scene = pointer?.target?.closest?.(".scene")) {
+// When `anywhere` is set (the travelling Petz Reframed Carrying Case), search templates and models across the house
+// and move the new copy directly into `scene`.
+export function takeFromCloset(doc, detail, clock = globalThis,
+  scene = detail?.scene ?? detail?.pointer?.target?.closest?.(".scene")) {
+  const {toy: kind, pointer, anywhere = false} = detail ?? {};
   const selector = `.movable-toy [data-toy-kind="${kind}"]`;
   if (!scene) return false;
-  const template = templates(scene).find(({content, dataset}) => dataset?.cameraFrame === undefined &&
+  let template = templates(scene).find(({content, dataset}) => dataset?.cameraFrame === undefined &&
     content.querySelector(selector));
+  if (!template && anywhere) {
+    template = templates(doc).find(({content, dataset}) => dataset?.cameraFrame === undefined &&
+      content.querySelector(selector));
+  }
   let model = template?.content.querySelector(selector);
   if (!model && doc.getElementById?.("babyz-chest")) {
-    model = Array.from(doc.querySelectorAll(selector)).find(toy =>
-      !isClosetCopy(toy) && (toyHomes.get(toy) ?? toy.closest(".scene")) === scene);
+    const all = Array.from(doc.querySelectorAll(selector)).filter(toy => !isClosetCopy(toy));
+    model = all.find(toy => (toyHomes.get(toy) ?? toy.closest(".scene")) === scene) ??
+      (anywhere ? all[0] : undefined);
   } else if (!model) model = scene.querySelector(selector);
   if (!model || !drawable(doc, model)) return false;
-  giveCopy(doc, model, pointer, clock, template);
+  giveCopy(doc, model, pointer, clock, template, undefined, anywhere ? scene : undefined);
+  if (detail) detail.taken = true;
   return true;
 }
 
 // A new copy of `model`, which the room keeps among its copies: a closet's toy, a box's treat or a garment the tub
 // takes off.
-function keptCopy(doc, model, clock, above, bucket) {
+function keptCopy(doc, model, clock, above, bucket, startingScene) {
   let copy = 1;
   while (doc.getElementById(`${model.id}-closet-${copy}`)) copy++;
-  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above, {bucket});
+  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above, {bucket, startingScene});
   const [room, entry] = toyEntry(toy);
   // A toy that is not saveable, the Medicine Dropper, goes with the visit (savePosition).
   if (toy.dataset.unsaved === undefined) changeMembership(room, clock, kept => kept.copies.push(entry));
@@ -4709,8 +4719,8 @@ function keptCopy(doc, model, clock, above, bucket) {
 }
 
 // The hand takes a new copy of `model`: a closet's toy or a box's treat.
-function giveCopy(doc, model, pointer, clock, above, bucket) {
-  const toy = keptCopy(doc, model, clock, above, bucket);
+function giveCopy(doc, model, pointer, clock, above, bucket, startingScene) {
+  const toy = keptCopy(doc, model, clock, above, bucket, startingScene);
   toy.dispatchEvent(new CustomEvent("babyz-closet-grab", {detail: pointer}));
 }
 
