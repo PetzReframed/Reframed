@@ -12,20 +12,7 @@
 //   NormA ground and the dithered PushA ground of the cat and dog icon sprites.
 // Small binary silhouettes keep the stock Cat/Dog visual weight: clear ears,
 // compact bodies and a readable gap between the feet, without interior shading.
-const PIG16 = [
-  '................', '................', '................', '..........#.....',
-  '.........###....', '....#########...', '..###########...', '.#.###########..',
-  '.###########.##.', '..#############.', '...###########..', '....#########...',
-  '....##....##....', '....##....##....', '................', '................'];
-const BUNNY16 = [
-  '................', '........#..#....', '........##.##...', '........##.##...',
-  '........#####...', '........######..', '........######..', '.......######...',
-  '.....#######....', '....########....', '...#########....', '.###########....',
-  '.###########....', '...###########..', '................', '................'];
-// Keep the same recognizable glyph in the coloured buttons, with enough clear
-// ground around it for both the normal and one-pixel-offset pressed frame.
-const buttonMask=mask=>['...................',...mask.map(row=>'.'+row+'..'),'...................'];
-const PIG19=buttonMask(PIG16),BUNNY19=buttonMask(BUNNY16);
+import {BUNNY16,BUNNY19,PIG16,PIG19} from '../shared/browser-case-colors.js';
 // The standard 16-colour table of the 4-bit species bitmaps (black 0, white 15).
 const VGA16 = [[0,0,0],[191,0,0],[0,191,0],[191,191,0],[0,0,191],[191,0,191],[0,191,191],[192,192,192],
   [128,128,128],[255,0,0],[0,255,0],[255,255,0],[0,0,255],[255,0,255],[0,255,255],[255,255,255]];

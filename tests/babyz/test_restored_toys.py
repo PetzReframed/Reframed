@@ -94,7 +94,11 @@ class RestoredToysTests(unittest.TestCase):
         self.assertEqual(frame["pixels"], bytes([0, 1, 250, TRANSPARENT]))
 
     def test_restored_catalog_mappings_cover_every_playroom_and_kitchen_entry(self):
-        self.assertEqual(len(PLAYROOM_RESTORED), 8)
+        self.assertEqual(len(PLAYROOM_RESTORED), 6)
+        self.assertEqual(dict(PLAYROOM_RESTORED)["Surprise"], "surprise-box")
+        self.assertNotIn("Empty Surprise Box", dict(PLAYROOM_RESTORED))
+        self.assertNotIn("Surprise Lid", dict(PLAYROOM_RESTORED))
+        self.assertEqual(SURPRISE_TOYS, ("Surprise", "Surprise Lid"))
         self.assertEqual(len(KITCHEN_RESTORED), 6)
         self.assertEqual(set(RESTORED_3D_TOYS), set(THUMBNAIL_BOUNDS))
         for name in RESTORED_DOLLS:

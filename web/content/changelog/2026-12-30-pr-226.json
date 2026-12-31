@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Babyz Reframed Options > General Options... now includes Use Petz Reframed Carrying Case to replace the Babyz Toy Chest with the three-size Petz Reframed Carrying Case, complete with Go To, Camera, searchable 3x3 ToyzA grid, Tools > Toy Case... lock controls, right-click Search and Menu Bar toggles, Petz Door Locked, and Pick A Pet previews of your Petz Reframed Adopted Petz (taking Petz out into Babyz rooms is not enabled yet)."
+    },
+    {
+      "type": "add",
+      "message": "Babyz Reframed General Options and File Manager > Skinz now support built-in Case skins (Default, Mythos Case, Travel), custom 800x600 .bmp and .png Case skin uploads included in household Back Up and Restore, and the 3-part Button Colors... picker."
+    }
+  ]
+}

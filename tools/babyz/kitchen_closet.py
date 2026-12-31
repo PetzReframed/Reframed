@@ -5,8 +5,8 @@ which it shares with every category closet (closet.py), and the Spoon, Milk Bott
 from pathlib import Path
 
 from server.petz.assets import PeFile
-from tools.babyz.closet import (CLOSETS, TOY_KINDS, closet_buttons, closet_entries, closet_items, closet_keeps,
-                                closet_sounds, door_sounds)
+from tools.babyz.closet import (CLOSETS, TOY_KINDS, closet_buttons, closet_catalog_script, closet_entries,
+                                closet_items, closet_keeps, closet_search_bar, closet_sounds, door_sounds)
 # The voice words read a module's strings through this module.
 from tools.babyz.closet import module_string  # noqa: F401
 from tools.babyz.closet import slot_rects as closet_slots
@@ -78,7 +78,8 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
     restored = available_restored(game_dir, KITCHEN_RESTORED)
     takes = {TAKEN: TOY_KINDS[TAKEN], "Milk Bottle": "milk-bottle", **CARRIED,
              **{toy: slug(toy) for toy in FOODS}, **dict(restored)}
-    defs, items, limit = closet_items(game_dir, colors, KEY, slots, takes, extra=restored)
+    catalog = []
+    defs, items, limit = closet_items(game_dir, colors, KEY, slots, takes, extra=restored, catalog=catalog)
     keeps = closet_keeps(game_dir, CLOSETS[KEY], area, takes, extra_kinds=[kind for _, kind in restored])
     return (f'{shut}{opened}<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 {width} {height}" '
             f'data-open="false" data-opening="{rect_list([opening])}" data-closing="{rect_list(closing)}" '
@@ -86,7 +87,8 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
             f'{keeps}><defs>{defs}'
             f'<clipPath id="closet-clip"><rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/>'
             f'</clipPath></defs><g data-closet-shown="open" display="none" clip-path="url(#closet-clip)">{items}</g>'
-            f'{closet_buttons(room, colors, CLOSETS[KEY])}</svg>')
+            f'{closet_buttons(room, colors, CLOSETS[KEY])}</svg>'
+            f'{closet_catalog_script(KEY, CLOSETS[KEY].standing, catalog)}{closet_search_bar("Kitchen")}')
 
 
 def closet_script(game_dir: Path, room: PeFile, language: str) -> str:

@@ -100,8 +100,6 @@ PLAYROOM_RESTORED = (
     ("Amoeba Rattle", "amoeba-rattle"),
     ("Polka Dot Rattle", "polka-dot-rattle"),
     ("Surprise", "surprise-box"),
-    ("Empty Surprise Box", "surprise-box-open"),
-    ("Surprise Lid", "surprise-lid"),
 )
 KITCHEN_RESTORED = (
     ("Blue Sippy Cup", "blue-sippy-cup"),
@@ -111,8 +109,8 @@ KITCHEN_RESTORED = (
     ("White Spoon", "white-spoon"),
     ("Wooden Spoon", "wooden-spoon"),
 )
-SURPRISE_TOYS = ("Surprise", "Empty Surprise Box", "Surprise Lid")
-SURPRISE_KINDS = {"Surprise": "surprise-box", "Empty Surprise Box": "surprise-box-open", "Surprise Lid": "surprise-lid"}
+SURPRISE_TOYS = ("Surprise", "Surprise Lid")
+SURPRISE_KINDS = {"Surprise": "surprise-box", "Surprise Lid": "surprise-lid"}
 SURPRISE_BOX_GROUPS = (
     "RestingA", "GrabbedA", "DroppedA", "TakeOutA", "UsedA",
     "RestingB", "GrabbedB", "DroppedB", "TakeOutB", "UsedB",
@@ -121,7 +119,6 @@ SURPRISE_BOX_GROUPS = (
 SURPRISE_LID_GROUPS = ("RestingA", "GrabbedA", "DroppedA", "TakeOutA", "UsedA")
 RESTORED_ADJECTIVES = {
     "Surprise": {2: 41, 6: 0, 7: 8},
-    "Empty Surprise Box": {2: 41, 6: 0, 7: 8},
     "Surprise Lid": {2: 41, 6: 0, 7: 8},
 }
 
@@ -251,8 +248,7 @@ def surprise_away_frames(game_dir: Path, colors: list[str], name: str) -> tuple[
         frames = surprise_frames(module, "PRES_W2_AWAY", colors)
         return frames, named_frame(frames, name, "AwayA")
     frames = surprise_frames(module, "PRES_W1_AWAY", colors)
-    label = "AwayB" if name == "Empty Surprise Box" else "AwayA"
-    return frames, named_frame(frames, name, label)
+    return frames, named_frame(frames, name, "AwayA")
 
 
 def available_restored(game_dir: Path, entries: tuple[tuple[str, str], ...]) -> list[tuple[str, str]]:

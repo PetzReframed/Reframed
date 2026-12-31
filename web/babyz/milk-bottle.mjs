@@ -623,7 +623,12 @@ export function bindMilkBottle(doc, clock = globalThis) {
     return copy;
   }
   doc.addEventListener("babyz-closet-take", event => {
-    if (variants.has(event.detail.toy) && pointer === null) grab(makeCopy("closet", event.detail.toy), event.detail.pointer, true);
+    if (variants.has(event.detail.toy) && pointer === null) {
+      const copy = makeCopy("closet", event.detail.toy);
+      if (event.detail.scene && event.detail.scene !== kitchen) travel(copy, event.detail.scene);
+      grab(copy, event.detail.pointer, true);
+      event.detail.taken = true;
+    }
   });
   kitchen.addEventListener("babyz-fridge-bottle-take", event => {
     const kind = event.detail.kind ?? "milk-bottle";

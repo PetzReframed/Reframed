@@ -37,12 +37,13 @@ BUTTERFLY_MODULE = WEB / "babyz/butterflies.mjs"
 # the butterflies and the bunny.
 HOUSE_MODULE = WEB / "babyz/house-travel.mjs"
 CLASSIC_UI_MODULE = WEB / "babyz/classic-ui.mjs"
+PETZ_CASE_MODULE = WEB / "babyz/petz-case.mjs"
 START_PAGE_MODULE = WEB / "babyz/start-page.mjs"
 BUNDLE_MODULE = WEB / "babyz/bundle.mjs"
 RAW_POSES_MODULE = WEB / "babyz/raw-poses.mjs"
 BALLZ_ANIMATIONS_MODULE = WEB / "shared/ballz-animations.js"
-HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE, CLASSIC_UI_MODULE, START_PAGE_MODULE, BUNDLE_MODULE, RAW_POSES_MODULE,
-                 BALLZ_ANIMATIONS_MODULE, BUTTERFLY_MODULE, BUNNY_MODULE)
+HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE, CLASSIC_UI_MODULE, PETZ_CASE_MODULE, START_PAGE_MODULE, BUNDLE_MODULE,
+                 RAW_POSES_MODULE, BALLZ_ANIMATIONS_MODULE, BUTTERFLY_MODULE, BUNNY_MODULE)
 
 
 def bare_name(path: Path, root: Path = WEB) -> str:

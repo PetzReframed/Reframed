@@ -1,6 +1,8 @@
 """The category closets on authored modules (babyz/rooms.md#the-closets)."""
 
+import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -8,8 +10,9 @@ from server.petz.assets import PeFile
 from tests.babyz.test_kitchen_scene import COLORS, filmstrip, string_block
 from tests.babyz.test_room_inventory import catalogue
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.closet import (CLOSETS, Entry, closet_entries, closet_order, closet_scripts, placed, room_closets,
-                                scroll_limit)
+from tools.babyz.closet import (CLOSETS, Entry, closet_entries, closet_order, closet_scripts, closet_search_bar,
+                                garment_category, placed, room_closets, scroll_limit)
+from tools.babyz.clothing import KINDS, AddedGarment, Garment
 
 # The Attic's buttons as the installed filmstrip draws them. The room moves the Up button's right edge and the Down
 # button's left edge in by 3 (Attic RVA 0x1ac5).
@@ -118,8 +121,17 @@ class ClosetTests(unittest.TestCase):
                       'transform="translate(133 125)" display="none"/>', view)
         self.assertIn('<use data-closet-item="toy-0" data-slot="6" data-entry="9" href="#attic-closet-9-2" ', view)
         self.assertEqual(view.count("<use "), 16)
-        # Each entry keeps one image of each frame it shows: entries 3 to 5 show two.
-        self.assertEqual(view.count('<g id="attic-closet-'), 13)
+        # Each entry defines one image of every away offset any row can show so filtered results draw at any row.
+        self.assertEqual(view.count('<g id="attic-closet-'), 20)
+        catalog_json = re.search(r'<script type="application/json" data-closet-catalog="attic-closet">(.*?)</script>', view)[1]
+        catalog = json.loads(catalog_json)
+        self.assertTrue(catalog["standing"])
+        self.assertEqual(len(catalog["entries"]), 10)
+        self.assertEqual(catalog["entries"][0]["name"], "Rubber Star Ball")
+        self.assertEqual(catalog["entries"][0]["takes"], "star-ball")
+        self.assertIn('id="attic-closet-search"', view)
+        self.assertIn('data-closet-search="attic-closet"', view)
+        self.assertIn('data-closet-search-empty="attic-closet-search"', view)
         self.assertIn('<g data-closet-button="up" data-hit="220,124,239,151"><image data-button-state="1" '
                       'display="none" x="220" y="124"', view)
         self.assertIn('<g data-closet-button="down" data-hit="239,124,262,151">', view)
@@ -140,6 +152,36 @@ class ClosetTests(unittest.TestCase):
         self.assertIn('document.addEventListener("babyz-closet-scroll", () => playFoley(closetSounds, "scroll", 0));',
                       scripts)
         self.assertTrue(scripts.endswith('<script type="module">import "babyz-module/babyz/closet.mjs";</script>'))
+
+    def test_garment_categories_and_search_bar_markup(self):
+        flat = lambda name: Garment(KINDS.index(name) + 1, [], [], [])
+        added = lambda name, parent: AddedGarment(KINDS.index(name) + 1, [], parent, (256, 256, 0), [], [])
+        self.assertEqual(garment_category(flat("Shirt")), "shirts")
+        self.assertEqual(garment_category(flat("Onesie")), "onesies")
+        self.assertEqual(garment_category(flat("Pants")), "pants")
+        self.assertEqual(garment_category(flat("Jumper")), "jumpers")
+        self.assertEqual(garment_category(flat("Coveralls")), "coveralls")
+        self.assertEqual(garment_category(flat("Socks")), "socks")
+        self.assertEqual(garment_category(flat("Diaper")), "diapers")
+        self.assertEqual(garment_category(added("Hat", 63)), "hats")
+        self.assertEqual(garment_category(added("Hat2", 81)), "accessories")
+        self.assertEqual(garment_category(added("Glasses", 83)), "glasses")
+        self.assertEqual(garment_category(added("NoseThing", 81)), "accessories")
+        self.assertEqual(garment_category(added("Tail", 70)), "accessories")
+        self.assertEqual(garment_category(Garment(99, [], [], [])), "other")
+
+        self.assertEqual(closet_search_bar("Nursery"), "")
+        kitchen = closet_search_bar("Kitchen")
+        self.assertIn('data-closet-door="kitchen-closet" hidden', kitchen)
+        self.assertIn('data-closet-theme="kitchen"', kitchen)
+        self.assertNotIn("<div", kitchen)
+        clothes = closet_search_bar("Clothes Closet", {"hats", "shirts"})
+        self.assertIn('data-closet-search="clothes-closet,bottom-clothes-closet,socks-closet,misc-closet,diaper-closet"',
+                      clothes)
+        self.assertIn('<option value="">All clothes</option>', clothes)
+        self.assertIn('<option value="shirts">Shirts</option>', clothes)
+        self.assertIn('<option value="hats">Hats</option>', clothes)
+        self.assertNotIn('<option value="socks">', clothes)
 
 
 if __name__ == "__main__":

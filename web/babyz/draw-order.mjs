@@ -268,6 +268,11 @@ export function bindDrawOrder(doc, clock = globalThis) {
       view.style.zIndex = level;
       changed = true;
     }
+    const chestLevel = chest ? (levels.get(chest) ?? "") : "";
+    for (const overlay of scene.children ?? []) {
+      if (!overlay.dataset?.petzCaseLayer) continue;
+      if (overlay.style.zIndex !== chestLevel) overlay.style.zIndex = chestLevel;
+    }
     // A baby can move behind a stationary toy without changing the order. Use the two draws the
     // physics compares (0x6486e5, 0x648922), even when every layer kept its level.
     // Pages without separate chair bodies have fixed chairs below the sorted drawings.
