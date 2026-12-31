@@ -363,25 +363,25 @@ export function readBabyRecord(text) {
     throw new Error("The kept baby is not readable.");
   }
   const keys = Object.keys(record).sort().join();
-  let save;
   if (record.version === 2 && keys === "baby,room,version") {
     if (!record.baby || typeof record.baby !== "object" || record.baby.format !== REFRAMED_BABY_SAVE_FORMAT) {
       throw new Error("The kept baby is not readable.");
     }
-    save = compileReframedBabyToBinary(record.baby);
-  } else if (record.version === 1 && keys === "room,save,version") {
-    save = decodeBabySave(record.save);
-    readBabySaveParts(save);
-  } else {
-    throw new Error("The kept baby is not readable.");
-  }
-  if (typeof text === "string") {
-    if (compiledRecordCache.size >= RECORD_CACHE_LIMIT) {
-      compiledRecordCache.delete(compiledRecordCache.keys().next().value);
+    const save = compileReframedBabyToBinary(record.baby);
+    if (typeof text === "string") {
+      if (compiledRecordCache.size >= RECORD_CACHE_LIMIT) {
+        compiledRecordCache.delete(compiledRecordCache.keys().next().value);
+      }
+      compiledRecordCache.set(text, {room: record.room, save});
     }
-    compiledRecordCache.set(text, {room: record.room, save});
+    return {room: record.room, save: save.slice()};
   }
-  return {room: record.room, save: save.slice()};
+  if (record.version === 1 && keys === "room,save,version") {
+    const save = decodeBabySave(record.save);
+    readBabySaveParts(save);
+    return {room: record.room, save};
+  }
+  throw new Error("The kept baby is not readable.");
 }
 
 // The baby kept under an id: {room, save}, or null when there is none. One that cannot be read throws.
