@@ -51,7 +51,7 @@ test('restored Wild West props and portrait use night lighting while day, unrela
  shell.field4fc=3;world.updateRestoredWideRoomLighting(world.global66a820);assert.equal(wide.install('p4-wildwestn',art,undefined,night),true);
  wide.end();assert.equal(shaded(),film,'Classic does not retain the widescreen lighting lookup');
  world.restoredRoomSet={};const stock={};world.rememberRoomBitmap(stock,new TextEncoder().encode('\\Art\\Sprites\\Area\\WildWest\\WildWestN.bmp\0'),'Area/Wild West.env');
- world.selectRoomBitmap(stock,source);assert.equal(wide.install('wildwestn',art),false,'stock rooms do not offer widescreen');
+ world.selectRoomBitmap(stock,source);assert.equal(wide.install('wildwestn',art),true,'stock rooms offer their own widescreen artwork');
  assert.equal(shaded(),film,'the stock Wild West keeps its original rendering');
  wide.dispose();assert.equal(heap.stackDiagnostics().frames,0);
 });

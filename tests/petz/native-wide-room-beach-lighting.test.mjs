@@ -49,7 +49,7 @@ test('restored Beach ambience changes lighting atomically while day, unrelated p
  shell.field4fc=3;world.updateRestoredWideRoomLighting(world.global66a820);assert.equal(wide.install('p4-beachn',art,undefined,night),true);
  wide.end();assert.equal(shaded(),film,'Classic does not retain the widescreen lighting lookup');
  world.restoredRoomSet={};const stock={};world.rememberRoomBitmap(stock,new TextEncoder().encode('\\Art\\Sprites\\Area\\Beach\\BeachN.bmp\0'),'Area/Beach.env');
- world.selectRoomBitmap(stock,source);assert.equal(wide.install('beachn',art),false,'stock rooms do not offer widescreen');
+ world.selectRoomBitmap(stock,source);assert.equal(wide.install('beachn',art),true,'stock rooms offer their own widescreen artwork');
  assert.equal(shaded(),film,'the stock Beach keeps its original rendering');
  wide.dispose();assert.equal(heap.stackDiagnostics().frames,0);
 });

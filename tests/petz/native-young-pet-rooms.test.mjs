@@ -18,10 +18,9 @@ test('a family pet keeps a litter or still depends on a parent',()=>{
  assert.ok(isNativeFamilyPet(pet({},0)));assert.ok(isNativeFamilyPet(pet(null,1)));
  assert.ok(!isNativeFamilyPet(pet(null,0)));assert.ok(!isNativeFamilyPet(pet(0,0)));assert.ok(!isNativeFamilyPet({execution:{}}));
 });
-// The Nursery is the one stock room that opens the wider view: both room sets share it.
-test('the wider view is offered for the Nursery by day and by night and for no other stock room',()=>{
- for(const key of ['nursery','nurseryn','p4-kitchen'])assert.ok(wideRoomOffered(key),key);
- for(const key of ['kitchen','salon','familyroom','backyardn','unknown'])assert.ok(!wideRoomOffered(key),key);
+test('the wider view is offered for authored rooms in both room sets',()=>{
+ for(const key of ['nursery','nurseryn','p4-kitchen','kitchen','salon','familyroom','backyardn'])assert.ok(wideRoomOffered(key),key);
+ for(const key of ['unknown','desktop','playpen'])assert.ok(!wideRoomOffered(key),key);
 });
 test('Parents And Babies In Every Room makes every room one for young pets',()=>{
  const on={nativeGameplay:{familiesInAllRooms:true}},off={nativeGameplay:{familiesInAllRooms:false}};
