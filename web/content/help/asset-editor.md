@@ -1,8 +1,8 @@
 # AI Asset Editor
 
-Choose **Build for**, then click **Open File** to see the file types for that game. Open a .pet file to play with a copy of your pet.
+Choose **Build for**, then click **Open File** to see the file types for that game. Open a .pet or .pet.json file to play with a copy of your pet.
 
-You can open toys (.toy or .toyz), clothes (.clo) and breeds (.cat, .dog, .pig or .bunny) for the selected game. Supported custom toys can play in the Test Pen without installing them. Other custom or cross-game toys, clothes and breeds open as a read-only picture preview.
+You can open toys (.toy, .toyz, .toy.json or .toy.zip), clothes (.clo, .clo.json or .clo.zip) and breeds (.cat, .dog, .pig, .bunny, .breed.json or .breed.zip) for the selected game, as well as Reframed palettes (.palette.json or .act), voices (.voice.json or .voice.zip) and playscenes (.playscene.json or .playscene.zip). Supported custom toys can play in the Test Pen without installing them. Other custom or cross-game toys, clothes and breeds open as a read-only picture preview.
 
 For a .bmp file, select **Palettes**, **Skinz** or **Wallpapers** first if available. In other folders the editor opens it as a texture. For Reframed and Petz 5, **Open File** also accepts 800 × 600 .png Case skins.
 

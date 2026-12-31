@@ -6,21 +6,24 @@ import {checkPose,poseFields} from './editor-pose.js';
 import {playClip} from './editor-playback.js';
 import {legacyOriginal,matchLegacyTemplate,verifyLegacyTemplate} from './editor-legacy.js';
 import {checkLocalFile,editorFileCategory,identifyLocalFile,loadLocalBreedTools,localFileFolder,localFileName,localFileNeedsBreedTools,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
-import {CUSTOM_BREED_LIMITS,CustomBreedError,inspectCustomBreedFile,readItemModule} from '../../web/petz/custom-breed-file.js';
+import {CUSTOM_BREED_LIMITS,CustomBreedError,inspectCustomBreedFile,isReframedBreedBytes,readItemModule} from '../../web/petz/custom-breed-file.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {createSoundTools} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
 import {breedsForTarget,checkKind,forTarget,hexSetup,petOutput,profile,retailVoiceEntries,targetFile,targets} from './editor-target.js';
-import {appearanceDraft,bundle,createTransfers,openBreedPreview,openItemPreview,petDraft,previewToy,transferTools} from './editor-transfer.js';
+import {appearanceDraft,bundle,createTransfers,inspectReframedBreedName,openBreedPreview,openItemPreview,openReframedBreedPreview,openReframedItemPreview,petDraft,previewToy,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,folders} from './editor-install.js';
-import {inspectItemFile,ItemFileError,checkedItemAdjectives,itemAdjectiveFields,itemAdjectiveRange} from '../../web/petz/browser-item-file.js';
+import {inspectItemFile,isReframedItemBytes,ItemFileError,checkedItemAdjectives,itemAdjectiveFields,itemAdjectiveRange} from '../../web/petz/browser-item-file.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
-import {readPaletteFile} from '../../web/shared/browser-palette-file.js';
+import {isReframedPetSaveBytes} from '../../web/petz/reframed-pet-save.js';
+import {compileReframedPlaysceneToEnv,isReframedPlaysceneBytes} from '../../web/petz/reframed-playscene-format.js';
+import {isReframedVoiceBytes} from '../../web/petz/reframed-voice-format.js';
+import {isReframedPaletteJsonBytes,readPaletteFile} from '../../web/shared/browser-palette-file.js';
 
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
 const assetId={type:'string',pattern:'^draft-[0-9]+$'};
@@ -993,15 +996,33 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
  }
  return {tools,invoke,get,drop,dropMany,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,snapshot,exportSession,loadSession,prepareMove,mergeMovedDrafts,completeMove,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
   resetMcpSession(){mcpSessionId=null;},
-  get accept(){return Object.keys(openTypes(target)).join(',');},
+  get accept(){return [...Object.keys(openTypes(target)),'.json','.zip','.act'].join(',');},
   async openFile(name,bytes,folder){
    const selected=target,epoch=sessionEpoch,ext=name.slice(name.lastIndexOf('.')).toLowerCase();
-   const kind=openTypes(target,folder)[ext];
+   let kind=openTypes(target,folder)[ext];
+   const modern=!kind&&(ext==='.json'||ext==='.zip'||ext==='.act');
+   if(modern){
+    if(isReframedPetSaveBytes(bytes))kind='pet';
+    else if(isReframedBreedBytes(bytes))kind=inspectReframedBreedName(name,bytes).animal;
+    else if(isReframedItemBytes(bytes))kind=inspectItemFile(name,bytes,false).kind;
+    else if(isReframedPlaysceneBytes(bytes))kind=selected==='petz4'?null:'playscene';
+    else if(isReframedVoiceBytes(bytes))kind='sound';
+    else if(isReframedPaletteJsonBytes(bytes)||ext==='.act')kind='palette';
+   }
    if(!kind)throw Error('Choose a supported file for the selected game.');
    if(kind==='pet')return this.importPet(name,bytes);
    let asset;
    if(kind==='toy'||kind==='clothes'){
-    if(selected==='petz4')asset=matchLegacyTemplate(bytes,true)??openItemPreview(kind,name,bytes);
+    if(isReframedItemBytes(bytes)){
+     if(selected==='petz4')asset=await openReframedItemPreview(templates,name,bytes);
+     else{
+      try{asset=await appearanceDraft({...templates,target:selected},name,bytes);}
+      catch(error){
+       try{asset=await openReframedItemPreview(templates,name,bytes);}
+       catch{throw error;}
+      }
+     }
+    }else if(selected==='petz4')asset=matchLegacyTemplate(bytes,true)??openItemPreview(kind,name,bytes);
     else{
      const normalized=kind==='toy'&&ext==='.toyz'?name.slice(0,-1):name;
      try{asset=await appearanceDraft({...templates,target:selected},normalized,bytes);}
@@ -1011,7 +1032,16 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
      }
     }
    }else if(moduleKind(kind)){
-    if(selected==='petz4'){
+    if(isReframedBreedBytes(bytes)){
+     if(selected==='petz4')asset=await openReframedBreedPreview(templates,name,bytes);
+     else{
+      try{asset=await appearanceDraft({...templates,target:selected},name,bytes);}
+      catch(error){
+       try{asset=await openReframedBreedPreview(templates,name,bytes);}
+       catch{throw error;}
+      }
+     }
+    }else if(selected==='petz4'){
      try{asset=reopenLegacyAsset({kind,bytes});}
      catch(error){
       try{asset=openBreedPreview(kind,name,bytes);}
@@ -1032,17 +1062,18 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
       }
      }
     }
-   }else if(kind==='texture'||kind==='music'||kind==='skin'){
+   }else if(kind==='texture'||kind==='music'||kind==='skin'||(modern&&(kind==='palette'||kind==='sound'||kind==='playscene'))){
     if(localFileNeedsBreedTools(name,bytes,folders[kind]))await loadLocalBreedTools();
     const found=identifyLocalFile(name,bytes,{folder:folders[kind]});
     if(found.kind!==kind)throw Error('Choose a valid '+kind+' file.');
-    asset=await reopen({kind,name:found.name,bytes:found.bytes},selected,templates);
+    const fileBytes=kind==='playscene'&&isReframedPlaysceneBytes(found.bytes)?compileReframedPlaysceneToEnv(found.bytes).bytes:found.bytes;
+    asset=await reopen({kind,name:found.name,bytes:fileBytes},selected,templates);
    }else asset=await reopen({kind,name,bytes},selected,templates);
    if(selected!==target||epoch!==sessionEpoch)throw Error('The active session or game target changed. Open the file again.');
    return stage(asset);
   },
   exportFile:id=>targetFile(get(id),target),exportBundle:id=>bundle({...context,target},[id]),importPet(name,bytes){
-  if(!/^[^\\/:*?"<>|\x00-\x1f]+\.pet$/i.test(name))throw Error('Choose a Petz save.');
+  if(!/^[^\\/:*?"<>|\x00-\x1f]+\.pet$/i.test(name)&&!(isReframedPetSaveBytes(bytes)&&/^[^\\/:*?"<>|\x00-\x1f]+\.json$/i.test(name)))throw Error('Choose a Petz save.');
   // A browser download can have a suffix or a different name. Petz uses the
   // name in the save for both its roster and the Test Pen.
   return stage(petDraft(bytes));

@@ -1,4 +1,4 @@
-import {changedResources,renderAsset,reopenBreed} from './editor-assets.js';
+import {renderAsset,reopenBreed,reopenItem} from './editor-assets.js';
 import {compileReframedItemToPe,inspectItemFile,isReframedItemBytes,ItemFileError} from '../../web/petz/browser-item-file.js';
 import {compileReframedBreedToPe,CustomBreedError,inspectCustomBreedFile,isReframedBreedBytes,matchBreedProgram,readBreedModule,readItemModule} from '../../web/petz/custom-breed-file.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
@@ -23,7 +23,7 @@ const tool=(name,description,properties,required)=>({name,description,inputSchem
 export const transferTools=[
  tool('upload_chunk','Stage input bytes in memory only. First call includes size in bytes. Continue with the returned uploadId and next offset. Use import_asset or an authoring tool when complete, then discard_upload.',{uploadId,size:integer(1,max),offset:integer(0,max),data},['data']),
  tool('discard_upload','Release a temporary upload. Completed drafts stay available.',{uploadId},['uploadId']),
- tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig or .bunny file by its filename and uploadId. Custom names and IDs are preserved, and Pig.dog and Bunny.cat are accepted too. Only appearance and identity differences against the installed template are allowed. Supply any loose textures separately.',{name:{type:'string',minLength:1,maxLength:128},uploadId},['name','uploadId']),
+ tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig, .bunny, .breed.json/.zip or .toy/.clo .json/.zip file by its filename and uploadId. Custom names and IDs are preserved, and Pig.dog and Bunny.cat are accepted too. Only appearance and identity differences against the installed template are allowed. Supply any loose textures separately.',{name:{type:'string',minLength:1,maxLength:128},uploadId},['name','uploadId']),
  tool('import_asset','Stage a checked Petz 4 or 5 pet, palette, texture, voice, Case skin, custom playscene or song. Supply one of data or uploadId. Pet names come from the file. Other files require a filename including extension. For a .toy use kind toy to stage a read-only copy for pen_run. Use import_appearance for editable appearance files.',{
   kind:{type:'string',enum:['pet','toy','palette','texture','sound','skin','music','playscene']},name:{type:'string',maxLength:128},data,uploadId
  },['kind']),
@@ -183,27 +183,62 @@ export function openBreedPreview(kind,name,bytes){
  return asset;
 }
 
+export function inspectReframedBreedName(name,bytes){
+ try{return inspectCustomBreedFile(name,bytes);}
+ catch(error){
+  if(error instanceof CustomBreedError&&error.code==='name-mismatch'){
+   const suffix=/\.zip$/i.test(String(name))?'.breed.zip':'.breed.json';
+   return inspectCustomBreedFile(error.detail+suffix,bytes);
+  }
+  throw error;
+ }
+}
+
+async function compileReframedBreed(context,name,bytes){
+ const info=inspectReframedBreedName(name,bytes);
+ const hosted=PETZ_HOSTED_SPECIES.find(row=>row.original===info.parent);
+ const parentName=hosted?hosted.breed+hosted.extension:info.parent;
+ const catalog=await context.templates(info.animal);
+ const parentRow=catalog.find(row=>
+  row.name.toLowerCase()===parentName.toLowerCase()||
+  row.name.toLowerCase()===info.parent.toLowerCase()||
+  row.id.toLowerCase().endsWith('/'+info.parent.toLowerCase())
+ );
+ if(!parentRow)throw Error('Missing installed parent breed template '+info.parent+'.');
+ const parentBytes=await context.template(info.animal,parentRow.id);
+ const compiled=compileReframedBreedToPe(bytes,parentBytes,{target:'petz5',fileName:info.fileName});
+ return {info,compiled};
+}
+
+async function compileReframedItem(context,name,bytes){
+ const info=inspectItemFile(name,bytes,false);
+ const catalog=await context.templates(info.kind);
+ const template=catalog.find(row=>row.id===info.templateId||row.name.toLowerCase()===info.templateId.split('/').pop().toLowerCase());
+ if(!template)throw Error('Use an exported toy or clothing file from a supported template.');
+ const templateBytes=await context.template(info.kind,template.id);
+ const compiled=compileReframedItemToPe(bytes,templateBytes,{target:'petz5',filename:info.name});
+ return {info,template,templateBytes,compiled};
+}
+
+export async function openReframedBreedPreview(context,name,bytes){
+ const {info,compiled}=await compileReframedBreed(context,name,bytes);
+ return openBreedPreview(info.animal,info.fileName,compiled);
+}
+
+export async function openReframedItemPreview(context,name,bytes){
+ const {info,compiled}=await compileReframedItem(context,name,bytes);
+ return openItemPreview(info.kind,info.name,compiled);
+}
+
 export async function appearanceDraft(context,name,bytes,adjectives){
  if(context.target==='petz4')throw Error('Choose Reframed or Petz 5 to reopen a saved appearance.');
  if(isReframedBreedBytes(bytes)){
-  const info=inspectCustomBreedFile(name,bytes);
-  const catalog=await context.templates(info.animal);
-  const parentRow=catalog.find(row=>row.name.toLowerCase()===info.parent.toLowerCase()||row.id.toLowerCase().endsWith('/'+info.parent.toLowerCase()));
-  if(!parentRow)throw Error('Missing installed parent breed template '+info.parent+'.');
-  const parentBytes=await context.template(info.animal,parentRow.id);
-  const compiled=compileReframedBreedToPe(bytes,parentBytes,{target:'petz5',fileName:info.fileName});
+  const {info,compiled}=await compileReframedBreed(context,name,bytes);
   return reopenBreed(context,info.fileName,compiled);
  }
  if(isReframedItemBytes(bytes)){
-  const info=inspectItemFile(name,bytes,false);
-  const catalog=await context.templates(info.kind);
-  const template=catalog.find(row=>row.id===info.templateId||row.name.toLowerCase()===info.templateId.split('/').pop().toLowerCase());
-  if(!template)throw Error('Use an exported toy or clothing file from a supported template.');
-  const templateBytes=await context.template(info.kind,template.id);
-  const compiled=compileReframedItemToPe(bytes,templateBytes,{target:'petz5',filename:info.name});
-  const asset={kind:info.kind,name:info.name,templateId:template.id,bytes:compiled,...(adjectives??info.adjectives?{adjectives:adjectives??info.adjectives}:{})};
-  changedResources(asset,templateBytes);
-  return asset;
+  const {info,template,templateBytes,compiled}=await compileReframedItem(context,name,bytes);
+  return reopenItem({kind:info.kind,name:info.name,templateId:template.id,bytes:compiled,adjectives:adjectives??info.adjectives},templateBytes);
  }
  const leaf=name.toLowerCase();
  if(/\.(cat|dog|pig|bunny)$/.test(leaf))return reopenBreed(context,name,bytes);
@@ -226,17 +261,14 @@ export async function appearanceDraft(context,name,bytes,adjectives){
   const matches=[];
   for(const candidate of catalog){
    try{
-    changedResources({kind,name,templateId:candidate.id,bytes,...(adjectives?{adjectives}:{})},await context.template(kind,candidate.id));
+    reopenItem({kind,name,templateId:candidate.id,bytes,adjectives},await context.template(kind,candidate.id));
     matches.push(candidate);
    }catch{}
   }
   if(matches.length===1)template=matches[0];
  }
  if(!template)throw Error('Use an exported toy or clothing file from a supported template.');
- const asset={kind,name,templateId:template.id,bytes,...(adjectives?{adjectives}:{})};
- // Derive every editable range from the installed original before staging.
- changedResources(asset,await context.template(kind,template.id));
- return asset;
+ return reopenItem({kind,name,templateId:template.id,bytes,adjectives},await context.template(kind,template.id));
 }
 
 export function petDraft(bytes){
