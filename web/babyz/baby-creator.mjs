@@ -1,6 +1,6 @@
 // Character-creator-grade Baby Creator Studio for the Babyz Reframed house.
-// Compiles custom LNZ anatomy, hair, eyes, skin, sculpting, wardrobe and optional
-// Advanced Settings (adoption codes, seeds, milestones, care, preferences and
+// Compiles custom LNZ anatomy, hair, eyes, skin, sculpting, wardrobe and the
+// Advanced tab (adoption codes, seeds, milestones, care, preferences and
 // 256-color palette overrides) into authentic live previews and household saves.
 import {cacheText, resolveAdoptionCache} from "./adoption-cache.mjs";
 import {createWardrobe} from "./clothing.mjs";
@@ -221,7 +221,7 @@ export function creatorDefaultState() {
       glasses: "",
       accessory: "",
     },
-    advancedOpen: false,
+    advancedOpen: true,
     stages: [0, 0, 0, 0],
     age: 0,
     energy: 50,
@@ -869,8 +869,6 @@ export function bindBabyCreator(doc, {
   const get = id => doc.getElementById(id);
   const twinField = get("babyz-code-twin");
   const twinsCheck = get("babyz-creator-twins");
-  const advToggle = get("babyz-creator-advanced-toggle");
-  const advTabBtn = dialog.querySelector('[data-creator-tab="advanced"]');
   const tabButtons = Array.from(dialog.querySelectorAll("[data-creator-tab]"));
   const tabPanels = Array.from(dialog.querySelectorAll("[data-creator-panel]"));
 
@@ -1153,8 +1151,6 @@ export function bindBabyCreator(doc, {
       twinField.parentElement.hidden = !state.twins;
       twinField.required = state.twins;
     }
-    if (advToggle) advToggle.checked = state.advancedOpen;
-    if (advTabBtn) advTabBtn.hidden = !state.advancedOpen;
 
     const setVal = (id, value, labelId = null, suffix = "") => {
       const el = get(id);
@@ -1387,14 +1383,7 @@ export function bindBabyCreator(doc, {
     }
   });
 
-  // Advanced Settings toggle & controls
-  listen(advToggle, "change", () => {
-    state.advancedOpen = advToggle.checked;
-    syncControlsFromState();
-    if (state.advancedOpen) activateTab("advanced");
-    else if (advTabBtn?.getAttribute("aria-selected") === "true") activateTab("basics");
-  });
-
+  // Advanced tab controls
   const codeInput = get("babyz-code");
   const codeInfo = get("babyz-code-info");
   let appliedCode = "";
@@ -1588,9 +1577,9 @@ export function bindBabyCreator(doc, {
     try {
       if (errorOut) errorOut.textContent = "";
       // If the player typed an adoption code into the Advanced tab without clicking Load Code yet, apply it if valid.
-      if (state.advancedOpen && codeInput?.value.trim() && appliedCode !== codeInput.value.trim()) {
+      if (codeInput?.value.trim() && appliedCode !== codeInput.value.trim()) {
         const loaded = applyLoadedCode(true);
-        if (!loaded) throw new Error("Check the adoption code in Advanced Settings, or clear the code field.");
+        if (!loaded) throw new Error("Check the adoption code in the Advanced tab, or clear the code field.");
       }
       const {effAppearance, customVis, customCare} = compileCurrent();
       const names = [nameInput.value];

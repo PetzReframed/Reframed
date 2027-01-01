@@ -69,9 +69,6 @@ def open_menu(page, name):
             page.locator(button).click()
         expect(dialog).to_be_visible()
         if tab == "code":
-            adv = dialog.locator("#babyz-creator-advanced-toggle")
-            if not adv.is_checked():
-                adv.check()
             dialog.locator('[data-creator-tab="advanced"]').click()
             expect(dialog.locator("#babyz-code")).to_be_visible()
         return

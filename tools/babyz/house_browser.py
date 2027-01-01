@@ -189,9 +189,11 @@ dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-acti
 .nd-window .house-portrait-box { display:flex; justify-content:center; margin:0 0 8px }
 #house-adopt-portrait:not([hidden]) { display:block; width:220px; max-width:100%; height:auto; background:#f8f4ea; cursor:ew-resize;
   touch-action:none; box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8; padding:2px }
+#babyz-house :is(button, .house-menu, .creator-swatch, legend, .house-check, .house-field > span, .creator-sub-label, #babyz-touch-bar) {
+  user-select:none; -webkit-user-select:none }
 .classic-tabs { display:flex; flex-wrap:wrap; gap:3px; margin:0 }
 dialog.nd-window[data-classic-flow] .classic-tabs :is(.nd-push, .nd-push:hover:not(:disabled)) {
-  height:23px; min-width:66px; padding:0 9px; margin:0 }
+  height:23px; min-width:58px; padding:0 8px; margin:0 }
 dialog.nd-window[data-classic-flow] .classic-tabs .nd-push[hidden] { display:none }
 dialog.nd-window[data-classic-flow] .classic-tabs .nd-push[aria-selected=true] {
   font-weight:700; background:#dfdcd5;
@@ -213,8 +215,7 @@ dialog#house-adopt.nd-window[data-classic-flow] :is(.babyz-creator-name-row, .ba
 dialog#house-adopt.nd-window[data-classic-flow] [data-milestone-preset]:is(.nd-push, .nd-push:hover:not(:disabled)) {
   min-width:0; padding:0 8px; margin:0 }
 .babyz-creator-controls-col { min-width:0 }
-.babyz-creator-tabbar-wrap { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px }
-.babyz-creator-adv-check { margin:0 2px !important; font-weight:700 }
+.babyz-creator-tabbar-wrap { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
 .babyz-creator-controls-col .classic-tab-body:not([hidden]) { max-height:min(384px, 56dvh); overflow-y:auto; padding:0 4px 2px 0 }
 .babyz-creator-name-row, .babyz-creator-code-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:center; margin:4px 0 }
 .babyz-creator-name-row .house-field, .babyz-creator-code-row .house-field { margin:0 }

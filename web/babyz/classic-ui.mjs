@@ -294,6 +294,20 @@ export function bindBabyzClassicUi(doc, {
 } = {}) {
   const menubar = bindClassicMenubar(doc, {view});
   if (!menubar) return null;
+  doc.addEventListener("mousedown", event => {
+    if (!(event.detail > 1)) return;
+    let hit = false;
+    for (let cur = event.target; cur; cur = cur.parentElement ?? cur.parentNode ?? null) {
+      if (cur.tagName === "BUTTON" || cur.classList?.contains?.("creator-swatch")) {
+        hit = true;
+        break;
+      }
+    }
+    if (hit) {
+      event.preventDefault?.();
+      view?.getSelection?.()?.removeAllRanges?.();
+    }
+  }, true);
   bindDialogOpeners(doc, view);
   dressHouseDialogs(doc, view);
   const notices = bindHouseNotices(doc, view);

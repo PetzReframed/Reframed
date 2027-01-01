@@ -284,9 +284,8 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-creator-tab="body">Body &amp; Face</button>
 <button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-creator-tab="hair">Hair &amp; Eyes</button>
 <button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-creator-tab="outfit">Outfit</button>
-<button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-creator-tab="advanced" hidden>Advanced</button>
+<button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-creator-tab="advanced">Advanced</button>
 </div>
-<label class="house-check babyz-creator-adv-check"><input type="checkbox" id="babyz-creator-advanced-toggle"><span>Advanced Settings</span></label>
 </div>
 <div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="basics">
 <fieldset><legend>Identity &amp; Heritage</legend>

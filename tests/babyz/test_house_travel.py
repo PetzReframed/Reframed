@@ -350,8 +350,9 @@ class HousePageTests(unittest.TestCase):
             self.assertIn("hidden", candidate)
             (_, variation), = page.having("id", "house-adopt-variation")
             self.assertEqual(variation["type"], "button")
-            (_, adv_toggle), = page.having("id", "babyz-creator-advanced-toggle")
-            self.assertEqual(adv_toggle["type"], "checkbox")
+            self.assertFalse(page.having("id", "babyz-creator-advanced-toggle"))
+            (_, adv_tab), = page.having("data-creator-tab", "advanced")
+            self.assertNotIn("hidden", adv_tab)
             for panel_id in ("babyz-code", "babyz-code-load", "babyz-code-generated", "babyz-code-twin", "babyz-outfits",
                              "babyz-playmates", "babyz-playmates-list"):
                 self.assertEqual(len(page.having("id", panel_id)), 1, panel_id)

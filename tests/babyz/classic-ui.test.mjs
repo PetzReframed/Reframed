@@ -433,6 +433,18 @@ test("Babyz and Tools menu commands open standalone classic dialogs", () => {
   assert.equal(page.toyCaseDialog.open, true);
   assert.equal(toyCaseOpenEvents, 1);
   assert.equal(page.doc.getElementById("house-speech-open"), null);
+
+  // Rapid multi-clicking a button prevents text selection and clears any active range without suppressing clicks.
+  let clearedRanges = 0;
+  page.view.getSelection = () => ({removeAllRanges() { clearedRanges++; }});
+  const targetBtn = page.doc.getElementById("house-adopt-open");
+  let singlePrevented = false, doublePrevented = false;
+  page.doc.dispatchEvent({type: "mousedown", detail: 1, target: targetBtn, preventDefault() { singlePrevented = true; }});
+  assert.equal(singlePrevented, false);
+  assert.equal(clearedRanges, 0);
+  page.doc.dispatchEvent({type: "mousedown", detail: 2, target: targetBtn, preventDefault() { doublePrevented = true; }});
+  assert.equal(doublePrevented, true);
+  assert.equal(clearedRanges, 1);
 });
 
 test("floating status notices suppress routine storage messages and surface real feedback and errors", () => {
