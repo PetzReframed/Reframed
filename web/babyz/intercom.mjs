@@ -3526,7 +3526,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (motionBody.landsOnLedges === false || pending.has("motion")) return false;
     if (stacker) {
       let lowestBottom = -Infinity, lowestRect = null;
-      for (const member of scene.querySelectorAll('.movable-toy [data-toy-kind="block"]')) {
+      for (const member of scene.querySelectorAll(`.movable-toy [data-toy-kind="${kind}"]`)) {
         if (member.dataset?.blockStructure && member.dataset.blockStructure === toy.dataset?.blockStructure) {
           const r = shownRect(member);
           if (r && r[3] > lowestBottom) {

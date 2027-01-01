@@ -827,3 +827,4 @@ tests/oddballz/oddballz-toy-options-page.test.mjs
 tests/oddballz/oddballz-atomic-ball.test.mjs
 tests/petz/native-filmstrip-loading.test.mjs
 tests/babyz/babyz-bundle.test.mjs
+tests/babyz/baby-creator-and-phone.test.mjs
