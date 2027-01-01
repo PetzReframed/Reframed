@@ -2,8 +2,9 @@
 // Its PE code identifies the stock implementation and is never loaded.
 import {customBreedSha256,identityStrings,readItemModule} from './custom-breed-file.js';
 import {NATIVE_CLOTHING_CATEGORIES} from './native-clothing-categories.js';
-import {NATIVE_LEGACY_TOY_LOAD_INFO,legacyToyChildren,validNativeItemId} from './native-legacy-toy-load-info.js';
+import {NATIVE_LEGACY_TOY_LOAD_INFO,legacyToyChildren,legacyToyChildSprites,validNativeItemId} from './native-legacy-toy-load-info.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from './native-item-code-evidence.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 import {filmstripSprite,validateToySprite} from './browser-item-sprites.js';
 import {isNativeResourceName,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {localFileNameWith} from '../shared/browser-local-files-core.js';
@@ -47,6 +48,8 @@ export function itemAdjectiveRows(container,values){
 // and matching descriptors below. Never run code from the supplied file.
 const phaserProgram='eab2cff58ea9732f5fcc04f98da2dcd5fca4a8360914a44d868ef48fac1ee028';
 const sleepRayProgram='cc80d634708b3bfc86a1e5ca7dcdce09f587608965da1885f343c83be2a5c9e7';
+const cargoMoonBallProgram='c319b78c6bbcf45cc99c0aeacc4666e73f2d0f0cb0cce2a8df4ffbc7dafe9984';
+const atomicBallProgram='7608b45605e18af20c4019a885a632ce647c5d677c9777c8e5f0e5e895d8b719';
 const legacyToyPrograms=new Map([
  ['f48c34d55b64659459850ba5733cecad854d39baf90cbd5106c65f7a5ef584be','Wool Chew Doll'],
  ['582c085e95624c535e185ad9b140cbf9ef0d0b609e3b60d0b947e64605156f7f','Coal Bag'],
@@ -55,8 +58,14 @@ const legacyToyPrograms=new Map([
  ['11110fdc5b92b542dc2df36e8a7625f5ad35c9f109598be9e0d8ce5038c7020a','Chewy Sneaker'],
  ['bbcde8536e61b94d9976197ef9301483981fb82dbe659e184781516278e3d37d','Bone Treat Box'],
  ['a1b869db67b3f69e042e53989aecc51074007b56aba5e4be8b048d3876ccd21c','Coal Bag'],
+ [cargoMoonBallProgram,'Bone'],
+ [atomicBallProgram,'Rubber Star Ball'],
  [phaserProgram,'Water Spray Bottle'],
  [sleepRayProgram,'Water Spray Bottle']
+]);
+const legacyToyAdjectives=new Map([
+ [cargoMoonBallProgram,Object.freeze({color:6,material:9,9:45,10:1,23:20,25:95,26:95})],
+ [atomicBallProgram,Object.freeze({color:5,material:9})]
 ]);
 
 const stock=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>!row.petz4);
@@ -151,9 +160,11 @@ function identify(filename,bytes,stored=false){
   matches.find(row=>same(row.templateId,container))??matches.find(row=>row.key&&same('Sprite_'+row.key,internal))??
   (byResource.length===1?byResource[0]:matches.length===1?matches[0]:null);
  if(!parent&&!stockItemById(id)&&sourceKey&&hasResource(sourceKey.toUpperCase())){
-  const name=exportName(bytes,sections);
-  const named=matches.filter(row=>same(row.templateId,directory+'/'+name));
+  const exported=exportName(bytes,sections);
+  const named=matches.filter(row=>same(row.templateId,directory+'/'+exported));
   if(named.length===1)parent=named[0];
+  else if(toy&&exported&&same(exported,name)&&matches.every(row=>!legacyToyChildren.has(row.templateId)&&(stock.find(s=>s.templateId===row.templateId)?.flags??0)&2))
+   parent=matches[0];
  }
  check(parent,'program','The original item template is ambiguous.');
  const {templateId,petz4=false}=parent,original=stock.find(row=>row.templateId===templateId);
@@ -164,14 +175,16 @@ function identify(filename,bytes,stored=false){
  if(legacy||child&&!replaces){
   const hasStrip=key=>petz4?rows.has('FLH:'+key.toUpperCase())&&rows.has('FLM:'+key.toUpperCase()):
    rows.has('SPR:'+key.toUpperCase())||rows.has('FLH:'+key.toUpperCase())&&rows.has('FLM:'+key.toUpperCase());
-  check(count===(child?2:1)&&flags===original.flags&&(flags&2)&&same(internal,'Sprite_'+sourceKey)&&
-   sourceKey&&hasStrip(sourceKey)&&hasStrip(sourceKey+'_AWAY'),'identity','Missing or mismatched toy filmstrips.');
+  const hasMain=sourceKey&&(hasStrip(sourceKey)||[...rows.keys()].some(k=>k.startsWith('LNZ:')));
+  check(count===(child?2:1)&&(flags&~128)===original.flags&&(flags&2)&&same(internal,'Sprite_'+sourceKey)&&
+   hasMain&&hasStrip(sourceKey+'_AWAY'),'identity','Missing or mismatched toy filmstrips.');
   if(child){
    const second=String.fromCharCode(...slice(bytes,record).subarray(76,108)).split('\0',1)[0];
    const childFlags=data.getInt32(144,true);
    childKey=second.slice(7);
-   check(/^Sprite_/i.test(second)&&(childFlags===0||childFlags===1)&&childKey&&
-    !same(childKey,sourceKey)&&!same(childKey,sourceKey+'_AWAY')&&hasStrip(childKey),
+   const childPairs=legacyToyChildSprites(templateId,childKey);
+   check(/^Sprite_/i.test(second)&&(childFlags===0||childFlags===1)&&childKey&&childPairs&&
+    childPairs.every(([,candidateChild])=>!same(candidateChild,sourceKey)&&!same(candidateChild,sourceKey+'_AWAY')&&hasStrip(candidateChild)),
     'identity','Missing or mismatched child toy filmstrip.');
   }
  }
@@ -210,7 +223,11 @@ function identify(filename,bytes,stored=false){
    pair==='DSPN_P1/MIST_W1'?'playerCase':pair==='DSPN_P2/MIST_P2'?'petCase':null;
   check(effect&&!replaces,'identity','This ray needs its own toy ID and original sprite keys.');
   info.sprayEffect=effect;
- }else if(legacy)info.behavior=legacy;
+ }else if(legacy){
+  info.behavior=legacy;
+  const adjectives=legacyToyAdjectives.get(sha256);
+  if(adjectives)info.adjectives={...adjectives};
+ }
  return {info,sourceKey,childKey,rows,parent};
 }
 
@@ -285,26 +302,27 @@ function compatible(row,other){
  });
 }
 const fuzz=[-1,7],outline=[-2,64],group=[-1,14];
+const toyColor=[-100,255],toySize=[-100,250],movePosition=[-1000,1000];
 function checkRow(text,ranges,min=ranges.length){
  const tokens=text.split(/\s*,\s*|\s+/),values=tokens.map(Number);
  check(values.length>=min&&values.length<=ranges.length&&tokens.every((s,i)=>
   /^[+-]?(?:0|[1-9]\d*)$/.test(s)&&values[i]>=ranges[i][0]&&values[i]<=ranges[i][1]),'appearance','Invalid item geometry row.');
  return values;
 }
-function checkLines(lines,count){
- const endpoint=[0,count-1],links=new Uint8Array(count);
+function checkLines(lines,count,lineColor=color,maxEndpoint=count-1){
+ const endpoint=[0,maxEndpoint],links=new Uint8Array(maxEndpoint+1);
  for(const row of lines){
-  const [a,b]=checkRow(row,[endpoint,endpoint,fuzz,color,color,color,[0,200],[0,200],[-2,64],[-1,1],[-1,1],[-1,1]],8);
+  const [a,b]=checkRow(row,[endpoint,endpoint,fuzz,lineColor,lineColor,lineColor,[0,200],[0,200],[-2,64],[-1,1],[-1,1],[-1,1]],8);
   check(a!==b&&++links[a]<=32&&++links[b]<=32,'appearance','Invalid item line connections.');
  }
 }
 function checkPaintBall(text,count,slot){
  const tokens=text.split(/\s*,\s*|\s+/);
- const ranges=[[0,count-1],[1,200],[-1,1],[-1,1],[-1,1],color,color,fuzz,[-4,64],group,slot,[0,1]];
- check(tokens.length>=11&&tokens.length<=ranges.length,'appearance','Invalid item paint row.');
+ const ranges=[[0,count-1],[1,250],[-100,100],[-100,100],[-100,100],toyColor,toyColor,fuzz,[-4,64],group,slot,[0,1],toyColor,toyColor,toyColor,toyColor];
+ check(tokens.length>=10&&tokens.length<=ranges.length,'appearance','Invalid item paint row.');
  for(let i=0;i<tokens.length;i++){
   const s=tokens[i],value=Number(s),float=i>=2&&i<=4;
-  check((float?/^[+-]?(?:\d+\.?\d*|\.\d+)$/:/^[+-]?(?:0|[1-9]\d*)$/).test(s)&&
+  check((float?/^[+-]?(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)$/:/^[+-]?(?:0|[1-9]\d*)$/).test(s)&&
    Number.isFinite(value)&&value>=ranges[i][0]&&value<=ranges[i][1],'appearance','Invalid item paint row.');
  }
 }
@@ -371,6 +389,7 @@ const toySections=new Map([
  ['key balls','[Key Balls]'],
  ['default scales','[Default Scales]'],
  ['draw linez before ballz','[Draw Linez Before Ballz]'],
+ ['no texture rotate','[No Texture Rotate]'],
  ['add ball','[Add Ball]'],
  ['omissions','[Omissions]'],
  ['move','[Move]'],
@@ -379,7 +398,7 @@ const toySections=new Map([
  ['texture list','[Texture List]'],
  ['paint ballz','[Paint Ballz]'],
 ]);
-function remodelToy(before,after){
+function remodelToy(before,after,custom=false){
  function sections(rows,exact){
   const parts=new Map();
   for(const {text,table,gap} of rows){
@@ -387,8 +406,11 @@ function remodelToy(before,after){
    if(text[0]==='['){
     if(parts.has(table)||(exact?text!==toySections.get(table):lower(text)!=='['+table+']'))return null;
     parts.set(table,[]);
-   }else if(!parts.has(table)||text.startsWith('#')||exact&&gap)return null;
-   else parts.get(table).push(text);
+   }else{
+    const variation=table==='paint ballz'&&/^#(?:[1-9]\d*(?:\.[a-z])?|#)$/i.test(text);
+    if(!parts.has(table)||text.startsWith('#')&&!variation||exact&&gap)return null;
+    parts.get(table).push(text);
+   }
   }
   return parts;
  }
@@ -414,31 +436,38 @@ function remodelToy(before,after){
  const textures=list('texture list');
  if(textures.length>16||textures.some(text=>!validTexture(text)))fail('Unknown toy texture.');
  const slot=[-1,textures.length-1];
- for(const row of list('ballz info'))checkRow(row.replace(/\s+[a-z][a-z0-9_-]*$/i,''),[color,color,color,fuzz,outline,size,group,slot]);
- const extra=list('add ball'),lines=list('linez'),paints=list('paint ballz'),omissions=list('omissions'),moves=list('move'),count=n+extra.length;
+ for(const row of list('ballz info'))checkRow(row.replace(/\s+[a-z][a-z0-9_-]*$/i,''),[toyColor,toyColor,toyColor,fuzz,outline,toySize,group,slot]);
+ const extra=list('add ball'),lines=list('linez'),paints=list('paint ballz'),omissions=list('omissions'),moves=list('move'),noRotate=list('no texture rotate'),count=n+extra.length;
  // Native Add Ball storage has 445 records. Each line index is one byte,
  // with 32 available slots per endpoint in the native adjacency table.
- if(extra.length>445||count>512||lines.length>256||paints.length>512||omissions.length>count||moves.length>512)
+ if(extra.length>445||count>512||lines.length>256||paints.length>512||omissions.length>count||moves.length>512||noRotate.length>count)
   fail('Too many extra balls or lines.');
  const points=Array.from({length:n},()=>[0,0,0]);
  for(const row of extra){
-  const values=checkRow(row,[[0,points.length-1],position,position,position,color,color,color,
-    fuzz,group,outline,[1,200],[0,20],[0,0],slot,[-1,n-1]],11);
+  const values=checkRow(row,[[0,points.length-1],position,position,position,toyColor,toyColor,toyColor,
+    fuzz,group,outline,toySize,[0,20],[0,0],slot,[-1,n-1]],11);
   const point=points[values[0]].map((v,i)=>v+values[1+i]);
   if(point.some(v=>Math.abs(v)>512))fail('An extra ball is too far from its base.');
   points.push(point);
  }
  for(const row of omissions)checkRow(row,[[0,count-1]]);
- for(const row of moves)checkRow(row,[[0,n-1],position,position,position,[0,n-1]],4);
- checkLines(lines,count);
- for(const row of paints)checkPaintBall(row,count,slot);
+ for(const row of noRotate)checkRow(row,[[0,count-1]]);
+ for(const row of moves)checkRow(row,[[0,n-1],movePosition,movePosition,movePosition,[0,n-1]],4);
+ checkLines(lines,count,toyColor,custom?Math.min(511,n+444):count-1);
+ let openVariation=false;
+ for(const row of paints){
+  if(row==='##'){if(!openVariation)fail('Invalid item paint variation.');openVariation=false;continue;}
+  if(row.startsWith('#')){openVariation=true;continue;}
+  checkPaintBall(row,count,slot);
+ }
+ if(openVariation)fail('Invalid item paint variation.');
  return true;
 }
 function prepareDefinition(original,candidate,type,custom){
  const before=definitionRows(original,type),after=definitionRows(candidate,type);
  if(type==='CLZ'&&custom&&lower(before[0]?.text??'')==='[add clothing]'&&lower(after[0]?.text??'')==='[add clothing]'&&
     (before.length!==after.length||before.some((row,i)=>!compatible(row,after[i]))))return remodelClothing(after);
- if(type==='LNZ'&&(before.length!==after.length||before.some((r,i)=>!compatible(r,after[i])))&&remodelToy(before,after))return;
+ if(type==='LNZ'&&(before.length!==after.length||before.some((r,i)=>!compatible(r,after[i])))&&remodelToy(before,after,custom))return;
  // Paint rows do not allocate attachment IDs. Permit a changed number
  // of marks anchored to the same balls and texture slots as the template.
  const mark=row=>type==='LNZ'&&row?.table==='paint ballz'&&/^\d/.test(row.text);
@@ -494,10 +523,10 @@ function upgradePants(original,bytes){
 // Resource lookup uses the filename stem, but the texture cache compares
 // the path without checking which garment supplied it. Give each embedded
 // pattern a private path while keeping its resource name and mode intact.
-export function clothingPictures(definition,file,pictures,edits){
- const parts=[];
+export function clothingPictures(definition,file,pictures,edits,type='CLZ'){
+ const parts=[],folder=type==='LNZ'?'\\Toyz\\':'\\Clothes\\';
  let start=0;
- for(const {table,text,offset} of definitionRows(definition,'CLZ')){
+ for(const {table,text,offset} of definitionRows(definition,type)){
   if(table!=='texture list')continue;
   const path=text.split(/\s/,1)[0],name=path.slice(path.lastIndexOf('\\')+1,-4);
   const picture=pictures.get(name.toUpperCase());
@@ -506,11 +535,11 @@ export function clothingPictures(definition,file,pictures,edits){
    if(!picture.bytes){
     const row=picture.row,bytes=slice(file,row);
     try{validateNativeResourceBitmap(bytes);}
-    catch{throw new ItemFileError('appearance','Invalid embedded clothing bitmap '+row.name+'.');}
+    catch{throw new ItemFileError('appearance','Invalid embedded item bitmap '+row.name+'.');}
     picture.bytes=clothingBitmap(bytes);
     edits.push({type:'BMP',name:row.name,language:row.language,bytes:picture.bytes});
    }
-   picture.path=new TextEncoder().encode('\\Clothes\\'+customBreedSha256(picture.bytes)+'\\'+name+'.bmp');
+   picture.path=new TextEncoder().encode(folder+customBreedSha256(picture.bytes)+'\\'+name+'.bmp');
   }
   parts.push(definition.subarray(start,offset),picture.path);
   start=offset+path.length;
@@ -563,27 +592,44 @@ function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallbac
   check(source.sha256===stockRow.sha256,'identity','Wrong original item template.');
   originals=Array.from(source.rows.values(),row=>({...row,bytes:slice(originalModuleBytes,row)}));
  }
+ const pristine=row=>candidate.parent.visualHashes?.[row.type+':'+row.name.toUpperCase()]===customBreedSha256(slice(bytes,row));
+ const stockLnzCount=originals.filter(row=>row.type==='LNZ').length;
  const result=[],pictures=new Map();
- if(info.kind==='clothes'){
+ if(info.kind==='clothes'||info.kind==='toy'&&stockLnzCount>0){
   const stockPictures=new Set(originals.filter(row=>row.type==='BMP').map(row=>row.name.toUpperCase()));
+  const stockToyModule=info.kind==='toy'?NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container===info.templateId):null;
   for(const row of candidate.rows.values()){
-   if(row.type==='BMP'&&!stockPictures.has(row.name.toUpperCase()))pictures.set(row.name.toUpperCase(),{row});
+   if(row.type!=='BMP'||stockPictures.has(row.name.toUpperCase())||pristine(row))continue;
+   const stockBmp=stockToyModule?.resources.find(r=>r.type==='BMP'&&r.name.toUpperCase()===row.name.toUpperCase());
+   if(stockBmp&&stockBmp.sha256===customBreedSha256(slice(bytes,row)))continue;
+   pictures.set(row.name.toUpperCase(),{row});
   }
  }
  let converted=0;
+ const childPairs=candidate.childKey?legacyToyChildSprites(info.templateId,candidate.childKey):null;
+ const candidateLnzRows=stockLnzCount===1?[...candidate.rows.values()].filter(row=>row.type==='LNZ'):[];
  const resolve=(type,name)=>{
-  const stockChild=legacyToyChildren.get(info.templateId);
-  if(candidate.childKey&&stockChild){
-   if(name.toUpperCase()===stockChild)return candidate.rows.get(type+':'+candidate.childKey.toUpperCase());
-   if(name.toUpperCase()===stockChild+'_AWAY')return candidate.rows.get(type+':'+candidate.childKey.toUpperCase()+'_AWAY');
+  if(childPairs){
+   const upper=name.toUpperCase();
+   for(const [stockChild,candidateChild] of childPairs){
+    if(upper===stockChild){const found=candidate.rows.get(type+':'+candidateChild);if(found)return found;}
+    if(upper===stockChild+'_AWAY'){const found=candidate.rows.get(type+':'+candidateChild+'_AWAY');if(found)return found;}
+   }
   }
   const exact=candidate.rows.get(type+':'+name.toUpperCase());
   if(exact)return exact;
   if(stockRow.key&&candidate.sourceKey&&name.toUpperCase().startsWith(stockRow.key.toUpperCase())){
    return candidate.rows.get(type+':'+(candidate.sourceKey+name.slice(stockRow.key.length)).toUpperCase());
   }
+  if(type==='LNZ'&&stockRow.key&&candidate.sourceKey){
+   const stockPrefix=stockRow.key.split('_',1)[0].toUpperCase();
+   if(stockPrefix.length>=3&&name.toUpperCase()===stockPrefix){
+    const byPrefix=candidate.rows.get('LNZ:'+candidate.sourceKey.split('_',1)[0].toUpperCase());
+    if(byPrefix)return byPrefix;
+   }
+  }
+  if(type==='LNZ'&&candidateLnzRows.length===1)return candidateLnzRows[0];
  };
- const pristine=row=>candidate.parent.visualHashes?.[row.type+':'+row.name.toUpperCase()]===customBreedSha256(slice(bytes,row));
  for(const {type,name,language,bytes:original} of originals){
   if(!visuals.has(type)||type==='LNZ'&&info.kind!=='toy'||type==='CLZ'&&info.kind!=='clothes')continue;
   const replacement=resolve(type,name);
@@ -620,7 +666,7 @@ function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallbac
    if(error instanceof ItemFileError)throw error;
    throw new ItemFileError('appearance','Invalid '+type+' resource '+name+'.');
   }
-  if(type==='BMP'&&info.kind==='clothes'){
+  if(type==='BMP'&&(info.kind==='clothes'||info.kind==='toy')){
    edited=clothingBitmap(edited);
    pictures.set(name.toUpperCase(),{bytes:edited});
   }
@@ -628,9 +674,9 @@ function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallbac
  }
  // A pattern can change even when the definition is identical to stock.
  if(pictures.size)for(const {type,name,language,bytes:original} of originals){
-  if(type!=='CLZ')continue;
+  if(type!=='CLZ'&&type!=='LNZ')continue;
   const edit=result.find(row=>row.type===type&&row.name===name);
-  const linked=clothingPictures(edit?.bytes??original,bytes,pictures,result);
+  const linked=clothingPictures(edit?.bytes??original,bytes,pictures,result,type);
   if(edit)edit.bytes=linked;
   else if(linked!==original)result.push({type,name,language,bytes:linked});
  }

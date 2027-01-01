@@ -1,4 +1,4 @@
-import {fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,withNativeTransparentPalette} from '../../web/petz/native-palette-spans.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,withNativeTransparentPalette,selectNativePartPalette} from '../../web/petz/native-palette-spans.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
@@ -233,4 +233,69 @@ test('Hex transparency keeps the underlay at palette index 253 for flat and shif
  assert.deepEqual([...pixels], [19,19,88,19,88,19,88,88].flatMap(c=>[c,c,c]));
  fillNativePaletteSpan(pixels,palette,0,1,253);
  assert.equal(pixels[0],88);
+});
+
+test('custom palette draws use an identity color translation map and keepItemSystemColors preserves outline and system slots',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)});
+ const game=new Uint8Array(1024);
+ for(let i=0;i<256;i++)game.set([i,10,20,0],i*4);
+ // Stock translation maps index 244 (black outline) to 247 when both are RGB(0,0,0) in the game palette.
+ const stockMapBytes=Uint8Array.from({length:256},(_,i)=>i===244?247:i);
+ const stockMap=heap.bytes(heap.registerStaticStorage(stockMapBytes),0,256);
+ const pink=new Uint8Array(1024);
+ for(let i=0;i<256;i++)pink.set([200,150,255,0],i*4);
+ pink.set([80,60,220,0],244*4); // over-colored pink outline at 244
+ pink.set([180,105,255,0],247*4); // hot-pink Windows system slot at 247
+ pink.set([197,244,211,0],204*4); // mint iris at 204
+ const items=new Map([['toyz/cat doll.toy','Pink'],['addballz/toyz/cat doll.toy','Pink']]);
+ const options={enablePaletteSwaps:true,keepItemSystemColors:false};
+ const world={...heap.hostServices,global662cd8:game,global663388:stockMap,nativeHexOptions:options};
+ const tables=createNativePetPalettes({world,heap,items:()=>items,palette:name=>name==='Pink'?pink:null});
+ const raw=world.allocateNativePetConstruction(0x3ca0);
+ raw.set(new TextEncoder().encode('Toyz/Cat Doll.toy'),0x3896);
+ const doll=createNativeActorStorage(heap,raw,'alpo');
+ const model={field150:1,field10c0:1,field184:{field37d0:0}};
+
+ // With keepItemSystemColors off, custom draws still use an identity 663388 map (244 -> 244, never 247).
+ tables.around(doll,()=>{
+  assert.equal(world.global663388[244],244);
+  assert.deepEqual([...world.global662cd8.subarray(244*4,244*4+3)],[80,60,220]);
+  assert.deepEqual([...world.global662cd8.subarray(204*4,204*4+3)],[197,244,211]);
+ },model);
+ assert.equal(world.global663388,stockMap);
+ assert.equal(world.global662cd8,game);
+
+ // With keepItemSystemColors on, ramps 10..228 come from Pink while 0..9 and 229..255 stay from Game Palette.
+ options.keepItemSystemColors=true;
+ tables.around(doll,()=>{
+  assert.equal(world.global663388[244],244);
+  assert.deepEqual([...world.global662cd8.subarray(9*4,9*4+3)],[9,10,20]);
+  assert.deepEqual([...world.global662cd8.subarray(10*4,10*4+3)],[200,150,255]);
+  assert.deepEqual([...world.global662cd8.subarray(204*4,204*4+3)],[197,244,211]);
+  assert.deepEqual([...world.global662cd8.subarray(228*4,228*4+3)],[200,150,255]);
+  assert.deepEqual([...world.global662cd8.subarray(229*4,229*4+3)],[229,10,20]);
+  assert.deepEqual([...world.global662cd8.subarray(244*4,244*4+3)],[244,10,20]);
+  assert.deepEqual([...world.global662cd8.subarray(252*4,252*4+3)],[252,10,20]);
+ },model);
+
+ // Per-item override can turn clamping off for one item or on while the global default is off.
+ items.set('system/toyz/cat doll.toy','false');
+ tables.around(doll,()=>{
+  assert.deepEqual([...world.global662cd8.subarray(244*4,244*4+3)],[80,60,220]);
+ },model);
+ options.keepItemSystemColors=false;
+ items.set('system/toyz/cat doll.toy','true');
+ tables.aroundSprite(doll,()=>{
+  assert.equal(world.global663388[244],244);
+  assert.deepEqual([...tables.spriteTable.subarray(244*4,244*4+3)],[244,10,20]);
+  assert.deepEqual([...tables.spriteTable.subarray(204*4,204*4+3)],[197,244,211]);
+ });
+
+ // Part switching between the game palette and a custom part palette updates global663388 alongside global662cd8.
+ const customPart=new Uint8Array(1024).fill(9);
+ const parts={base:game,game,gameMap:stockMap,identityMap:Uint8Array.from({length:256},(_,i)=>i)};
+ selectNativePartPalette(world,parts,customPart);
+ assert.equal(world.global663388[244],244);
+ selectNativePartPalette(world,parts,null);
+ assert.equal(world.global663388,stockMap);
 });

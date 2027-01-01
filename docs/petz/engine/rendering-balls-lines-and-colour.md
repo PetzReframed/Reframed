@@ -1490,4 +1490,5 @@ not recorded original-game RNG state.
 
 - [Paint selection repeatedly tests the last paint region](bugs/original/paint-selection-retests-the-last-region.md) (original game): The paint-region search tests the last region again instead of the earlier ones.
 - [Worn clothes lost transparency after a palette change](bugs/port/worn-palette-transparency.md) (port)
+- [Custom palettes remapped outline colors through the stock color map](bugs/port/custom-palettes-remapped-outline-colors.md) (port): Custom palette draws left the stock `244` to `247` color map active and read Windows system slot `247` for outlines and pupils.
 - [A colour outside the colour table stopped the game](bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md) (port): A colour outside 0 to 255 threw where the original reads the bytes beside its colour table.
