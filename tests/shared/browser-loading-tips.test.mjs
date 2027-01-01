@@ -245,6 +245,7 @@ test('original game loading tips are populated for Petz 5, Oddballz, and Babyz a
 
 test('splash progress bar displays rotating original game tips while recording raw status and preserving compact travel lines', () => {
   const storage = makeStorage();
+  storage.setItem('test.tip-index', '0');
   const tips = Object.freeze([
     'Short original tip.',
     'A much longer original loading screen tip that scales its font size down cleanly so every word fits inside the classic splash load bar without clipping.',
