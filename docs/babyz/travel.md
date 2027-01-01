@@ -106,11 +106,11 @@ Between labels, the banner cycles through 32 tips from `BCYCLE_GLOBAL`. [The hou
 
 `BannerSprite::RunAlways` mixes the rows by swapping pairs, checks a row's frequency and advances the display counter once per update (`0x64b534–0x64b777`). `SetBanner` copies the duration at `0x64b8da`. The page uses one timer for the 200 updates, about six seconds. It avoids consecutive repeats when another eligible tip is available. The [installed comparison](../../tests/babyz/test_installed_travel.py) checks the row timing and frequency. [The page tests](../../tests/babyz/house-travel.test.mjs) check interruptions and the available controls.
 
-**Adoption Center, Web and Help.** In the stock house, press the Adoption Center button to give a new baby a name and appearance. Check the [adoption certificate](storage.md#adoption-certificate) and press **Adopt** to welcome the baby. Cancelling leaves edits to the current baby alone. For twins or a particular outfit use [Adopt with a code](storage.md#enter-a-code-in-the-stock-house) above the room. A house prepared for just one baby has no Adoption Center.
+**Create a Baby, Web and Help.** In the stock house, press the Adoption Center button on the corner bar or choose **Babyz > Create a Baby...** to open the character creator studio ([`baby-creator.mjs`](../../web/babyz/baby-creator.mjs)). Customize a single baby or twins across **Basics**, **Body & Face**, **Hair & Eyes**, **Outfit** and optional **Advanced Settings** (including adoption codes), review the [adoption certificate](storage.md#adoption-certificate) and press **Adopt** to welcome the baby. Cancelling leaves edits to any active baby alone. On a fresh household launch with zero babies, closing Welcome offers a one-time **Welcome Home** prompt (`#house-first-start`) to open **Create a Baby...** or **Explore House First**. A house prepared for just one baby omits the creator studio.
 
 Help shows the current room's instructions and how to move around the house. Open a baby's name in Help to see what the baby wants right now and any favorite toy or food. Picking up a baby who wants attention clears that request. A favorite stays on the card until the baby changes their mind. The same card suggests activities that suit their [movement, grasp, speech and music skills](locomotion.md#the-development-stages). Each baby in group play has a separate entry.
 
-When a baby starts trying syllables, the card lists familiar words for toys, food and animals. **Voice Rec** uses the same words. The card lists one pronunciation per object and follows changes during a lesson. An early syllable needs less practice than a whole word. A word may move back to the practice list when a baby starts trying whole words.
+When a baby starts trying syllables, the card lists familiar words for toys, food and animals. **Tools > Speak to Baby...** and **Options > Voice Commands...** use the same words. The card lists one pronunciation per object and follows changes during a lesson. An early syllable needs less practice than a whole word. A word may move back to the practice list when a baby starts trying whole words.
 
 The minutes update as you play. Five game minutes count for the day. Music and standing also improve through practice. A baby without readable development data has no entry.
 
@@ -122,7 +122,7 @@ The bar constructor places these three buttons at indices 0, 1 and 4 in all four
 
 **The controls.** The preparer draws the bar and the house from the installation's `BBAR_X1` and `HOUSENAV` frames and places them by the rules above for the rooms' 1024 × 768 shell, so the bar lies at the lower left. Each frame of a room's button shows at most the button's size. The Nav button and the rooms' buttons are buttons of the page, named by the banner labels, and Enter or Space works them as a press does, a port addition for the keyboard. The [travel module](../../web/babyz/house-travel.mjs) lights and presses the buttons, plays the bar's and the house's recordings, and moves the player two updates after a press on a room, at the page's update of 30 milliseconds. It keeps the choice of a house closed by a press outside, as the original does.
 
-**Right tap.** Tap **Right tap** in the toolbar, then drag a dressed baby in the Clothes Closet or lift a baby during standing practice. Tap a stopped Record Player this way to replay the mounted record. Tap the button again to cancel. A menu or room change also clears it.
+**Lift / right-click and hold-to-lift.** On touch screens, the house displays the shared Petz touch bar (`#babyz-touch-bar`, [`phone-controls.mjs`](../../web/babyz/phone-controls.mjs), [`browser-mobile-controls.js`](../../web/shared/browser-mobile-controls.js)) outside the room. Tap **Lift / right-click** for a one-shot secondary gesture (or hold one finger still on the room for 500 ms) to drag a dressed baby in the Clothes Closet, lift a baby during standing practice, replay a stopped Record Player or pick a custom picture for a frame.
 
 **Touch camera.** While holding a baby or toy, tap the [camera](photos-and-baby-book.md#the-camera-button) with a second finger to take a photo. This port addition leaves the first finger in control. Changing rooms still requires a free hand.
 
@@ -171,7 +171,13 @@ The stock house starts with the selected baby and supports up to three babies to
 
 ### Playing on a small screen
 
-The house scales each room proportionally to fit the available viewport while keeping movement, room boundaries and camera coordinates in the prepared room's native coordinates. On touch screens, use **Right tap** on the menu bar for secondary interactions and a second finger on the camera button to take a photo while holding a baby or toy.
+On desktop and wide screens, the house scales each room proportionally to fit the available viewport while keeping movement, room boundaries and camera coordinates in the prepared room's native coordinates. On phones and touch devices (or when **Show Phone Controls** is enabled in **Options > Debug Options...**), [`phone-controls.mjs`](../../web/babyz/phone-controls.mjs) mounts the shared Petz Reframed touch bar ([`browser-mobile-controls.js`](../../web/shared/browser-mobile-controls.js), [`browser-phone-view.js`](../../web/shared/browser-phone-view.js)) below the room in portrait or in a `148 px` side column in landscape:
+
+- **Lift / right-click** arms the next touch in the room as a native right-button press, alongside a 500 ms still-finger hold-to-lift gesture.
+- **Scale to Screen** / **Native Room** (`babyz:phone-room-view`) switches between fitting the full `1024 × 768` room and viewing it at native scale.
+- **Zoom** (`−`, `100%` to `400%`, `+`) magnifies the room without resizing the simulation, paired with two-finger pinch-to-zoom, two-finger panning and automatic edge panning while carrying a baby or toy.
+- **Arrow keys** appears automatically whenever a [Red Toy Car](toys.md#the-red-toy-car) is in the active room, opening a `3 × 3` cross directional pad.
+- **Backup** and **Full screen** move from the top menu bar onto 44-pixel touch buttons on the touch bar, and tapping the corner bar's camera with a second finger still takes a photo while holding a baby or toy.
 
 ### What the house page leaves out
 

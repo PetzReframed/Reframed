@@ -44,6 +44,8 @@ export const BABYZ_BEHAVIOR_KEY = BABYZ_STORAGE_PREFIX + "behavior-options";
 export const BABYZ_PREVENT_OFFLINE_ILLNESS_KEY = BABYZ_STORAGE_PREFIX + "prevent-offline-illness";
 export const BABYZ_PREVENT_OFFLINE_DRIFT_KEY = BABYZ_STORAGE_PREFIX + "prevent-offline-drift";
 export const BABYZ_KEYBINDS_KEY = BABYZ_STORAGE_PREFIX + "keybinds";
+export const BABYZ_CLEANUP_OPTIONS_KEY = BABYZ_STORAGE_PREFIX + "cleanup-options";
+export const BABYZ_FIRST_START_OFFERED_KEY = BABYZ_STORAGE_PREFIX + "first-start-offered";
 export const BABYZ_SCENE_BUTTERFLIES_KEY = BABYZ_STORAGE_PREFIX + "scene:disable-butterflies";
 export const BABYZ_SCENE_BUNNY_KEY = BABYZ_STORAGE_PREFIX + "scene:disable-bunny";
 export const BABYZ_SCENE_YARD_NOISES_KEY = BABYZ_STORAGE_PREFIX + "scene:disable-yard-noises";
@@ -283,6 +285,22 @@ function* houseRecords(storage, first) {
       // Leave damaged records in storage, but never offer them for play.
     }
   }
+}
+
+export function isStockHouseEmpty(storage, first, {emptyFirstStart = false} = {}) {
+  if (!storage) return false;
+  const selected = storage.getItem(HOUSE_BABY_KEY);
+  const group = storage.getItem(HOUSE_PLAYMATES_KEY);
+  if (group !== null) return false;
+  const visiting = new Map(), atHome = houseBabies(storage, first, visiting);
+  const hasStarterRecord = Boolean(
+    first && (storage.getItem(ADOPTION_PREFIX + first) !== null || storage.getItem(GRANDMA_PREFIX + first) === "1"),
+  );
+  if (selected === "") return visiting.size > 0 || atHome.size > 0 || (emptyFirstStart && !hasStarterRecord);
+  if (emptyFirstStart && selected === null && !hasStarterRecord && visiting.size === 0 && atHome.size === 0) {
+    return true;
+  }
+  return false;
 }
 
 export function houseBabies(storage, first, visiting = null, dependents = null) {

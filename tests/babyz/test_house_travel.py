@@ -285,21 +285,16 @@ class HousePageTests(unittest.TestCase):
         self.assertLess(html.index('document.addEventListener("babyz-picture-frame"'), html.index("function bindMovableToys("))
         self.assertEqual([tag["id"] for _, tag in Page(html).having("data-nursery-bottle")], ["nursery-milk-bottle"])
 
-    def test_one_set_of_touch_arrows_starts_hidden_for_the_whole_house(self):
+    def test_house_uses_shared_phone_controls_module_instead_of_in_room_strips(self):
         output = self.root / "house.html"
         self.write(output)
-        page = Page(output.read_text(encoding="utf-8"))
-        (_, secondary), = page.having("id", "house-right-tap")
-        self.assertEqual(secondary["aria-pressed"], "false")
-        (_, controls), = page.having("id", "house-car-controls")
-        self.assertIn("hidden", controls)
-        arrows = page.having("data-car-key")
-        self.assertEqual([attrs["data-car-key"] for _, attrs in arrows],
-                         ["ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight"])
-        for tag, attrs in arrows:
-            self.assertEqual(tag, "button")
-            self.assertTrue(attrs["aria-label"])
-            self.assertEqual(attrs["aria-pressed"], "false")
+        html = output.read_text(encoding="utf-8")
+        page = Page(html)
+        self.assertFalse(page.having("id", "house-right-tap"))
+        self.assertFalse(page.having("id", "house-car-controls"))
+        self.assertFalse(page.having("data-car-key"))
+        self.assertIn('"babyz-module/babyz/phone-controls.mjs"', html)
+        self.assertIn('"babyz-module/shared/browser-mobile-controls.js"', html)
 
     def test_stock_house_keeps_one_browser_identity_in_both_layouts(self):
         from tests.babyz.test_adoption import OUTFITS
@@ -324,11 +319,17 @@ class HousePageTests(unittest.TestCase):
                 (_, menu), = page.having("id", target)
                 self.assertIn("popover", menu)
                 self.assertEqual(menu["role"], "menu")
-            for dialog_id in ("house-babies", "house-playmates-dialog", "house-grandma-dialog",
-                              "house-code-dialog", "house-adopt",
+            self.assertFalse(page.having("popovertarget", "house-speech-menu"))
+            for dialog_id in ("house-babies", "house-adopt", "house-first-start",
                               "house-options", "house-help", "babyz-welcome-dialog", "house-cleanup", "house-web"):
                 (tag, _), = page.having("id", dialog_id)
                 self.assertEqual(tag, "dialog", dialog_id)
+            for removed_dialog in ("house-playmates-dialog", "house-grandma-dialog", "house-code-dialog"):
+                self.assertFalse(page.having("id", removed_dialog), removed_dialog)
+            self.assertEqual([attrs["data-manager-tab"] for _, attrs in page.having("data-manager-tab")],
+                             ["household", "playmates", "grandma"])
+            self.assertEqual([attrs["data-creator-tab"] for _, attrs in page.having("data-creator-tab")],
+                             ["basics", "body", "hair", "outfit", "advanced"])
             (_, welcome_open), = page.having("id", "house-welcome-open")
             self.assertIn("hidden", welcome_open)
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
@@ -345,14 +346,15 @@ class HousePageTests(unittest.TestCase):
             self.assertEqual((portrait["width"], portrait["height"]), ("200", "150"))
             self.assertIn("hidden", portrait)
             (_, candidate), = page.having("id", "house-adopt-portrait")
-            self.assertEqual((candidate["width"], candidate["height"]), ("200", "150"))
+            self.assertEqual((candidate["width"], candidate["height"]), ("220", "210"))
             self.assertIn("hidden", candidate)
             (_, variation), = page.having("id", "house-adopt-variation")
             self.assertEqual(variation["type"], "button")
-            self.assertIn("disabled", variation)
-            for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits",
+            (_, adv_toggle), = page.having("id", "babyz-creator-advanced-toggle")
+            self.assertEqual(adv_toggle["type"], "checkbox")
+            for panel_id in ("babyz-code", "babyz-code-load", "babyz-code-generated", "babyz-code-twin", "babyz-outfits",
                              "babyz-playmates", "babyz-playmates-list"):
-                self.assertEqual(len(page.having("id", panel_id)), 1)
+                self.assertEqual(len(page.having("id", panel_id)), 1, panel_id)
             for control in ("home", "send", "send-all", "list", "bring"):
                 self.assertEqual(len(page.having("id", f"babyz-grandma-{control}")), 1)
             self.assertIn('svg[width="0"][height="0"] { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none }',
@@ -856,8 +858,8 @@ class HousePageTests(unittest.TestCase):
         cleanup = page.having("id", "house-cleanup-button")[0][1]
         self.assertEqual(cleanup["aria-haspopup"], "dialog")
         self.assertEqual(page.having("id", cleanup["aria-controls"])[0][0], "dialog")
-        self.assertIn('<button autofocus>Cancel</button>', html)
-        for field in ("room", "confirm", "status"):
+        self.assertIn('<button data-cleanup-cancel autofocus>Cancel</button>', html)
+        for field in ("room", "confirm", "status", "keep-walls", "keep-ledges"):
             self.assertEqual(len(page.having("id", f"house-cleanup-{field}")), 1)
         self.assertEqual(controls["data-corner"], "TL")
         corners = json.loads(re.search(r'id="house-bar-corners">(.*?)</script>', html).group(1))
@@ -1012,11 +1014,12 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual((tag, selector["aria-label"], "hidden" in selector), ("select", "Word to say", True))
         self.assertEqual(selector["aria-describedby"], "babyz-say-progress")
         self.assertEqual(page.having("id", "babyz-say-progress")[0][0], "output")
-        self.assertEqual(len(page.having("popovertarget", "house-speech-menu")), 1)
+        self.assertFalse(page.having("popovertarget", "house-speech-menu"))
+        self.assertEqual(len(page.having("popovertarget", "house-tools-menu")), 1)
         (speech_tag, _), = page.having("id", "house-speech")
         self.assertEqual(speech_tag, "dialog")
         self.assertEqual(len(page.having("id", "house-speech-open")), 1)
-        self.assertEqual(len(page.having("id", "house-voice-commands-open")), 1)
+        self.assertEqual(len(page.having("id", "babyz-options-voice-commands")), 1)
         # The voice module runs after the travel's, from the page's import map.
         self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),
                         html.index('import "babyz-module/babyz/voice.mjs";'))
@@ -1024,6 +1027,7 @@ class HousePageTests(unittest.TestCase):
         plain = (self.root / "plain.html").read_text(encoding="utf-8")
         controls = Page(plain)
         self.assertFalse(controls.having("popovertarget", "house-speech-menu"))
+        self.assertFalse(controls.having("popovertarget", "house-tools-menu"))
         for prefix in ("babyz-say", "babyz-mic-button", "babyz-voice", "babyz-teach", "house-speech"):
             self.assertFalse(any(attrs["id"].startswith(prefix) for _, attrs in controls.having("id")), prefix)
         for name in ("data-mic-state", "data-mic-level"):

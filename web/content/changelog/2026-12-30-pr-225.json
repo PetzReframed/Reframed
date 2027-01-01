@@ -9,12 +9,24 @@
       "message": "Babyz Reframed now includes 5-category Sound Options (Master, Babyz, Toys And Effects, Ambience, Music, and Interface volume sliders plus background mute), Behavior Options (per-goal toggles, game-started reaction switches, and offline illness and hunger/tiredness drift protection), Keybind Options (camera, menu bar, and Toy Car controls), a per-room Scene menu (butterflies, Back Yard bunny and outdoor noises, Kitchen leaking faucet and refrigerator hum, and bubbles), Online Options, and Debug Options."
     },
     {
+      "type": "add",
+      "message": "Added a Create a Baby character creator studio and unified tabbed Babyz Manager (Household, Play Together, and Grandma's House) to Babyz Reframed, with direct baby quick-switching in the Babyz menu, live rotatable multi-pose previews, skin, hair, eye, proportion, facial sculpting, and wardrobe customization, plus an Advanced Settings toggle for adoption codes, variation seeds, development milestones, starting care, favorites, heterochromia, and palette overrides."
+    },
+    {
+      "type": "tweak",
+      "message": "New Babyz Reframed games now open an empty playable house without creating a random starter baby, offering a first-start prompt to either Create a Baby or explore the house first."
+    },
+    {
+      "type": "tweak",
+      "message": "Upgraded Babyz Reframed's Clean Up Toyz confirmation with Keep Items Hung On Walls and Keep Items On Ledges options, moved closet search into compact cabinet-mounted toggle buttons and popovers across all five closets, and unified Petz Reframed's phone touch controls (Lift / right-click, 500 ms hold-to-lift, Scale to Screen / Native Room, 100% to 400% zoom with two-finger pinch and pan, landscape side column, and contextual Toy Car arrow pad) across Babyz Reframed and Oddballz Reframed."
+    },
+    {
       "type": "fix",
       "message": "Sending Babyz to Grandma's House now updates the household in place without reloading the game."
     },
     {
       "type": "remove",
-      "message": "Removed the top-bar Go To menu and Original Room Size option (and Move View / Fit Room bar) from Babyz Reframed so its menu bar and window-fitted room scaling match Petz Reframed."
+      "message": "Removed the top-bar Go To menu, duplicate Voice Rec menu (moving Speak to Baby... into Tools), and Original Room Size option from Babyz Reframed so its menu bar and window-fitted room scaling match Petz Reframed."
     }
   ]
 }

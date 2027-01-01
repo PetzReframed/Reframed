@@ -8,15 +8,16 @@ from playwright.sync_api import expect
 
 
 DIALOG_OPENERS = {
-    "options": ("settings", "#house-options-button", "#house-options"),
-    "cleanup": ("settings", "#house-cleanup-button", "#house-cleanup"),
-    "babies": ("babies-menu", "#house-manage-babies-open", "#house-babies"),
-    "playmates": ("babies-menu", "#house-playmates-open", "#house-playmates-dialog"),
-    "grandma": ("babies-menu", "#house-grandma-open", "#house-grandma-dialog"),
-    "code": ("babies-menu", "#house-code-open", "#house-code-dialog"),
-    "speech": ("speech-menu", "#house-speech-open", "#house-speech"),
-    "help": ("help-menu", "#house-help-open", "#house-help"),
-    "welcome": ("help-menu", "#house-welcome-open", "#babyz-welcome-dialog"),
+    "options": ("settings", "#house-options-button", "#house-options", None),
+    "cleanup": ("settings", "#house-cleanup-button", "#house-cleanup", None),
+    "adopt": ("babies-menu", "#house-adopt-open", "#house-adopt", None),
+    "babies": ("babies-menu", "#house-manage-babies-open", "#house-babies", "household"),
+    "playmates": ("babies-menu", "#house-manage-babies-open", "#house-babies", "playmates"),
+    "grandma": ("babies-menu", "#house-manage-babies-open", "#house-babies", "grandma"),
+    "code": ("babies-menu", "#house-adopt-open", "#house-adopt", "code"),
+    "speech": ("tools-menu", "#house-speech-open", "#house-speech", None),
+    "help": ("help-menu", "#house-help-open", "#house-help", None),
+    "welcome": ("help-menu", "#house-welcome-open", "#babyz-welcome-dialog", None),
 }
 
 
@@ -26,7 +27,7 @@ def wait_house_ready(page):
     expect(page.locator("html")).to_have_attribute("data-babyz-house-ready", "true", timeout=60000)
 
 
-def start_babyz(page, *, touch=False):
+def start_babyz(page, *, touch=False, dismiss_first_start=True):
     """Verify the Petz/Oddballz-style start screen and launch Babyz Reframed."""
     host = page.locator("#babyz-start-host")
     expect(host).to_be_visible()
@@ -52,16 +53,34 @@ def start_babyz(page, *, touch=False):
             play.click()
         expect(welcome).to_be_hidden()
         expect(house).to_have_attribute("data-welcome", "closed")
+    if dismiss_first_start:
+        first_start = page.locator("#house-first-start")
+        if first_start.is_visible():
+            explore = page.locator("#house-first-start-explore")
+            if touch:
+                explore.tap()
+            else:
+                explore.click()
+            expect(first_start).to_be_hidden()
 
 
 def open_menu(page, name):
     if name in DIALOG_OPENERS:
-        menu, button, dialog_id = DIALOG_OPENERS[name]
+        menu, button, dialog_id, tab = DIALOG_OPENERS[name]
         dialog = page.locator(dialog_id)
         if not dialog.is_visible():
             open_menu(page, menu)
             page.locator(button).click()
         expect(dialog).to_be_visible()
+        if tab in ("household", "playmates", "grandma"):
+            dialog.locator(f'[data-manager-tab="{tab}"]').click()
+            expect(dialog.locator(f'[data-manager-panel="{tab}"]')).to_be_visible()
+        elif tab == "code":
+            adv = dialog.locator("#babyz-creator-advanced-toggle")
+            if not adv.is_checked():
+                adv.check()
+            dialog.locator('[data-creator-tab="advanced"]').click()
+            expect(dialog.locator("#babyz-code")).to_be_visible()
         return
     panel = page.locator(f"#house-{name}")
     if not panel.is_visible():
@@ -72,6 +91,39 @@ def open_menu(page, name):
       return box.left >= 0 && box.right <= innerWidth + 1 && box.top >= 0 && box.bottom <= innerHeight + 1
         && menu.scrollWidth <= menu.clientWidth + 1;
     }"""), name
+
+
+def create_starter_baby(page, role, *, appearance="", touch=False):
+    name = baby_name(role)
+    first_start = page.locator("#house-first-start")
+    if first_start.is_visible():
+        create_btn = page.locator("#house-first-start-create")
+        if touch:
+            create_btn.tap()
+        else:
+            create_btn.click()
+        expect(first_start).to_be_hidden()
+        expect(page.locator("#house-adopt")).to_be_visible()
+    else:
+        open_menu(page, "adopt")
+    page.locator('[data-creator-tab="basics"]').click()
+    page.locator("#house-adopt-name").fill(name)
+    page.locator("#house-adopt-appearance").select_option(appearance)
+    submit = page.locator("#house-adopt button[type=submit]")
+    if touch:
+        submit.tap()
+    else:
+        submit.click()
+    expect(page.locator("#babyz-certificate")).to_be_visible()
+    confirm = page.locator("#adoption-confirm")
+    with page.expect_navigation(timeout=60000):
+        if touch:
+            confirm.tap()
+        else:
+            confirm.click()
+    wait_house_ready(page)
+    expect(page.locator("#babyz-stock-name")).to_have_value(name)
+    return name
 
 
 def apply_guests(page, names, playing, room="Playroom"):
@@ -179,15 +231,18 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
     try:
         page.clock.install()
         page.goto(house, timeout=60000)
-        start_babyz(page)
+        start_babyz(page, dismiss_first_start=False)
+        expect(page.locator("#house-first-start")).to_be_visible()
         expect(page.locator("#house-room")).to_have_text("Playroom")
-        first = name_baby(page, "playroom")
+        first = create_starter_baby(page, "playroom")
         active, twin = baby_name("leader"), baby_name("sibling")
         open_menu(page, "code")
         page.locator("#babyz-code").fill(TWIN_CODE)
-        page.locator("#babyz-code-name").fill(active)
+        page.locator("#babyz-code-load").click()
+        page.locator('[data-creator-tab="basics"]').click()
+        page.locator("#house-adopt-name").fill(active)
         page.locator("#babyz-code-twin").fill(twin)
-        page.locator("#babyz-code-form button[type=submit]").click()
+        page.locator("#house-adopt button[type=submit]").click()
         expect(page.locator("#adoption-names")).to_have_text(active + " and " + twin)
         with page.expect_navigation(timeout=60000):
             page.locator("#adoption-confirm").click()
@@ -341,7 +396,7 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         expect(page.locator("#babyz-grandma-home option:checked")).to_have_text(active)
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator("#babyz-grandma-send").click()
-        expect(page.locator("#house-grandma-dialog")).to_be_hidden()
+        expect(page.locator("#house-babies")).to_be_hidden()
         expect(scene.locator("[data-pickup-hand]")).to_have_count(2)
         anchor = """pose => {
           const frame = document.getElementById(pose.getAttribute("href").slice(1));

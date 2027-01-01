@@ -1,4 +1,4 @@
-import {GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, houseBabies, houseBaby, playmateIds} from "./storage.mjs";
+import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, houseBabies, houseBaby, playmateIds} from "./storage.mjs";
 
 function writeGroup(storage, value) {
   if (value === null) storage.removeItem(HOUSE_PLAYMATES_KEY);
@@ -11,7 +11,13 @@ export function selectPlaymates({storage, getSession, first, active, previous, r
   const empty = next === "";
   const group = !empty && ids.length ? JSON.stringify({active: next, ids}) : null;
   const visit = !empty && returning ? GRANDMA_PREFIX + next : null;
-  if ((storage.getItem(HOUSE_BABY_KEY) ?? first) !== active ||
+  const storedSelected = storage.getItem(HOUSE_BABY_KEY);
+  const expectedActive = storedSelected ?? (
+    first && storage.getItem(ADOPTION_PREFIX + first) === null && storage.getItem(GRANDMA_PREFIX + first) !== "1"
+      ? ""
+      : first
+  );
+  if (expectedActive !== active ||
       storage.getItem(HOUSE_PLAYMATES_KEY) !== previous ||
       (empty && (ids.length > 0 || returning)) ||
       (visit && storage.getItem(visit) !== "1") ||

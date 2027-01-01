@@ -272,6 +272,12 @@ export function createBabyzDebugController({
           onBackupReminder();
         }
       : undefined,
+    touchControls: doc?.babyzTouchControls
+      ? {
+          shown: () => Boolean(doc.babyzTouchControls?.shown?.()),
+          set: value => doc.babyzTouchControls?.set?.(value),
+        }
+      : undefined,
     reset,
     dispose: removeGeometryOverlay,
   });
@@ -371,6 +377,13 @@ export function buildBabyzDebugPanel({debug, i18n}) {
         });
       });
       p.body.appendChild(node("p", t("debug.geometryNote")));
+      if (debug.touchControls) {
+        const touch = input(p, i18n?.t?.("debug.touchControls") ?? "Show Phone Controls", "checkbox");
+        touch.checked = debug.touchControls.shown();
+        touch.addEventListener("change", () => {
+          if (isActive() && !touch.disabled) debug.touchControls.set(touch.checked);
+        });
+      }
       p.body.appendChild(diagnostics);
 
       const resetLabel = node("label", t("debug.resetLabel"));

@@ -281,6 +281,10 @@ function savedLinez(cache, formOnly = false) {
   return result;
 }
 
+export function parseLinezText(text) {
+  return savedLinez(encoder.encode(text));
+}
+
 function savedMaterials({cache, differing}, colors, view) {
   // UpdateLinezFileStuff weights the second cache by 100 - age (0x58be95–0x58beb4).
   // At full age (100), weight is zero and the first cache supplies the complete form.

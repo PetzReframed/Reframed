@@ -6,19 +6,28 @@ The Babyz Reframed house shares the classic Windows menu bar, dropdown organizat
 
 ## Menu bar
 
-Press `M` (or the key chosen in **Options > Keybind Options...**) while the room is focused to hide or show `#house-toolbar` ([`browser-menu-bar-gear.js`](../../web/shared/browser-menu-bar-gear.js)). The right end of the bar holds the optional **FPS / TPS** rate readout, the desktop **Restart** button when a downloaded update is ready, **Download a backup of your Babyz**, **Full screen** and **Right tap** on touch devices.
+Press `M` (or the key chosen in **Options > Keybind Options...**) while the room is focused to hide or show `#house-toolbar` ([`browser-menu-bar-gear.js`](../../web/shared/browser-menu-bar-gear.js)). The right end of the bar holds the optional **FPS / TPS** rate readout, the desktop **Restart** button when a downloaded update is ready, **Download a backup of your Babyz** and **Full screen** (which move to the outside-room touch bar on phone screens).
 
 | Menu | Items |
 | --- | --- |
 | **File** | **File Manager...**, **Picture Gallery...**, **Baby Book...** \| **Back Up...**, **Restore...** \| **Download Adoption...**, **Restore This Baby from ZIP...**, **Download .baby**, **Download with New Picture...**, **Export .baby...** \| **Exit** (desktop app) |
-| **Options** | **General Options...**, **Sound Options...**, **Voice Commands...** (when the voice engine is available), **Behavior Options...**, **Keybind Options...**, **Online Options...** (hosted web and desktop) \| **Debug Options...** \| **Clean Up Toyz...** |
-| **Babyz** | **Manage Babyz...**, **Adoption Center...**, **Play Together...**, **Grandma's House...**, **Adopt with a Code...** \| **Import Baby...** |
+| **Options** | **General Options...**, **Sound Options...**, **Voice Commands...** (when the voice engine is available, including **Practice...**), **Behavior Options...**, **Keybind Options...**, **Online Options...** (hosted web and desktop) \| **Debug Options...** \| **Clean Up Toyz...** |
+| **Babyz** | `<Baby Name>` quick-switch rows (with `✓` on active and playing babies) \| **Create a Baby...**, **Babyz Manager...** (`Household`, `Play Together` and `Grandma's House` tabs) |
+| **Tools** | **Toy Case...** (when the Petz Reframed Carrying Case is active), **Speak to Baby...** |
 | **Scene** | Room-specific ambient and visitor toggles plus **Turn Off Bubbles** |
-| **Voice Rec** | **Speak to Baby...**, **Voice Commands...**, **Voice Recognition Practice...** |
 | **Web** | **Reframed**, **GitHub**, **Discord** \| **Choose Another Game** (hosted web) |
 | **Help** | **Babyz Help...**, **Report a Bug...** (hosted web and desktop) \| **Welcome...** (hosted web and desktop) \| **About...**, **Licence...** (hosted web and desktop), **Babyz Guide** \| **Check for Updates** (desktop app) |
 
 Empty groups hide their separators automatically.
+
+## Clean Up Toyz
+
+**Options > Clean Up Toyz...** (`#house-cleanup`) asks before putting away loose toys in the active room and offers the same two retention checkboxes as Petz Reframed:
+
+- **Keep Items Hung On Walls** (`#house-cleanup-keep-walls`): Leaves wall-mounted picture frames and the hanging Cuckoo Clock on the wall when ticked, or returns them to their supply closets when unticked.
+- **Keep Items On Ledges** (`#house-cleanup-keep-ledges`): Leaves loose toys, utensils, food containers and records resting on the room's short shelves and ledges ([ledges and adjacency regions](rooms.md#ledges-and-adjacency-regions)) in place when ticked.
+
+Your checkbox choices save under `babyz:cleanup-options` when you confirm **Clean Up** (and clear from storage when both are unticked). **Cancel** is focused first so an accidental Enter press leaves the room untouched.
 
 ## General Options
 
@@ -73,4 +82,4 @@ The **Scene** menu ([`scene-options.mjs`](../../web/babyz/scene-options.mjs)) sh
 
 - **Options > Online Options...** and **Help > Report a Bug...** ([`reports-page.mjs`](../../web/babyz/reports-page.mjs), [`browser-error-report.js`](../../web/shared/browser-error-report.js), [`crash_reports.py`](../../server/shared/crash_reports.py)) configure crash and bug report uploads (plus **Desktop Updates** in the desktop app) and submit `Game: Babyz` reports with optional household backup ZIP attachments while redacting `.baby` filenames and custom room names.
 - **Help > About...** and **Help > Licence...** ([`help-dialogs.mjs`](../../web/babyz/help-dialogs.mjs)) present the **Babyz Reframed** and **Babyz Original** credits boxes and the project's open-source licence notices (`/content/licence.md`).
-- **Options > Debug Options...** ([`debug-options.mjs`](../../web/babyz/debug-options.mjs)) provides **Pause**, **Resume**, **Step One Tick** (advancing the virtual 30 ms simulation clock by one update), **Refresh Diagnostics**, **Copy Diagnostics** (omitting baby names and private save data), **Show Backup Reminder Now**, **Show Room Boundaries And Hitboxes** (a live color-coded SVG overlay over the active room), and **Reset Game** (**Reset Rooms And Settings; Keep Adopted Babyz** or **Reset Rooms And Settings; Delete All Saved And Imported Babyz**).
+- **Options > Debug Options...** ([`debug-options.mjs`](../../web/babyz/debug-options.mjs)) provides **Pause**, **Resume**, **Step One Tick** (advancing the virtual 30 ms simulation clock by one update), **Refresh Diagnostics**, **Copy Diagnostics** (omitting baby names and private save data), **Show Backup Reminder Now**, **Show Phone Controls** (forcing the shared phone touch bar on or off for the current session), **Show Room Boundaries And Hitboxes** (a live color-coded SVG overlay over the active room), and **Reset Game** (**Reset Rooms And Settings, Keep Adopted Babyz** or **Reset Rooms And Settings, Delete All Saved And Imported Babyz**).

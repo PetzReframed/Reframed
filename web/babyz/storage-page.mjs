@@ -44,6 +44,8 @@ import {compileReframedBabyToBinary, isReframedBabySaveBytes} from "./reframed-b
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
 import {adoptionLinez} from "./adoption-cache.mjs";
+import {bindBabyCreator} from "./baby-creator.mjs";
+import {hideMenu, syncSeparators} from "./classic-menubar.mjs";
 import {drawRosterPortrait, earlierPictureMaterials, houseHeadshot} from "./live-models.mjs";
 import {adoptionClothes, adoptionData, adoptionFile, checkImportLimit, importHouseBaby, portraitNotice, readAdoptionFile}
   from "./house-import.mjs";
@@ -52,7 +54,7 @@ import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength, knowsWord, topicWord} from "./speech.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {watchServerUpdate, showFloatingUpdateNotice} from "../shared/browser-server-update.js";
-import {ADOPTION_PREFIX, BABYZ_PREVENT_OFFLINE_DRIFT_KEY, BABYZ_PREVENT_OFFLINE_ILLNESS_KEY, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
+import {ADOPTION_PREFIX, BABYZ_PREVENT_OFFLINE_DRIFT_KEY, BABYZ_PREVENT_OFFLINE_ILLNESS_KEY, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, isStockHouseEmpty, keptBabies, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
   babyzEntries, babyzToyKey, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, playmateIds, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings, uniqueImportIdentity}
   from "./storage.mjs";
 
@@ -535,20 +537,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // latest value of each record under the same cross-tab check.
   const previous = new Map(), pending = new Map();
   let savesDuringRestore, playmates, previousGroup, saveOnHide, nativeLaunch, browserClock;
-  let recovery, emptyHouse = false;
+  const emptyFirstStart = Boolean(doc.getElementById("house-first-start"));
+  let recovery, emptyHouse = false, emptyBecauseGrandma = false;
   if (naming && storage && !active) {
     try {
-      // An empty house starts with the prepared baby unless all babies were sent to Grandma's House.
+      // Fresh households start with zero babies until the player creates or imports one.
       // An unavailable selection must not start a visit for that baby, who may even be at Grandma's.
       const selected = storage.getItem(HOUSE_BABY_KEY);
       const group = storage.getItem(HOUSE_PLAYMATES_KEY);
-      if (selected === "" && group === null) {
-        const visiting = new Map(), atHome = houseBabies(storage, first, visiting);
-        if (visiting.size > 0 || atHome.size > 0) {
-          emptyHouse = true;
-          adoptionId = null;
-          previousGroup = null;
-        } else recovery = {selected, group};
+      if (isStockHouseEmpty(storage, first, {emptyFirstStart})) {
+        const visiting = new Map();
+        houseBabies(storage, first, visiting);
+        emptyHouse = true;
+        emptyBecauseGrandma = visiting.size > 0;
+        adoptionId = null;
+        previousGroup = null;
       } else if (selected !== null || storage.getItem(ADOPTION_PREFIX + first) !== null ||
           storage.getItem(GRANDMA_PREFIX + first) === "1") {
         recovery = {selected, group};
@@ -1420,7 +1423,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const downloadBaby = doc.getElementById("babyz-download-baby");
   function currentBaby() {
     if (emptyHouse) {
-      if (storage.getItem(HOUSE_BABY_KEY) !== "" || storage.getItem(HOUSE_PLAYMATES_KEY) !== null) throw new Error(stale);
+      if (!isStockHouseEmpty(storage, first, {emptyFirstStart})) throw new Error(stale);
       return;
     }
     if (!kept || houseBaby(storage, first)?.id !== baby.id || !sameProgress()) throw new Error(stale);
@@ -1472,8 +1475,17 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     nameInput.disabled = appearanceInput.disabled = naming.querySelector("button[type=submit]").disabled =
       add.disabled = editorBusy || !kept || preview;
-    if (editing) editing.textContent = emptyHouse ? "All Babyz are visiting Grandma's House." : !kept ? "" : preview ?
-      "Switch Baby to change appearance. The fields below are for " + adoptionName + "." : "Editing " + adoptionName + ".";
+    if (editing) {
+      editing.textContent = emptyHouse
+        ? (emptyBecauseGrandma
+            ? "All Babyz are visiting Grandma's House."
+            : "No Babyz are in the house yet. Choose Create a Baby or Import Baby to add one.")
+        : !kept
+          ? ""
+          : preview
+            ? "Switch Baby to change appearance. The fields below are for " + adoptionName + "."
+            : "Editing " + adoptionName + ".";
+    }
   }
   let activeTransfer = false;
   const busy = value => {
@@ -1575,9 +1587,47 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       updateEditor();
       if (portrait) preview();
     });
+    const babiesMenu = doc.getElementById("house-babies-menu");
+    const quickSep = doc.getElementById("house-babies-quick-sep");
+    function syncQuickBabiesMenu(babies) {
+      if (!babiesMenu || !quickSep) return;
+      for (const old of Array.from(babiesMenu.querySelectorAll("[data-quick-baby-id]"))) {
+        old.remove();
+      }
+      const activeIds = new Set(playing());
+      for (const [id, name] of babies) {
+        const btn = doc.createElement("button");
+        btn.type = "button";
+        btn.dataset.quickBabyId = id;
+        btn.setAttribute("role", "menuitemcheckbox");
+        const isCurrent = Boolean(!emptyHouse && !recovery && baby && id === baby.id);
+        const isGuest = !isCurrent && activeIds.has(id);
+        btn.setAttribute("aria-checked", String(isCurrent || isGuest));
+        btn.textContent = isGuest ? `${name} (playing)` : name;
+        btn.addEventListener("click", () => {
+          hideMenu(babiesMenu);
+          if (editorBusy) return;
+          try {
+            if (recovery) {
+              list.value = id;
+              recoverSelection(list, false);
+              return;
+            }
+            if (!emptyHouse && baby && id === baby.id) return;
+            checkChoice({value: id, textContent: name}, houseBabies(storage, first));
+            playWith(id);
+          } catch (error) {
+            show(error.message);
+          }
+        });
+        babiesMenu.insertBefore(btn, quickSep);
+      }
+      syncSeparators(babiesMenu);
+    }
     function refreshList() {
       const visiting = new Map(), blocked = new Set();
       const babies = houseBabies(storage, first, visiting, blocked);
+      emptyBecauseGrandma = visiting.size > 0 && babies.size === 0;
       fill(list, babies);
       fill(home, babies, blocked);
       fill(away, visiting);
@@ -1589,6 +1639,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       updateEditor();
       if (portrait && panelOpen(menu)) preview();
       updateSend();
+      syncQuickBabiesMenu(babies);
       return babies;
     }
     if (kept || recovery || emptyHouse) {
@@ -1614,7 +1665,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
       }
     }
-    if (emptyHouse && !said) {
+    if (emptyHouse && emptyBecauseGrandma && !said) {
       said = "All Babyz are visiting Grandma's House.";
     }
     if (recovery) {
@@ -2065,24 +2116,107 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
       });
     }
-    function adopt(names, code, look = appearanceInput.value, previewSeed) {
-      const outfit = code && adoptionClothes(code, JSON.parse(doc.getElementById("babyz-outfits").textContent),
-        JSON.parse(catalog.textContent));
+    function adopt(names, code, look = appearanceInput.value, previewSeed, creator = null) {
+      const outfit = creator?.outfit ?? (code && adoptionClothes(code, JSON.parse(doc.getElementById("babyz-outfits").textContent),
+        JSON.parse(catalog.textContent)));
+      const useCompiledSave = Boolean(creator && (creator.customVisual || creator.customCare));
+      if (useCompiledSave) {
+        if (keptBabies(storage).babies.length + names.length > HOUSE_SAVE_COUNT) {
+          throw new Error("This browser already keeps the maximum of " + HOUSE_SAVE_COUNT + " saved babies.");
+        }
+        if (!cache?.textContent || !catalog?.textContent) {
+          throw new Error("This house is missing the appearance or wardrobe catalog needed for custom babies.");
+        }
+      }
+      const parsedCache = useCompiledSave ? JSON.parse(cache.textContent) : null;
+      const parsedCatalog = useCompiledSave ? JSON.parse(catalog.textContent) : null;
       const ids = names.map(newId), additions = [], portraits = [];
       for (const [i, id] of ids.entries()) {
+        const state = creator?.state;
         // InitNewBabySprite (0x58f574–0x58f5c8) tries one food per baby at 75%. A Milk Bottle adds no dislike.
-        const food = (random() >> 2) % 100 < 75 ? 108 + (random() >> 2) % 9 : 108;
+        const drawnFood = (random() >> 2) % 100 < 75 ? 108 + (random() >> 2) % 9 : 108;
+        const dislikedFood = state && state.dislikedFood !== 0
+          ? (state.dislikedFood === -1 ? undefined : state.dislikedFood)
+          : (drawnFood === 108 ? undefined : drawnFood);
         const appearance = code?.appearance || look || undefined;
         const seed = code ? code.seed || Math.max(1, random()) : previewSeed;
         // PetModule::CreateBaby draws a child script independently for each baby (PickFrom3, 0x6100b7).
-        const loadType = 1 + (random() >> 2) % 3;
-        const care = initialCare(code?.fatness);
-        portraits.push({appearance, seed, outfit, fatness: code?.fatness});
-        additions.push([ADOPTION_PREFIX + id, JSON.stringify({version: 1, name: names[i], room, house: true,
-          care, adoptedTime: care.savedTime, initialFatness: code?.fatness,
-          appearance, seed, loadType,
-          dislikedFood: food === 108 ? undefined : food})]);
-        if (outfit) additions.push([babyzClothesKey(id), JSON.stringify(outfit)]);
+        const loadType = state?.loadType >= 1 && state?.loadType <= 3
+          ? state.loadType
+          : 1 + (random() >> 2) % 3;
+        const fatness = creator ? creator.fatness : code?.fatness;
+        const baseCare = initialCare(fatness);
+        if (state) {
+          baseCare.energy = state.energy;
+          baseCare.fullness = state.fullness;
+        }
+        if (useCompiledSave) {
+          const savedTime = baseCare.savedTime;
+          const dev = {
+            stages: state?.stages ?? [0, 0, 0, 0],
+            minutes: 0,
+            days: 0,
+            age: state?.age ?? 0,
+            visits: 0,
+            day: launchDay(savedTime),
+          };
+          const favFood = state?.favoriteFood >= 108 && state?.favoriteFood <= 116
+            ? {concept: state.favoriteFood, time: savedTime}
+            : undefined;
+          const favToy = state?.favoriteToy >= 88 && state?.favoriteToy <= 107
+            ? {concept: state.favoriteToy, time: savedTime}
+            : undefined;
+          const portrait = houseHeadshot(doc, {
+            appearance,
+            seed,
+            materials: creator.materials,
+            outfit,
+            fatness: baseCare.fatness,
+          });
+          if (!portrait) throw new Error("The house could not draw the custom baby's portrait.");
+          const save = adoptionSave({
+            id,
+            baby: {
+              name: names[i],
+              room,
+              house: true,
+              care: baseCare,
+              adoptedTime: savedTime,
+              initialFatness: baseCare.fatness,
+              appearance,
+              seed,
+              loadType,
+              dislikedFood,
+            },
+            development: dev,
+            favoriteFood: favFood,
+            favoriteToy: favToy,
+            clothes: outfit ?? undefined,
+          }, {
+            cache: parsedCache,
+            sections: creator.sections,
+            portrait,
+            catalog: parsedCatalog,
+            words: [],
+            allowLongName: true,
+          });
+          portraits.push({appearance, seed, materials: creator.materials, outfit, fatness: baseCare.fatness});
+          additions.push(
+            [babyzBabyKey(id), babyRecord({room, save})],
+            [IMPORT_PREFIX + id, appearance],
+            [babyzDevelopmentKey(id), JSON.stringify({day: dev.day})],
+          );
+          if (outfit) additions.push([babyzClothesKey(id), JSON.stringify(outfit)]);
+          if (favFood) additions.push([babyzFavoriteFoodKey(id), JSON.stringify(favFood)]);
+          if (favToy) additions.push([babyzFavoriteToyKey(id), JSON.stringify(favToy)]);
+        } else {
+          portraits.push({appearance, seed, outfit, fatness});
+          additions.push([ADOPTION_PREFIX + id, JSON.stringify({version: 1, name: names[i], room, house: true,
+            care: baseCare, adoptedTime: baseCare.savedTime, initialFatness: fatness,
+            appearance, seed, loadType,
+            dislikedFood})]);
+          if (outfit) additions.push([babyzClothesKey(id), JSON.stringify(outfit)]);
+        }
       }
       if (!certificate) return playWith(ids[0], additions, {guests: ids.slice(1)});
       application = {id: ids[0], guests: ids.slice(1), names, additions};
@@ -2096,40 +2230,22 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       doc.dispatchEvent(new CustomEvent("babyz-adoption-preview", {detail: portraits}));
       certificate.showModal();
     }
-    // The room button opens an independent form. A failed adoption or Cancel must leave edits to
-    // the current baby alone. The same checks and transaction handle both ways to adopt.
-    const choice = doc.getElementById("house-adopt-appearance");
-    const previewFace = doc.getElementById("house-adopt-portrait");
-    let variation;
-    if (previewFace) {
-      const another = doc.getElementById("house-adopt-variation");
-      function showFace() {
-        previewFace.hidden = true;
-        drawRosterPortrait(doc, previewFace, {appearance: choice.value, seed: variation, fatness: defaultFatness});
-        another.disabled = !choice.value || previewFace.hidden;
-      }
-      listen(doc.getElementById("house-adopt"), "beforetoggle", event => {
-        if (event.newState === "open") showFace();
-      });
-      listen(choice, "change", () => {
-        variation = undefined;
-        showFace();
-      });
-      listen(another, "click", () => {
-        if (!choice.value || another.disabled) return;
-        variation = Math.max(1, random());
-        showFace();
-      });
-    }
-    listen(center, "submit", event => {
-      event.preventDefault();
-      if (editorBusy || !(kept || emptyHouse)) return;
-      try {
-        const name = uniqueName(true, doc.getElementById("house-adopt-name").value);
-        adopt([name], null, choice.value, variation);
-      } catch (error) {
-        doc.getElementById("house-adopt-error").textContent = error.message;
-      }
+    bindBabyCreator(doc, {
+      cacheNode: cache,
+      outfitsNode: doc.getElementById("babyz-outfits"),
+      catalogNode: catalog,
+      random,
+      defaultFatness,
+      signal: bindingAbort.signal,
+      onAdopt(submission) {
+        if (editorBusy || !(kept || emptyHouse)) return;
+        currentBaby();
+        const checkedNames = submission.names.map(raw => uniqueName(true, raw));
+        if (checkedNames.length === 2 && checkedNames[0].toLowerCase() === checkedNames[1].toLowerCase()) {
+          throw new Error("Give the twins different names.");
+        }
+        adopt(checkedNames, null, submission.appearance, submission.seed, submission);
+      },
     });
     if (codeForm) {
       const field = doc.getElementById("babyz-code"), twin = doc.getElementById("babyz-code-twin");

@@ -1170,10 +1170,10 @@ function makeLiveGroups(doc, form) {
 
 // A certificate draws the last sitting frame of action 2. Project just that frame so reviewing
 // a different appearance never unpacks the active baby's animation or changes its wardrobe.
-export function adoptionPortrait(model, number, {appearance, seed, outfit, fatness}) {
+export function adoptionPortrait(model, number, {appearance, seed, materials, outfit, fatness}) {
   if (!model?.frames?.[number]) return null;
   const single = {...model, frames: {[number]: {...model.frames[number]}}};
-  const form = houseAppearance(single, appearance, null, seed);
+  const form = houseAppearance(single, appearance, materials ?? null, seed);
   const wardrobe = form.clothing && createWardrobe(form.clothing, form.balls.length);
   if (wardrobe) {
     if (outfit) wardrobe.wear(outfit);
@@ -1266,6 +1266,177 @@ export function earlierPictureMaterials(doc, materials) {
 
 export function houseHeadshot(doc, options) {
   return babyHeadshot(houseModel(doc), options);
+}
+
+export function housePalette(doc) {
+  return houseModel(doc)?.palette ?? null;
+}
+
+export function houseWardrobeCatalog(doc) {
+  return houseModel(doc)?.clothing?.garments ?? null;
+}
+
+const CREATOR_EXPRESSIONS = {
+  happy: {lids: {leftClosure: 26, rightClosure: 26, leftSlant: 22, rightSlant: 22}, head: [0, 4, 0], iris: [0, -1]},
+  curious: {lids: {leftClosure: 8, rightClosure: 8, leftSlant: 0, rightSlant: 0}, head: [0, 0, 0], iris: [0, 0]},
+  wink: {lids: {leftClosure: 10, rightClosure: 84, leftSlant: 16, rightSlant: 24}, head: [-10, 4, 7], iris: [1, -1]},
+  sleepy: {lids: {leftClosure: 58, rightClosure: 58, leftSlant: -10, rightSlant: -10}, head: [0, -6, 5], iris: [0, 1]},
+  cheeky: {lids: {leftClosure: 22, rightClosure: 22, leftSlant: -22, rightSlant: -22}, head: [10, -3, -5], iris: [-1, -1]},
+};
+
+const CREATOR_BACKDROPS = {
+  cream: {top: [248, 244, 234], bottom: [232, 224, 208], shadow: [198, 188, 170]},
+  sky: {top: [232, 242, 252], bottom: [206, 224, 242], shadow: [174, 194, 216]},
+  mint: {top: [232, 246, 236], bottom: [208, 228, 214], shadow: [176, 200, 184]},
+  classic: {top: [224, 220, 212], bottom: [198, 194, 186], shadow: [164, 160, 152]},
+};
+
+function creatorPoseFrame(doc, model, pose) {
+  if (pose === "closeup") return STOCK_HEAD_SHOT.number;
+  const groups = model?.groups ?? [];
+  const matchPrefix = (...prefixes) => {
+    for (const prefix of prefixes) {
+      const hit = groups.find(([id]) => id.startsWith(prefix));
+      if (hit && model.frames?.[hit[1]]) return hit[1];
+    }
+    return null;
+  };
+  if (pose === "standing") {
+    const found = matchPrefix("walk-23-", "stand-", "landing-23-", "crib-24-");
+    if (found !== null) return found;
+  } else if (pose === "crawling") {
+    const found = matchPrefix("crawl-", "music-3-16-", "landing-16-");
+    if (found !== null) return found;
+  } else if (pose === "reaching") {
+    const found = matchPrefix("reach-", "crib-24-");
+    if (found !== null) return found;
+  }
+  const sitting = groups.findLast?.(([id]) => id.startsWith("planner-"))?.[1] ??
+    Number(doc.getElementById?.("entry-reference-0")?.dataset?.liveFrame);
+  return model?.frames?.[sitting] ? sitting : STOCK_HEAD_SHOT.number;
+}
+
+export function drawCreatorPreview(doc, canvas, {
+  appearance = "",
+  seed,
+  materials = null,
+  outfit = null,
+  fatness = 50,
+  spots = "",
+  pose = "sitting",
+  expression = "happy",
+  yaw = -24,
+  backdrop = "cream",
+} = {}) {
+  const model = houseModel(doc);
+  if (!model || !canvas?.getContext) return false;
+  const number = creatorPoseFrame(doc, model, pose);
+  const entry = model.frames?.[number];
+  if (!entry) return false;
+  const single = {...model, frames: {[number]: {...entry}}};
+  const form = houseAppearance(single, appearance, materials, seed);
+  if (!form?.head || form.eyes?.length !== 2 || !form.lidColors?.skin || !form.lidColors?.upper) return false;
+  const wardrobe = form.clothing && createWardrobe(form.clothing, form.balls.length);
+  if (wardrobe) {
+    if (outfit) wardrobe.wear(outfit);
+    wardrobe.need();
+  }
+  const dressed = dressedForm(spottedForm(form, spots), wardrobe?.state().worn);
+  const expr = CREATOR_EXPRESSIONS[expression] ?? CREATOR_EXPRESSIONS.happy;
+  const clampedYaw = Math.max(-128, Math.min(127, Math.trunc(Number(yaw) || 0)));
+  const gazeHead = [
+    Math.max(-42, Math.min(42, expr.head[0] - Math.trunc(clampedYaw * 0.6))),
+    expr.head[1],
+    expr.head[2],
+  ];
+  const posed = {
+    ...sizedBody(dressed, bodyLevel(fatness)),
+    lids: expr.lids,
+    roll: 0,
+    rotationYZ: pose === "closeup" ? STOCK_HEAD_SHOT.tilt : 0,
+    outline: true,
+  };
+  const frame = babyFrameModel(posed, number, clampedYaw, "", gazeHead);
+  const projected = projectBallModel(frame);
+  const {actor, bounds: [left, top, right, bottom]} = projected;
+  if (!(right > left && bottom > top && right - left <= 1024 && bottom - top <= 768)) return false;
+  const picture = drawBallModel({...frame, keepOutlineMask: true}, babyDepthOrder(frame), null, false, projected);
+  if (picture.irises.length === 2) {
+    paintEyes(picture, frame, () => expr.iris, actor);
+  }
+  const cw = canvas.width || 220, ch = canvas.height || 210;
+  const context = canvas.getContext("2d");
+  if (!context) return false;
+  const output = context.createImageData(cw, ch);
+  const buf = output.data;
+  const bg = CREATOR_BACKDROPS[backdrop] ?? CREATOR_BACKDROPS.cream;
+  const horizonY = Math.trunc(ch * 0.78);
+  for (let y = 0; y < ch; y++) {
+    const t = y < horizonY ? (y / Math.max(1, horizonY)) * 0.65 : 0.65 + ((y - horizonY) / Math.max(1, ch - horizonY)) * 0.35;
+    const r = Math.round(bg.top[0] + (bg.bottom[0] - bg.top[0]) * t);
+    const g = Math.round(bg.top[1] + (bg.bottom[1] - bg.top[1]) * t);
+    const b = Math.round(bg.top[2] + (bg.bottom[2] - bg.top[2]) * t);
+    for (let x = 0; x < cw; x++) {
+      const idx = (y * cw + x) * 4;
+      buf[idx] = r;
+      buf[idx + 1] = g;
+      buf[idx + 2] = b;
+      buf[idx + 3] = 255;
+    }
+  }
+  const pw = picture.width, ph = picture.height;
+  const pad = pose === "closeup" ? 4 : 10;
+  const scale = pose === "closeup"
+    ? 1
+    : Math.min(1, (cw - pad * 2) / Math.max(1, pw), (ch - pad * 2) / Math.max(1, ph));
+  const dw = Math.max(1, Math.round(pw * scale));
+  const dh = Math.max(1, Math.round(ph * scale));
+  const dx = Math.trunc((cw - dw) / 2);
+  const dy = pose === "closeup" ? Math.trunc((ch - dh) / 2) : Math.max(pad, Math.trunc((ch - dh) * 0.56));
+  if (pose !== "closeup") {
+    const sx = cw / 2, sy = Math.min(ch - 8, dy + dh - 3);
+    const rx = Math.max(24, Math.min(cw * 0.36, dw * 0.42)), ry = 7;
+    for (let y = Math.max(0, Math.floor(sy - ry)); y <= Math.min(ch - 1, Math.ceil(sy + ry)); y++) {
+      for (let x = Math.max(0, Math.floor(sx - rx)); x <= Math.min(cw - 1, Math.ceil(sx + rx)); x++) {
+        const norm = ((x - sx) / rx) ** 2 + ((y - sy) / ry) ** 2;
+        if (norm <= 1) {
+          const idx = (y * cw + x) * 4;
+          const a = 0.45 * (1 - norm);
+          buf[idx] = Math.round(buf[idx] * (1 - a) + bg.shadow[0] * a);
+          buf[idx + 1] = Math.round(buf[idx + 1] * (1 - a) + bg.shadow[1] * a);
+          buf[idx + 2] = Math.round(buf[idx + 2] * (1 - a) + bg.shadow[2] * a);
+        }
+      }
+    }
+  }
+  const srcData = picture.data, outlineMask = picture.outlineMask;
+  for (let y = 0; y < dh; y++) {
+    const py = dy + y;
+    if (py < 0 || py >= ch) continue;
+    const sy = Math.min(ph - 1, Math.floor(y / scale));
+    for (let x = 0; x < dw; x++) {
+      const px = dx + x;
+      if (px < 0 || px >= cw) continue;
+      const sx = Math.min(pw - 1, Math.floor(x / scale));
+      const si = sy * pw + sx;
+      const sa = srcData[si * 4 + 3];
+      const di = (py * cw + px) * 4;
+      if (sa) {
+        buf[di] = srcData[si * 4];
+        buf[di + 1] = srcData[si * 4 + 1];
+        buf[di + 2] = srcData[si * 4 + 2];
+        buf[di + 3] = 255;
+      } else if (outlineMask?.[si]) {
+        buf[di] = 20;
+        buf[di + 1] = 18;
+        buf[di + 2] = 18;
+        buf[di + 3] = 255;
+      }
+    }
+  }
+  context.putImageData(output, 0, 0);
+  canvas.hidden = false;
+  return true;
 }
 
 // The menu uses the same pose without quantizing it or creating a save.

@@ -161,7 +161,7 @@ The button follows the original's states. It is lit while the pointer is over it
 
 Where the original warns in a message box, that the engine is missing or the microphone could not be turned on, the shared Voice Commands panel opens instead. It also opens while the engine downloads for the first time, and from the line's Voice Rec... button, the counterpart of the Voice Rec menu. The panel is Petz 5's ([`browser-voice-panel.js`](../../web/shared/browser-voice-panel.js)), with three of its sentences replaced by Babyz's own (`babyz.voice.intro`, `babyz.voice.downloadingProgress` and `babyz.voice.error.storage` in [`ui-en.json`](../../web/content/ui-en.json)), because Petz 5's sentences name Petz 5 and its File menu.
 
-**Practice with the microphone.** Open **Voice Rec**, select **Voice Rec…** and enable Voice Commands. Choose **Mic On** and then **Practice**. Speak the word shown, or choose **Try another word** to skip it. A match brings up the next prompt. The [practice dialog](../../web/babyz/voice.mjs) uses the same dictionary and last recognized word as ordinary play. A player's attempts start at zero, as in the original. The game continues while the dialog is open. Speech and loud sounds received during practice leave the babies and the **Say to** selection alone.
+**Practice with the microphone.** Open **Options > Voice Commands...** and enable Voice Commands. Choose **Mic On** and then **Practice...**. Speak the word shown, or choose **Try another word** to skip it. A match brings up the next prompt. The [practice dialog](../../web/babyz/voice.mjs) uses the same dictionary and last recognized word as ordinary play. A player's attempts start at zero, as in the original. The game continues while the dialog is open. Speech and loud sounds received during practice leave the babies and the **Say to** selection alone.
 
 **Done** or Escape ends practice. The microphone stays on until you switch it off. Wait for the result before leaving the dialog. Words the recognizer returns after it closes go to the babies. Turning off the microphone also ends practice.
 
@@ -177,7 +177,7 @@ The [voice controls](../../web/babyz/voice.mjs) and microphone use the same reac
 
 ### Speaking to one baby
 
-To call a baby without a microphone, open **Voice Rec** and press **Call** beside the baby's name. Each baby in the room has a button. During a [toy lesson](#teaching-with-a-toy), calling the learner can keep the conversation going. Calling another baby can end the lesson. The next word goes to the baby you called. Use **Say to** instead to change listeners quietly.
+To call a baby without a microphone, open **Tools > Speak to Baby...** and press **Call** beside the baby's name. Each baby in the room has a button. During a [toy lesson](#teaching-with-a-toy), calling the learner can keep the conversation going. Calling another baby can end the lesson. The next word goes to the baby you called. Use **Say to** instead to change listeners quietly.
 
 In [Play Together](storage.md#play-together), **Say to** starts at **All babies**. Choose a name to direct recognized words, **Yes**, **No**, **Shh**, **Say** and **Teach with toy** to that baby. For a lesson with one baby, choose that baby before giving the first reply. With **All babies** selected, the group can hear that reply. The first learner to use it becomes the selection for later words. A choice you make while the reply is waiting takes precedence. The choice follows the baby across rooms. If you leave that baby in a crib, its name becomes unavailable until you return and the choice resets to **All babies**.
 
@@ -208,7 +208,7 @@ When the baby stops to [talk about a toy](autonomous-play.md#talking-about-a-toy
 
 ### Listening and repeating words
 
-Open **Voice Rec** and choose a **Word to say**. The note below the buttons shows how familiar the word is. Choose **All babies** to compare playmates or select one baby to see just their progress. You can check words without turning on the microphone or starting a lesson.
+Open **Tools > Speak to Baby...** and choose a **Word to say**. The note below the buttons shows how familiar the word is. Choose **All babies** to compare playmates or select one baby to see just their progress. You can check words without turning on the microphone or starting a lesson.
 
 If a baby prefers another word for the same thing, try that word or keep practicing the one you picked. If a sound is missing, show the baby the [matching object](#learning-an-objects-name). Picture book prompts without a pronunciation point you to the book.
 

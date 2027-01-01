@@ -344,20 +344,28 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
      if(touchDouble)p.rightDouble=0;
      move(e);
      touchStart=touchPoint;
-     const elapsed=lastTap?e.timeStamp-lastTap.time:Infinity;
-     if(elapsed>=0&&elapsed<ODDBALLZ_DOUBLE_TAP_MS&&tapDistance(e)<=TAP_REPEAT){touchDouble=true;p.leftDoubleClick();lastTap=null;}
-     else{
-      p.leftDown(true,eggPress());const tap=lastTap={time:e.timeStamp,x:e.clientX,y:e.clientY},id=e.pointerId;
-      // The same tap record still standing means: this finger, not moved past TAP_SLOP, not over a control, not
-      // cancelled, no second finger and no mouse press since. The game must have sampled the press (the claim is its).
-      // Check again at the deadline in case a control opened over the still finger.
-      win?.setTimeout?.(()=>{
-       if(lastTap!==tap||touches.size!==1||!touches.has(id)||!p.active||!p.left||p.right||p.unsampledTouchPress||
-          !touchPoint||overTouchControl(touchPoint))return;
-       sampleLayout();
-       if(!oddballzTouchHoldLifts(playpen.world,p.x,p.y))return;
-       lastTap=null;p.leftUp();p.rightDown(true);
-      },ODDBALLZ_TOUCH_HOLD_MS);
+     const liftArmed=canvas.closest?.('[data-touch-mode]')?.getAttribute?.('data-touch-mode')==='lift'||
+      doc?.getElementById?.('oddballz-window')?.getAttribute?.('data-touch-mode')==='lift';
+     if(liftArmed){
+      lastTap=null;p.leftDouble=0;
+      rightTap=touchPoint&&{time:e.timeStamp,clientX:e.clientX,clientY:e.clientY,finger:e.pointerId,anchor:touchPoint};
+      p.rightDown(true);
+     }else{
+      const elapsed=lastTap?e.timeStamp-lastTap.time:Infinity;
+      if(elapsed>=0&&elapsed<ODDBALLZ_DOUBLE_TAP_MS&&tapDistance(e)<=TAP_REPEAT){touchDouble=true;p.leftDoubleClick();lastTap=null;}
+      else{
+       p.leftDown(true,eggPress());const tap=lastTap={time:e.timeStamp,x:e.clientX,y:e.clientY},id=e.pointerId;
+       // The same tap record still standing means: this finger, not moved past TAP_SLOP, not over a control, not
+       // cancelled, no second finger and no mouse press since. The game must have sampled the press (the claim is its).
+       // Check again at the deadline in case a control opened over the still finger.
+       win?.setTimeout?.(()=>{
+        if(lastTap!==tap||touches.size!==1||!touches.has(id)||!p.active||!p.left||p.right||p.unsampledTouchPress||
+           !touchPoint||overTouchControl(touchPoint))return;
+        sampleLayout();
+        if(!oddballzTouchHoldLifts(playpen.world,p.x,p.y))return;
+        lastTap=null;p.leftUp();p.rightDown(true);
+       },ODDBALLZ_TOUCH_HOLD_MS);
+      }
      }
     }else{
      lastTap=null;p.leftDouble=0;p.leftUp();
@@ -391,8 +399,8 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
      let completedRight=!cancelled&&touches.size===1?p.touchRightTap:null;
      if(!cancelled){
       moveTouch(e);
-      // Either finger can end a short two-finger press between shell samples.
-      if(touches.size===2&&rightTap&&!coveredAnchor&&e.timeStamp-rightTap.time<ODDBALLZ_DOUBLE_TAP_MS)
+      // Either finger, or a one-shot Lift press, can end a short right-tap between shell samples.
+      if(rightTap&&(touches.size===2||rightTap.finger===e.pointerId)&&!coveredAnchor&&e.timeStamp-rightTap.time<ODDBALLZ_DOUBLE_TAP_MS)
        completedRight=touchPoint;
       rememberRightLift(touchPoint);
       if(touches.size===1&&p.left)p.touchReleasePoint??=touchPoint;

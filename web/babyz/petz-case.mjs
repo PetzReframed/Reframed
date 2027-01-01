@@ -1719,7 +1719,8 @@ export function bindPetzCase(doc, {
     popups.openContextMenu({x: px, y: py, items});
   }
 
-  function isRightTapActive() {
+  function isRightTapActive(event) {
+    if (event?.babyzRightTap) return true;
     const rightTap = doc.getElementById("house-right-tap");
     if (rightTap?.getAttribute("aria-pressed") === "true") {
       rightTap.setAttribute("aria-pressed", "false");
@@ -1913,7 +1914,7 @@ export function bindPetzCase(doc, {
     event.stopPropagation();
     popups.close();
 
-    if (event.button === 2 || isRightTapActive()) {
+    if (event.button === 2 || isRightTapActive(event)) {
       if (hit.kind === "button" && hit.id === 2) {
         doc.getElementById("babyz-photos-open")?.click();
       } else {
@@ -2157,6 +2158,10 @@ export function bindPetzCase(doc, {
       occupied.delete(slot);
       paintCase();
     }
+  });
+
+  doc.addEventListener("babyz-toys-cleaned", () => {
+    if (enabled) paintCase();
   });
 
   // Enable / disable transitions between Babyz ToyChests (Chest/Frog/Hippo) and Petz Carrying Case.

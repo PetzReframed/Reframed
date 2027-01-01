@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBabyzClassicUi} from "../../web/babyz/classic-ui.mjs";
 import {bindEntryPlayback} from "../../web/babyz/entry-playback.mjs";
+import {BABY_NAMES} from "./kept-baby-fixture.mjs";
 
 function makeElement(tagName, props = {}) {
   const attrs = new Map();
@@ -30,6 +31,12 @@ function makeElement(tagName, props = {}) {
       add(...names) { for (const name of names) this.values.add(name); },
       remove(...names) { for (const name of names) this.values.delete(name); },
       contains(name) { return this.values.has(name); },
+      toggle(name, force) {
+        const next = force === undefined ? !this.values.has(name) : Boolean(force);
+        if (next) this.values.add(name);
+        else this.values.delete(name);
+        return next;
+      },
     },
     setAttribute(name, value) {
       const text = String(value);
@@ -98,6 +105,8 @@ function makeElement(tagName, props = {}) {
           if (selector === "button[popovertarget]" && child.tagName === "BUTTON" && child.hasAttribute("popovertarget")) found.push(child);
           else if (selector === "button" && child.tagName === "BUTTON") found.push(child);
           else if (selector === "input[type=checkbox]" && child.tagName === "INPUT" && child.type === "checkbox") found.push(child);
+          else if (selector === "[data-manager-tab]" && child.dataset?.managerTab) found.push(child);
+          else if (selector === "[data-manager-panel]" && child.dataset?.managerPanel) found.push(child);
           walk(child);
         }
       };
@@ -226,13 +235,13 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   const nav = reg("nav");
   const headings = {};
   for (const [label, target] of [["File", "house-files"], ["Options", "house-settings"],
-      ["Babyz", "house-babies-menu"], ["Scene", "house-scene-menu"], ["Voice Rec", "house-speech-menu"], ["Web", "house-web-menu"], ["Help", "house-help-menu"]]) {
+      ["Babyz", "house-babies-menu"], ["Tools", "house-tools-menu"],
+      ["Scene", "house-scene-menu"], ["Web", "house-web-menu"], ["Help", "house-help-menu"]]) {
     const btn = reg("button", {textContent: label, attrs: {popovertarget: target}});
     nav.append(btn);
     headings[target] = btn;
   }
-  const rightTap = reg("button", {id: "house-right-tap", textContent: "Right tap"});
-  toolbar.append(nav, rightTap);
+  toolbar.append(nav);
   house.append(toolbar);
 
   const fileMenu = makePopover("house-files");
@@ -252,17 +261,14 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   settingsMenu.append(optionsBtn, settingsSep, cleanupBtn);
 
   const babiesMenu = makePopover("house-babies-menu");
-  const manageOpen = reg("button", {id: "house-manage-babies-open", textContent: "Manage Babyz..."});
-  const playmatesOpen = reg("button", {id: "house-playmates-open", textContent: "Play Together...", disabled: true});
-  const grandmaOpen = reg("button", {id: "house-grandma-open", textContent: "Grandma's House..."});
-  const codeOpen = reg("button", {id: "house-code-open", textContent: "Adopt with a Code..."});
-  const importOpen = reg("button", {id: "house-import-baby-open", textContent: "Import Baby..."});
-  babiesMenu.append(manageOpen, playmatesOpen, grandmaOpen, codeOpen, reg("hr"), importOpen);
+  const quickSep = reg("hr", {id: "house-babies-quick-sep", hidden: true});
+  const adoptOpen = reg("button", {id: "house-adopt-open", textContent: "Create a Baby..."});
+  const manageOpen = reg("button", {id: "house-manage-babies-open", textContent: "Babyz Manager..."});
+  babiesMenu.append(quickSep, adoptOpen, manageOpen);
 
-  const speechMenu = makePopover("house-speech-menu");
+  const toolsMenu = makePopover("house-tools-menu");
   const speechOpen = reg("button", {id: "house-speech-open", textContent: "Speak to Baby..."});
-  const voiceCmdOpen = reg("button", {id: "house-voice-commands-open", textContent: "Voice Commands...", hidden: true});
-  speechMenu.append(speechOpen, voiceCmdOpen);
+  toolsMenu.append(speechOpen);
 
   const sceneMenu = makePopover("house-scene-menu");
   const sceneToggle = reg("button", {textContent: "Turn Off Bubbles", attrs: {role: "menuitemcheckbox"}});
@@ -273,25 +279,35 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   const helpGuide = reg("button", {id: "house-help-guide", textContent: "Babyz Guide"});
   helpMenu.append(helpOpen, reg("hr"), helpGuide);
 
+  const adoptDialog = reg("dialog", {id: "house-adopt"});
   const babiesDialog = reg("dialog", {id: "house-babies"});
-  const playmatesDialog = reg("dialog", {id: "house-playmates-dialog"});
+  const householdTab = reg("button", {textContent: "Household", dataset: {managerTab: "household"}});
+  const playmatesTab = reg("button", {textContent: "Play Together", dataset: {managerTab: "playmates"}});
+  const grandmaTab = reg("button", {textContent: "Grandma's House", dataset: {managerTab: "grandma"}});
+  const householdPanel = reg("div", {dataset: {managerPanel: "household"}});
+  const playmatesPanel = reg("div", {hidden: true, dataset: {managerPanel: "playmates"}});
+  const playmatesForm = reg("form", {id: "babyz-playmates"});
   const playmatesList = reg("fieldset", {id: "babyz-playmates-list"});
-  playmatesDialog.append(playmatesList);
-  const grandmaDialog = reg("dialog", {id: "house-grandma-dialog"});
-  const codeDialog = reg("dialog", {id: "house-code-dialog"});
+  const playmatesSubmit = reg("button", {type: "submit", textContent: "Apply Playmates"});
+  playmatesForm.append(playmatesList, playmatesSubmit);
+  playmatesPanel.append(playmatesForm);
+  const grandmaPanel = reg("div", {hidden: true, dataset: {managerPanel: "grandma"}});
+  babiesDialog.append(householdTab, playmatesTab, grandmaTab, householdPanel, playmatesPanel, grandmaPanel);
+  doc.querySelector = sel => sel === "#babyz-playmates button[type=submit]" ? playmatesSubmit : null;
   const speechDialog = reg("dialog", {id: "house-speech"});
   const stockForm = reg("form", {id: "babyz-stock-form"});
-  const stockName = reg("input", {id: "babyz-stock-name", value: "Pat"});
+  const stockName = reg("input", {id: "babyz-stock-name", value: BABY_NAMES.kept});
   const stockImport = reg("button", {id: "babyz-stock-import"});
   stockForm.append(stockName, stockImport);
   const voiceLine = reg("p", {id: "babyz-voice", hidden: true});
   const voiceOptions = reg("button", {id: "babyz-voice-options"});
-  const storageStatus = reg("output", {id: "babyz-storage-status", textContent: "Pat is kept in this browser, in the Playroom."});
+  const storageStatus = reg("output", {id: "babyz-storage-status", textContent: `${BABY_NAMES.kept} is kept in this browser, in the Playroom.`});
   const cleanupStatus = reg("output", {id: "house-cleanup-status"});
 
   return {
-    doc, view, house, toolbar, headings, fileMenu, settingsMenu, sceneMenu, babiesMenu, speechMenu, webMenu, helpMenu,
-    backUp, downloadBaby, babiesDialog, playmatesDialog, playmatesList, grandmaDialog, codeDialog, speechDialog,
+    doc, view, house, toolbar, headings, fileMenu, settingsMenu, sceneMenu, babiesMenu, toolsMenu, webMenu, helpMenu,
+    backUp, downloadBaby, adoptDialog, babiesDialog, householdTab, playmatesTab, grandmaTab,
+    householdPanel, playmatesPanel, playmatesList, playmatesSubmit, grandmaPanel, speechDialog,
     stockForm, stockName, stockImport, voiceLine, voiceOptions, storageStatus, cleanupStatus,
     openedUrls, assignedUrls, timers, setObservedText,
   };
@@ -352,7 +368,7 @@ test("classic menubar organizes File groups, hides empty separators and supports
   // ArrowRight switches to Babyz and focuses its first enabled item; Escape restores focus to Babyz.
   page.settingsMenu.dispatchEvent({type: "keydown", key: "ArrowRight"});
   assert.equal(page.babiesMenu.matches(":popover-open"), true);
-  assert.equal(page.doc.activeElement.textContent, "Manage Babyz...");
+  assert.equal(page.doc.activeElement.textContent, "Create a Baby...");
   page.babiesMenu.dispatchEvent({type: "keydown", key: "Escape"});
   assert.equal(page.babiesMenu.matches(":popover-open"), false);
   assert.equal(page.doc.activeElement, page.headings["house-babies-menu"]);
@@ -396,20 +412,24 @@ test("Back up now and Full screen toolbar icons wire directly to backup and full
   assert.equal(fullIcon.title, "Exit full screen");
 });
 
-test("Babyz and Voice Rec menu commands open classic dialogs and respect availability", () => {
+test("Babyz and Tools menu commands open classic dialogs and switch Babyz Manager tabs", () => {
   const page = makeHousePage();
   let toggled = 0, openedDialogEvent = 0;
   page.babiesDialog.addEventListener("babyz-dialog-open", () => { openedDialogEvent++; });
   page.speechDialog.addEventListener("toggle", () => { toggled++; });
   bindBabyzClassicUi(page.doc, {view: page.view});
+  page.doc.getElementById("house-adopt-open").click();
+  assert.equal(page.adoptDialog.open, true);
+  page.adoptDialog.close();
   page.doc.getElementById("house-manage-babies-open").click();
   assert.equal(page.babiesDialog.open, true);
   assert.equal(openedDialogEvent, 1);
-  // Play Together stays disabled without another baby at home.
-  assert.equal(page.doc.getElementById("house-playmates-open").disabled, true);
-  page.doc.getElementById("house-playmates-open").click();
-  assert.equal(page.playmatesDialog.open, false);
-  // Speak to Baby opens non-modally, triggers toggle, and closes on document Escape when no modal dialog is open.
+  // Apply Playmates submit button stays disabled without another baby at home, while Grandma's House tab switches panels.
+  assert.equal(page.playmatesSubmit.disabled, true);
+  page.grandmaTab.click();
+  assert.equal(page.grandmaPanel.hidden, false);
+  assert.equal(page.householdPanel.hidden, true);
+  // Speak to Baby in Tools opens non-modally, triggers toggle, and closes on document Escape when no modal dialog is open.
   page.doc.getElementById("house-speech-open").click();
   assert.equal(page.speechDialog.open, true);
   assert.equal(toggled, 1);

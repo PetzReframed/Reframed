@@ -8,7 +8,7 @@
 // the player plays the song again once it has ended (Sprite_Record_Player_X1::RunClicks, VA 0x639b72). The preparer
 // gives the geometry, the frames and the songs (tools/babyz/record_player.py). The cabinet counts its slots and scrolls
 // with its buttons as every category closet does (closet.mjs).
-import {TAKEN_UPDATES, UPDATE, bindCloset, createHandSampler, inside, showGrabTip} from "./closet.mjs";
+import {TAKEN_UPDATES, UPDATE, bindCloset, createHandSampler, inside, onSceneLedge, showGrabTip} from "./closet.mjs";
 import {createRecordAudio} from "./record-audio.mjs";
 import {RECORDS_KEY, readRecordLibrary, sameSong} from "./record-library.mjs";
 import {readRecordScore} from "./record-score.mjs";
@@ -599,11 +599,18 @@ export function bindRecords(doc, clock = globalThis) {
   }
   // The player hosts its own record (MoveAlpoInside, 0x639a12). Only loose records belong to the room.
   for (const scene of rooms) scene.addEventListener("babyz-clean-up-room", ({detail}) => {
+    const keepLedges = detail?.keepLedges === true;
     let changed = false;
     // CleanUpPlaypen exempts the player only in the Family Room (0x683765).
     // Its Host takes the mounted record with it (0x5e31c0). Reuse the empty
     // player at the place InitTempAlpo gives its replacement (Family Room RVA 0x2533).
-      if (scene !== home && roomOf(body) === scene && body.where === "floor") {
+    const bodyOnLedge = () => {
+      if (!keepLedges || body.moving || !body.at) return false;
+      const [bx, by] = body.at;
+      const [fl, ft, fw, fh] = data.body.rects[body.shown] ?? [0, 0, 0, 0];
+      return fw > 0 && fh > 0 && onSceneLedge(scene, [bx + fl, by + ft, bx + fl + fw, by + ft + fh]);
+    };
+    if (scene !== home && roomOf(body) === scene && body.where === "floor" && !bodyOnLedge()) {
       stopPlaying();
       if (onTurntable) {
         putAway(onTurntable);
@@ -622,6 +629,11 @@ export function bindRecords(doc, clock = globalThis) {
     }
     for (const record of byNode.values()) {
       if (record.where !== "floor" || roomOf(record) !== scene) continue;
+      if (keepLedges && !record.moving && record.at) {
+        const [rx, ry] = record.at;
+        const [rl, rt, rw, rh] = rects[record.shown] ?? [0, 0, 0, 0];
+        if (rw > 0 && rh > 0 && onSceneLedge(scene, [rx + rl, ry + rt, rx + rl + rw, ry + rt + rh])) continue;
+      }
       record.motion?.stop();
       record.moving = false;
       putAway(record);

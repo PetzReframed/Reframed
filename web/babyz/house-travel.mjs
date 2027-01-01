@@ -18,7 +18,7 @@
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
 import {browserRoomTipTextCss} from "../shared/browser-name-tags.js";
 import {installBabyzSimulationClock} from "./game-speed.mjs";
-import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_BUBBLES_OFF_KEY, BABYZ_TIPS_KEY, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, houseBabies, houseBaby} from "./storage.mjs";
+import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_BUBBLES_OFF_KEY, BABYZ_TIPS_KEY, houseBaby, isStockHouseEmpty} from "./storage.mjs";
 
 export function inside([left, top, right, bottom], [x, y]) {
   // The bar's and the house's tests take the left and top edges and leave out the right and bottom ones.
@@ -190,9 +190,9 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   let kept = null, emptyHouse = false;
   try {
     const stock = Boolean(doc.getElementById("babyz-stock-form"));
-    if (stock && storage?.getItem(HOUSE_BABY_KEY) === "" && storage?.getItem(HOUSE_PLAYMATES_KEY) === null) {
-      const visiting = new Map(), atHome = houseBabies(storage, storageLine.dataset.adoptionId, visiting);
-      emptyHouse = visiting.size > 0 || atHome.size > 0;
+    const emptyFirstStart = Boolean(doc.getElementById("house-first-start"));
+    if (stock && storage) {
+      emptyHouse = isStockHouseEmpty(storage, storageLine.dataset.adoptionId, {emptyFirstStart});
     }
     const active = stock && !emptyHouse && houseBaby(storage, storageLine.dataset.adoptionId);
     kept = active?.room ?? storage?.getItem(BABYZ_AREA_KEY) ?? null;
@@ -281,6 +281,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       }
       doc.dispatchEvent(new CustomEvent("babyz-house-bar-press"));
       panel.showModal();
+      panel.dispatchEvent?.(new CustomEvent("babyz-dialog-open"));
     }
     button.addEventListener("click", openPanel);
     if (name === "help") doc.getElementById("house-help-open")?.addEventListener("click", openPanel);
@@ -294,21 +295,51 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     });
   }
   // Options > Clean Up Toyz (command 0x4e2e) asks before calling the chest's CleanUpPlaypen
-  // (VA 0x50c385, 0x50c3b5). The house asks every time. A dialog leaves the room's updates running.
+  // (VA 0x50c385, 0x50c3b5), matching Petz Reframed's Cleanup confirmation checkboxes and focus rules.
   const cleanup = doc.getElementById("house-cleanup"), status = doc.getElementById("house-cleanup-status");
   if (cleanup) {
     const name = doc.getElementById("house-cleanup-room");
-    doc.getElementById("house-cleanup-button").addEventListener("click", () => {
-      if (cleanup.open || !handFree()) return;
-      if (!house.hidden) close();
-      name.textContent = current;
-      status.textContent = "";
-      cleanup.showModal();
-    });
-    doc.getElementById("house-cleanup-confirm").addEventListener("click", () => {
+    const confirmBtn = doc.getElementById("house-cleanup-confirm");
+    const cancelBtn = cleanup.querySelector?.("[data-cleanup-cancel]") ??
+      cleanup.querySelector?.("form[method=dialog] button:not(#house-cleanup-confirm)") ?? null;
+    const keepWallsInput = doc.getElementById("house-cleanup-keep-walls");
+    const keepLedgesInput = doc.getElementById("house-cleanup-keep-ledges");
+    const cleanupKey = "babyz:cleanup-options";
+    const readCleanupOptions = () => {
+      try {
+        const parsed = JSON.parse(storage?.getItem?.(cleanupKey) ?? "null");
+        return {
+          keepWalls: parsed?.keepWalls === true,
+          keepLedges: parsed?.keepLedges === true,
+        };
+      } catch {
+        return {keepWalls: false, keepLedges: false};
+      }
+    };
+    const writeCleanupOptions = options => {
+      try {
+        if (!options.keepWalls && !options.keepLedges) storage?.removeItem?.(cleanupKey);
+        else storage?.setItem?.(cleanupKey, JSON.stringify({
+          keepWalls: Boolean(options.keepWalls),
+          keepLedges: Boolean(options.keepLedges),
+        }));
+      } catch {
+        // Blocked storage leaves the cleanup choices for this confirmation alone.
+      }
+    };
+    const setDefaultButton = isConfirm => {
+      confirmBtn?.classList?.toggle?.("nd-default", isConfirm);
+      cancelBtn?.classList?.toggle?.("nd-default", !isConfirm);
+    };
+    const runCleanup = () => {
       if (!cleanup.open || name.textContent !== current || !handFree()) return;
+      const options = {
+        keepWalls: keepWallsInput ? Boolean(keepWallsInput.checked) : true,
+        keepLedges: keepLedgesInput ? Boolean(keepLedgesInput.checked) : false,
+      };
+      if (keepWallsInput || keepLedgesInput) writeCleanupOptions(options);
       cleanup.close();
-      const detail = {scene: scene(current), count: 0};
+      const detail = {scene: scene(current), count: 0, ...options};
       // A static list includes toys beyond the room edges, even as copies remove themselves from the scene.
       for (const toy of detail.scene.querySelectorAll(".movable-toy [role=button]")) {
         toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
@@ -318,6 +349,31 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       doc.dispatchEvent(new CustomEvent("babyz-toys-cleaned", {detail}));
       status.textContent = !detail.count ? "No loose toys to put away." :
         detail.count === 1 ? "Put away 1 toy." : "Put away " + detail.count + " toys.";
+    };
+    doc.getElementById("house-cleanup-button").addEventListener("click", () => {
+      if (cleanup.open || !handFree()) return;
+      if (!house.hidden) close();
+      name.textContent = current;
+      status.textContent = "";
+      const saved = readCleanupOptions();
+      if (keepWallsInput) keepWallsInput.checked = saved.keepWalls;
+      if (keepLedgesInput) keepLedgesInput.checked = saved.keepLedges;
+      setDefaultButton(false);
+      cleanup.showModal();
+      cancelBtn?.focus?.();
+    });
+    confirmBtn.addEventListener("click", runCleanup);
+    cleanup.addEventListener?.("focusin", event => {
+      if (event.target === cancelBtn) setDefaultButton(false);
+      else if (event.target === confirmBtn || event.target === keepWallsInput || event.target === keepLedgesInput) {
+        setDefaultButton(true);
+      }
+    });
+    cleanup.addEventListener?.("keydown", event => {
+      if (event.key === "Enter" && (event.target === keepWallsInput || event.target === keepLedgesInput)) {
+        event.preventDefault?.();
+        runCleanup();
+      }
     });
   }
   const tips = JSON.parse(banner?.dataset.tips ?? "[]");
@@ -586,8 +642,10 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   }
 
   const firstBaby = enter(current);
-  if (emptyHouse) firstBaby.dataset.babyAbsent = "true";
-  else firstBaby.removeAttribute("display");
+  if (emptyHouse) {
+    firstBaby.dataset.babyAbsent = "true";
+    firstBaby.setAttribute("display", "none");
+  } else firstBaby.removeAttribute("display");
   doc.addEventListener("babyz-crib-resumed", () => {
     if (current === "Nursery" || !sections.has("Nursery")) return;
     babyRoom = "Nursery";

@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 from server.petz.textures import indexed_bitmap
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
-from tests.babyz.check_playmates import apply_guests, check_playmates, open_menu, start_babyz, wait_house_ready
+from tests.babyz.check_playmates import apply_guests, check_playmates, create_starter_baby, open_menu, start_babyz, wait_house_ready
 from tests.babyz.check_stains import check_stains
 from tests.babyz.test_room_inventory import saved
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
@@ -34,20 +34,20 @@ def check_menu_bar(page):
     bar = page.locator("#house-toolbar")
     room = page.locator('.scene[data-room="Playroom"]')
     expect(room).to_be_visible()
-    expect(bar.locator("nav button")).to_have_text(["File", "Options", "Babyz", "Scene", "Voice Rec", "Tools", "Web", "Help"])
+    expect(bar.locator("nav button")).to_have_text(["File", "Options", "Babyz", "Tools", "Scene", "Web", "Help"])
     expect(bar.locator("#house-backup-now")).to_be_visible()
-    right_tap = bar.locator("#house-right-tap")
-    if page.evaluate("matchMedia('(any-pointer:coarse)').matches"):
-        expect(right_tap).to_be_visible()
+    touch_bar = page.locator("#babyz-touch-bar")
+    if page.evaluate("matchMedia('(pointer:coarse)').matches"):
+        expect(touch_bar).to_be_visible()
     else:
-        expect(right_tap).to_be_hidden()
+        expect(touch_bar).to_be_hidden()
     before = room.bounding_box()
     house_box = page.locator("#babyz-house").bounding_box()
     assert before["y"] >= bar.bounding_box()["height"] - 1
     assert before["y"] + before["height"] <= page.viewport_size["height"] + 1
     assert house_box["y"] + house_box["height"] <= before["y"] + before["height"] + 3
     assert bar.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-    for menu in ("files", "settings", "babies-menu", "scene-menu", "speech-menu", "tools-menu", "web-menu", "help-menu"):
+    for menu in ("files", "settings", "babies-menu", "tools-menu", "scene-menu", "web-menu", "help-menu"):
         open_menu(page, menu)
         assert room.bounding_box() == before
     open_menu(page, "web-menu")
@@ -82,7 +82,9 @@ def check_menu_bar(page):
     page.keyboard.press("Escape")
     expect(page.locator("#babyz-welcome-dialog")).to_be_hidden()
     open_menu(page, "cleanup")
-    cancel_btn = page.locator("#house-cleanup form[method=dialog] button:first-child")
+    expect(page.locator("#house-cleanup-keep-walls")).to_be_visible()
+    expect(page.locator("#house-cleanup-keep-ledges")).to_be_visible()
+    cancel_btn = page.locator("#house-cleanup [data-cleanup-cancel]")
     confirm_btn = page.locator("#house-cleanup-confirm")
     cancel_rest, confirm_rest = cancel_btn.bounding_box(), confirm_btn.bounding_box()
     cancel_btn.hover()
@@ -386,6 +388,7 @@ def check_progress(page):
                 expect(page.locator("#baby-eyes")).to_have_attribute(f"data-{color}", lids[appearance][color])
 
     first_name = name_baby(page, "house")
+    first_dislike = panel.get_attribute("data-disliked-foods")
     visit(page, "Nursery")
     first_stamp = page.locator("#baby-care").get_attribute("data-last-meal-time")
     # A tab may outlive the server's retained builds before the player first uses Back Up.
@@ -469,11 +472,12 @@ def check_progress(page):
     expect(page.locator("#house-adopt")).to_be_visible()
     preview = page.locator("#house-adopt-portrait")
     another = page.locator("#house-adopt-variation")
+    appearance = page.locator("#house-adopt-appearance")
     expect(preview).to_be_visible()
+    appearance.select_option("")
     expect(another).to_be_disabled()
     face = "canvas => canvas.toDataURL()"
     default_face = preview.evaluate(face)
-    appearance = page.locator("#house-adopt-appearance")
     appearance.select_option(selected)
     expect(another).to_be_enabled()
     another.click()
@@ -564,7 +568,7 @@ def check_progress(page):
             page.locator("#babyz-stock-switch").click()
         wait_house_ready(page)
         check_kept("Kitchen", new_name, stamp, selected)
-        assert panel.get_attribute("data-disliked-foods") is None
+        assert panel.get_attribute("data-disliked-foods") == first_dislike
 
     # Change both names and the active baby so keeping existing browser records cannot pass as a restore.
     renamed = name_baby(page, "second renamed")
@@ -871,9 +875,11 @@ def check_code_adoption(page):
     open_menu(page, "code")
     page.locator("#babyz-code").fill(TWIN_CODE)
     expect(page.locator("#babyz-code-info")).to_contain_text("Twins")
-    page.locator("#babyz-code-name").fill(first)
+    page.locator("#babyz-code-load").click()
+    page.locator('[data-creator-tab="basics"]').click()
+    page.locator("#house-adopt-name").fill(first)
     page.locator("#babyz-code-twin").fill(other)
-    adopt = page.locator("#babyz-code-form button[type=submit]")
+    adopt = page.locator("#house-adopt button[type=submit]")
     # Refuse the second wardrobe write on this page only. Publishing either twin would orphan its sibling.
     page.evaluate("""() => {
       const write = Storage.prototype.setItem;
@@ -1211,7 +1217,8 @@ def check_gallery_restore(browser, house, archive):
     try:
         page.clock.install()
         page.goto(house, timeout=60000)
-        start_babyz(page)
+        start_babyz(page, dismiss_first_start=False)
+        create_starter_baby(page, "gallery")
         others = {"petz-port.language": "en", "petz-native.application.v1:registry": "{}", "oddballz.sound-output": "{}"}
         page.evaluate("data => Object.assign(localStorage, data)", others)
         for room in ("Playroom", "Family Room"):
@@ -1702,8 +1709,11 @@ def check_block_bucket(page):
 
 
 def check_car_touch(page, cdp, pose):
-    """Take a car from the closet and check the steering strip on a phone."""
-    controls = page.locator("#house-car-controls")
+    """Take a car from the closet and check the steering pad on a phone."""
+    touch_bar = page.locator("#babyz-touch-bar")
+    arrows_toggle = touch_bar.get_by_role("button", name="Arrow keys")
+    controls = touch_bar.get_by_role("group", name="Hold an arrow to drive the Red Toy Car")
+    expect(arrows_toggle).to_be_hidden()
     expect(controls).to_be_hidden()
     x, y = playroom_item(page, "toy-car", page.touchscreen.tap)
     cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
@@ -1715,12 +1725,14 @@ def check_car_touch(page, cdp, pose):
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     page.clock.run_for(750)
     expect(car).to_be_visible()
+    expect(arrows_toggle).to_be_visible()
+    arrows_toggle.tap()
     expect(controls).to_be_visible()
     page.set_viewport_size({"width": 844, "height": 390})
     page.clock.run_for(90)
     expect(controls).to_be_in_viewport(ratio=0.99)
     expect(page.locator(".room-viewport:visible")).to_be_in_viewport(ratio=0.99)
-    drive = controls.get_by_role("button", name="Drive forward")
+    drive = controls.get_by_role("button", name="up", exact=True)
     box = drive.bounding_box()
     point = {"x": box["x"] + box["width"] / 2, "y": box["y"] + box["height"] / 2}
     cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
@@ -1730,6 +1742,8 @@ def check_car_touch(page, cdp, pose):
     expect(car).not_to_have_attribute("transform", before)
     cdp.send("Input.dispatchTouchEvent", {"type": "touchCancel", "touchPoints": []})
     expect(drive).to_have_attribute("aria-pressed", "false")
+    arrows_toggle.tap()
+    expect(controls).to_be_hidden()
     page.set_viewport_size({"width": 390, "height": 844})
 
 
@@ -1746,20 +1760,20 @@ def check_touch(browser, house, adoption):
     page.clock.pause_at(now + timedelta(seconds=1))
     with page.expect_navigation(url=house, timeout=60000):
         page.locator('a[data-game="babyz"]').tap()
-    start_babyz(page, touch=True)
+    start_babyz(page, touch=True, dismiss_first_start=False)
+    # The independent household already uses the incoming twin's name.
+    create_starter_baby(page, "two", touch=True)
     expect(page.locator("#house-room")).to_have_text("Playroom")
     check_menu_bar(page)
     scene = page.locator('.scene[data-room="Playroom"]')
     initial = scene.bounding_box()
     assert initial["width"] <= page.viewport_size["width"]
     cdp = page.context.new_cdp_session(page)
-    # The independent household already uses the incoming twin's name.
-    name_baby(page, "two")
     pose = page.locator("#room-entry-pose")
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
     expect(scene).to_have_css("touch-action", "none")
     point = pickup_point(page, pose, touch=True)
-    right_tap = page.locator("#house-right-tap")
+    right_tap = page.locator('#babyz-touch-bar [data-mobile-lift="true"]')
     right_tap.tap()
     expect(right_tap).to_have_attribute("aria-pressed", "true")
     pose.evaluate("""pose => {
@@ -1976,8 +1990,20 @@ def check(url):
                 expect(link).to_be_visible()
                 expect(link).to_have_attribute("href", release + suffix)
             assert not fetched, fetched
-            # Seed just the first load so the baby's script table contains all four choices.
+            # Seed just the first starter adoption so the baby's script table contains all four choices.
             # The rest of the visit and all reloads use the browser's random source.
+            with page.expect_navigation(url=house, timeout=60000):
+                tile.click()
+            start_babyz(page, dismiss_first_start=False)
+            expect(page.locator("#house-first-start")).to_be_visible()
+            expect(page.locator("#room-entry-pose")).to_have_attribute("display", "none")
+            assert page.evaluate(
+                "Object.keys(localStorage).filter(k => k.startsWith('babyz:adoption:') || k.startsWith('babyz:baby:')).length"
+            ) == 0
+            page.locator("#house-first-start-explore").click()
+            expect(page.locator("#house-first-start")).to_be_hidden()
+            visit(page, "Nursery")
+            visit(page, "Playroom")
             page.evaluate("sessionStorage.setItem('seed-entry', '1')")
             page.add_init_script('''if (window === top && sessionStorage.getItem("seed-entry")) {
               sessionStorage.removeItem("seed-entry");
@@ -1986,9 +2012,7 @@ def check(url):
               Math.random = () => ((word++ * 37) % 8192) / 8192;
               document.addEventListener("babyz-house-ready", () => { Math.random = regular; }, {once: true});
             }''')
-            with page.expect_navigation(url=house, timeout=60000):
-                tile.click()
-            start_babyz(page)
+            create_starter_baby(page, "house")
             expect(page.locator("#house-room")).to_have_text("Playroom")
             hands = page.locator("#babyz-support-hand").evaluate("el => JSON.parse(el.textContent)")
             assert [(f["x"], f["y"]) for f in hands] == [(14, 20), (14, 20), (12, 18), (12, 18)]

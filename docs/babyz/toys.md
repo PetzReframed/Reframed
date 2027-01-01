@@ -612,7 +612,7 @@ These deviations follow from what the page has:
 - The car's record keeps its heading, which the original does not, so a reloaded car faces the way it was left, with the resting frame whose rectangle the record keeps. It keeps the beep, which the original loses ([The Red Toy Car forgets its beep](bugs/original/the-red-toy-car-forgets-its-beep.md)).
 - A car keeps still in a room that the house page hides and as the hidden model of the closet's copies.
 - The arrow keys reach the car while the page has the focus, where the original reads them while its window is in front.
-- On a touch screen, put the car down in the room to show four arrows below the picture. Hold ↑ to drive forward, ↓ to reverse, or ← and → to turn. Lift your finger to release the arrow. The car finishes its current move before slowing down.
+- On a touch screen, put the car down in the room to offer **Arrow keys** on the shared touch bar ([`phone-controls.mjs`](../../web/babyz/phone-controls.mjs)). Open the cross pad and hold ↑ to drive forward, ↓ to reverse, or ← and → to turn. Lift your finger to release the arrow. The car finishes its current move before slowing down.
 
 ### The Bubble Machine
 
@@ -1288,9 +1288,9 @@ The [Red Toy Car](#the-red-toy-car) stays quiet in storage. Take it out and it d
 
 ### Clean Up Toyz
 
-On the house page, choose **Options → Clean Up Toyz…**. Check the room in the prompt, then choose **Clean Up** to put away its loose toys, including any that have rolled out of reach. **Cancel** or Escape leaves them alone. You can take toys out again from the supply closets. A book returns to its shelf once the last copy is put away, even from another room.
+On the house page, choose **Options → Clean Up Toyz…** ([menus and options windows](options-and-menus.md#clean-up-toyz)). Check the room in the prompt, choose whether to **Keep Items Hung On Walls** and **Keep Items On Ledges** (`babyz:cleanup-options`), and press **Clean Up** to put away its loose toys, including any that have rolled out of reach. **Cancel** or Escape leaves them alone. You can take toys out again from the supply closets. A book returns to its shelf once the last copy is put away, even from another room.
 
-The [house](../../web/babyz/house-travel.mjs) asks for a free hand and leaves the game running during the prompt. The [toy](../../web/babyz/intercom.mjs) uses the same [saved closet record](storage.md#travelling-toys) as a manual return. A whole block tower goes away together. The chest and its contents, toys held by babies, toys on the high chair tray or in the tub, the Big Teddy Bear, potted plants, rooted flowers, magnets and wall-mounted clocks and frames stay put. Loose frames and fallen clocks go back. Loose Milk Bottles, Spoons, jars and bowls go back to the food closet. The microwave, cabinets and both high chair trays keep their contents.
+The [house](../../web/babyz/house-travel.mjs) asks for a free hand and leaves the game running during the prompt. The [toy](../../web/babyz/intercom.mjs) uses the same [saved closet record](storage.md#travelling-toys) as a manual return. A whole block tower goes away together. The chest and its contents, toys held by babies, toys on the high chair tray or in the tub, the Big Teddy Bear, potted plants, rooted flowers and magnets stay put. Wall-mounted clocks and picture frames stay up when **Keep Items Hung On Walls** is ticked and go back to their closets when it is unticked. Loose toys, utensils, food containers and records resting on a room's short ledges stay in place when **Keep Items On Ledges** is ticked. Loose frames and fallen clocks on the floor go back. Loose Milk Bottles, Spoons, jars and bowls off the ledges go back to the food closet. The microwave, cabinets and both high chair trays keep their contents.
 
 Loose records in the active room go back to the cabinet. In the Family Room the [Record Player](songs.md#the-record-player) and its mounted disc stay put and the song continues. Clean up a loose player in any other room and the song stops. The empty player returns to its starting place in the Family Room. A stored player keeps its record.
 

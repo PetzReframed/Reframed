@@ -75,7 +75,7 @@ function paintRow([ball, size, x, y, z, fill, edge, fuzz, outline, group, textur
   return [ball, size, ...direction, color(fill), color(edge), fuzz, outline, group, texture, Number(!!project)];
 }
 
-function cacheText(sections) {
+export function cacheText(sections) {
   const lines = [];
   const rows = name => (sections[name.toLowerCase()] ?? []).map(fields);
   function write(name, values = rows(name)) {
@@ -97,9 +97,11 @@ function cacheText(sections) {
     ["Body Extension", 0], ["Face Extension", 0], ["Ear Extension", 100],
   ]) write(name, [rows(name)[0]?.[0] ?? fallback]);
   for (const name of ["Sounds", "Little one"]) write(name, sections[name.toLowerCase()] ?? []);
+  const headEnlargement = rows("Head Enlargement");
+  const feetEnlargement = rows("Feet Enlargement");
   write("Leg Extension", [0, 0]);
-  write("Head Enlargement", [100, 0]);
-  write("Feet Enlargement", [100, 0]);
+  write("Head Enlargement", headEnlargement.length === 2 ? headEnlargement.map(([v]) => v) : [100, 0]);
+  write("Feet Enlargement", feetEnlargement.length === 2 ? feetEnlargement.map(([v]) => v) : [100, 0]);
   write("Default Scales", rows("Default Scales").map(([scale]) => scale));
   write("Head Rotation Limits");
   write("Head Tilt Limits");
@@ -137,10 +139,10 @@ function cacheText(sections) {
   return {text, paint};
 }
 
-export function adoptionLinez(cache, appearance, seed) {
+export function adoptionLinezFromSections(sections, seed) {
   // LnzInfo::StreamOut (0x5e89b9) calls Linez::StreamOutCache twice. Only use
-  // identical copies here, for the same fresh stock form in both slots.
-  const {text, paint} = cacheText(resolveAdoptionCache(cache, appearance, seed));
+  // identical copies here, for the same fresh form in both slots.
+  const {text, paint} = cacheText(sections);
   const bytes = new TextEncoder().encode(text);
   const end = [0, 0xaa, 0xcc, 0xbb, 3];
   const size = bytes.length + end.length;
@@ -159,4 +161,8 @@ export function adoptionLinez(cache, appearance, seed) {
     if (diameter < 0) marks.push([i, diameter]);
   }
   return {record, marks};
+}
+
+export function adoptionLinez(cache, appearance, seed) {
+  return adoptionLinezFromSections(resolveAdoptionCache(cache, appearance, seed), seed);
 }

@@ -446,18 +446,8 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
   voice.subscribe(render);
   button.hidden = false;
   line.hidden = false;
-  const menuCommand = doc.getElementById("house-voice-commands-open");
-  if (menuCommand) menuCommand.hidden = false;
   const optionsCommand = doc.getElementById("babyz-options-voice-commands");
   if (optionsCommand) optionsCommand.hidden = false;
-  const practiceCommand = doc.getElementById("house-voice-practice-open");
-  if (practiceCommand) {
-    practiceCommand.hidden = false;
-    practiceCommand.addEventListener("click", () => {
-      closePanel(doc.getElementById("house-speech"));
-      panelVoice.practice();
-    });
-  }
   render();
   return voice;
 }

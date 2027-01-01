@@ -179,7 +179,9 @@ class SearchBar(NamedTuple):
     id: str
     targets: tuple[str, ...]
     theme: str
-    # (left, top, width, height) and empty-status center (cx, cy) in the 1024x768 room coordinates.
+    # Toggle button (left, top, width, height), open popover bar (left, top, width, height),
+    # and empty-status center (cx, cy) in the 1024x768 room coordinates.
+    toggle: tuple[int, int, int, int]
     bar: tuple[int, int, int, int]
     empty_center: tuple[int, int]
     label: str
@@ -190,20 +192,25 @@ class SearchBar(NamedTuple):
 CLOSET_SEARCH = {
     "Playroom": SearchBar(
         "playroom-closet-search", ("playroom-closet",), "playroom",
-        (522, 350, 172, 23), (542, 176), "Find a toy in the closet", "No toys match"),
+        (665, 162, 20, 20), (454, 6, 208, 24), (543, 176),
+        "Find a toy in the closet", "No toys match"),
     "Clothes Closet": SearchBar(
         "clothes-closet-search",
         ("clothes-closet", "bottom-clothes-closet", "socks-closet", "misc-closet", "diaper-closet"), "clothes",
-        (264, 263, 310, 24), (418, 145), "Find clothes in the closet", "No clothes match"),
+        (452, 294, 22, 22), (264, 266, 310, 24), (418, 145),
+        "Find clothes in the closet", "No clothes match"),
     "Kitchen": SearchBar(
         "kitchen-closet-search", ("kitchen-closet",), "kitchen",
-        (681, 186, 188, 23), (775, 272), "Find food in the closet", "No food matches", door="kitchen-closet"),
+        (877, 308, 19, 19), (696, 214, 162, 23), (775, 272),
+        "Find food in the closet", "No food matches", door="kitchen-closet"),
     "Attic": SearchBar(
         "attic-closet-search", ("attic-closet",), "attic",
-        (158, 393, 170, 23), (244, 269), "Find an item in the closet", "No items match"),
+        (292, 126, 21, 21), (168, 150, 151, 23), (244, 269),
+        "Find an item in the closet", "No items match"),
     "Family Room": SearchBar(
         "family-room-records-search", ("family-room-records",), "records",
-        (232, 181, 164, 22), (305, 96), "Find a song in the cabinet", "No songs match"),
+        (378, 107, 18, 18), (236, 8, 142, 22), (326, 96),
+        "Find a song in the cabinet", "No songs match"),
 }
 SEARCHABLE_CLOSETS = frozenset(target for spec in CLOSET_SEARCH.values() for target in spec.targets)
 
@@ -215,12 +222,15 @@ def closet_catalog_script(key: str, standing: bool, catalog: list[dict]) -> str:
 
 
 def closet_search_bar(room_name: str, categories: Iterable[str] = ()) -> str:
-    """The Petz-style recessed search strip and empty-match status badge for a browsable closet room."""
+    """Cabinet-mounted search toggle button, collapsible filter popover and empty-match badge for a browsable closet."""
     spec = CLOSET_SEARCH.get(room_name)
     if spec is None:
         return ""
+    tx, ty, tw, th = spec.toggle
     x, y, w, h = spec.bar
     cx, cy = spec.empty_center
+    toggle_style = (f"left:{100 * tx / 1024:.4f}%;top:{100 * ty / 768:.4f}%;"
+                    f"width:{100 * tw / 1024:.4f}%;height:{100 * th / 768:.4f}%")
     bar_style = (f"left:{100 * x / 1024:.4f}%;top:{100 * y / 768:.4f}%;"
                  f"width:{100 * w / 1024:.4f}%;height:{100 * h / 768:.4f}%")
     empty_style = f"left:{100 * cx / 1024:.4f}%;top:{100 * cy / 768:.4f}%"
@@ -234,9 +244,13 @@ def closet_search_bar(room_name: str, categories: Iterable[str] = ()) -> str:
                      f'<select aria-label="Kind of clothes">{"".join(options)}</select>'
                      f'<span class="closet-search-arrow" aria-hidden="true"></span></span>')
     return (f'<search class="closet-search" id="{spec.id}" data-closet-search="{",".join(spec.targets)}" '
-            f'data-closet-theme="{spec.theme}"{door_attr} style="{bar_style}">'
-            f'<span class="closet-search-bar"><span class="closet-search-field">'
-            f'<input type="text" spellcheck="false" autocomplete="off" aria-label="{escape(spec.label)}">'
+            f'data-closet-theme="{spec.theme}"{door_attr}>'
+            f'<button type="button" class="closet-search-toggle" data-closet-search-toggle="" '
+            f'aria-expanded="false" aria-label="{escape(spec.label)}" title="{escape(spec.label)}" '
+            f'style="{toggle_style}"><span class="closet-search-toggle-icon" aria-hidden="true"></span></button>'
+            f'<span class="closet-search-bar" data-closet-search-panel="" style="{bar_style}" hidden>'
+            f'<span class="closet-search-field">'
+            f'<input type="text" spellcheck="false" autocomplete="off" placeholder="Search..." aria-label="{escape(spec.label)}">'
             f'<span class="closet-search-icon" aria-hidden="true"></span>'
             f'<button type="button" class="closet-search-clear" data-closet-search-clear="" '
             f'aria-label="Clear the search"><span class="closet-search-clear-icon" aria-hidden="true"></span></button>'
