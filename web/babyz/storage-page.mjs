@@ -1546,6 +1546,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
   };
   let book, houseFiles;
+  const panelOpen = node => Boolean(node && (node.open || node.matches?.(":popover-open")));
+  const closePanel = node => {
+    if (!node) return;
+    if (node.open && typeof node.close === "function") node.close();
+    else if (node.matches?.(":popover-open")) node.hidePopover();
+  };
   if (naming) {
     nameInput.value = adoptionName;
     appearanceInput.value = appearance;
@@ -1560,12 +1566,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     }
     const menu = renameDialog ?? doc.getElementById("house-babies"), portrait = doc.getElementById("babyz-stock-portrait");
-    const panelOpen = node => Boolean(node && (node.open || node.matches?.(":popover-open")));
-    const closePanel = node => {
-      if (!node) return;
-      if (node.open && typeof node.close === "function") node.close();
-      else if (node.matches?.(":popover-open")) node.hidePopover();
-    };
     function preview() {
       portrait.hidden = true;
       try {

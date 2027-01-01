@@ -8993,3 +8993,49 @@ test("Send All to Grandma's and sending the last baby leave a playable empty hou
   assert.equal(withNewBaby.nodes["babyz-stock-name"].value, BABY_NAMES.visitor);
   assert.equal(withNewBaby.away.options.length, 2);
 });
+
+test("live house switching closes Play Together and Rename Baby dialogs in place without reloading the page", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), session = memoryStorage();
+  const otherName = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const page = stockHouse(first);
+  page.nodes["babyz-house"] = {};
+  page.doc.querySelector = selector => selector === "section.house-room" ? {} : null;
+  let playmatesClosed = 0, renameClosed = 0, reloads = 0;
+  const playmatesDialog = page.nodes["house-playmates-dialog"] = {
+    open: true,
+    close() { this.open = false; playmatesClosed++; },
+  };
+  const renameDialog = page.nodes["house-rename-dialog"] = {
+    open: true,
+    addEventListener() {},
+    close() { this.open = false; renameClosed++; },
+  };
+  let triggerPlaymatesReload = null;
+  bound(page, storage, {
+    session,
+    reload() { reloads++; },
+    bindPlaymates(_doc, {reload}) {
+      triggerPlaymatesReload = reload;
+      return {
+        guestIds: () => [],
+        flushProgress() {},
+        dispose() {},
+      };
+    },
+  });
+  page.add(otherName);
+  assert.equal(reloads, 0);
+  assert.equal(typeof triggerPlaymatesReload, "function");
+  playmatesDialog.open = true;
+  triggerPlaymatesReload();
+  assert.equal(playmatesDialog.open, false);
+  assert.equal(playmatesClosed, 1);
+  assert.equal(reloads, 0);
+
+  renameDialog.open = true;
+  page.appearance.value = "WGX";
+  page.rename(otherName);
+  assert.equal(renameDialog.open, false);
+  assert.equal(renameClosed, 1);
+  assert.equal(reloads, 0);
+});

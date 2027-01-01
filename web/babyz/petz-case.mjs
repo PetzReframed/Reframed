@@ -2465,7 +2465,6 @@ export function bindPetzCase(doc, {
     },
     setSize: setCaseSize,
     setDoorLocked: next => setDoorLocked(next, true),
-    openColorPicker: opener => openCaseTextColorPicker(opener, buttonColorSetting, i18n.t, null),
     redraw: paintCase,
   };
 }
