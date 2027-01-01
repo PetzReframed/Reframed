@@ -526,6 +526,28 @@ test("onSceneLedge recognizes toys resting on room short ledges and cabinet-moun
   assert.equal(closet.filterCount(), null);
   assert.equal(search.hasAttribute("data-filtering"), false);
   assert.equal(panel.hidden, true);
+
+  // Off-target mobile touch-adjustment redirect onto toggle lets pointerdown pass through and ignores click.
+  toggle.getBoundingClientRect = () => ({left: 254, top: 62, right: 264, bottom: 72, width: 10, height: 10});
+  let stoppedOffTarget = false;
+  const offDown = new Event("pointerdown", {bubbles: true, cancelable: true});
+  Object.defineProperties(offDown, {
+    target: {value: toggle},
+    clientX: {value: 258},
+    clientY: {value: 54},
+    stopPropagation: {value() { stoppedOffTarget = true; }},
+  });
+  search.dispatchEvent(offDown);
+  assert.equal(stoppedOffTarget, false);
+  const offClick = new Event("click", {bubbles: true, cancelable: true});
+  Object.defineProperty(offClick, "detail", {value: 1});
+  toggle.dispatchEvent(offClick);
+  assert.equal(panel.hidden, true);
+
+  // Keyboard Enter on role="button" toggle opens the popover.
+  const enterKey = Object.assign(new Event("keydown", {bubbles: true, cancelable: true}), {key: "Enter"});
+  toggle.dispatchEvent(enterKey);
+  assert.equal(panel.hidden, false);
 });
 
 test("bindBabyzPhoneControls wires Petz touch bar, 500ms hold-to-lift, portrait/landscape layout, car D-pad and Debug override", () => {
@@ -570,6 +592,7 @@ test("bindBabyzPhoneControls wires Petz touch bar, 500ms hold-to-lift, portrait/
   win.dispatchEvent(new Event("resize"));
   assert.equal(doc.body.dataset.babyzPhoneSide, "true");
   assert.equal(touchBar.style.width, "148px");
+  assert.equal(touchBar.style.padding, "6px 3px");
 
   const arrowToggle = allButtons().find(b => b.textContent === "Arrow keys");
   assert.equal(arrowToggle.hidden, true);

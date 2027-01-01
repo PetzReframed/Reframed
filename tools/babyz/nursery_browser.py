@@ -2179,7 +2179,8 @@ _CLOSET_SEARCH_CSS = f"""
   --closet-frame:#9698cc; --closet-rail:#5a5c8a; --closet-inset:#2b2c48; --closet-line:#161626; --closet-text:#ececf7; --closet-shadow:#161626; --closet-active:#ffe066 }}
 .scene .closet-search[data-closet-theme="records"], .scene .closet-search-empty[data-closet-theme="records"] {{
   --closet-frame:#ffffff; --closet-rail:#e2dac4; --closet-inset:#fbf8ee; --closet-line:#787162; --closet-text:#24201a; --closet-shadow:#ffffff; --closet-active:#1f7a1f }}
-.scene .closet-search-toggle {{ position:absolute; box-sizing:border-box; margin:0; padding:0; min-width:18px; min-height:18px;
+.scene .closet-search-toggle {{ position:absolute; display:flex; align-items:center; justify-content:center;
+  box-sizing:border-box; margin:0; padding:0; min-width:0; min-height:0;
   border:1px solid; border-radius:2px; background:var(--closet-rail); color:var(--closet-text); cursor:pointer; pointer-events:auto;
   border-color:var(--closet-frame) var(--closet-line) var(--closet-line) var(--closet-frame);
   box-shadow:0 1px 2px rgba(0,0,0,.35) }}
@@ -2187,8 +2188,7 @@ _CLOSET_SEARCH_CSS = f"""
 .scene .closet-search-toggle[aria-expanded="true"], .scene .closet-search[data-filtering="true"] .closet-search-toggle {{
   background:var(--closet-inset); border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line);
   box-shadow:inset 1px 1px 1px rgba(0,0,0,.35), 0 0 0 1px var(--closet-active) }}
-.scene .closet-search-toggle-icon {{ position:absolute; left:50%; top:50%; margin-left:-6px; margin-top:-6px; width:1px; height:1px; pointer-events:none;
-  box-shadow:{_pixel_glyph(_MAGNIFIER_GLYPH)} }}
+.scene .closet-search-toggle-icon {{ display:block; width:72%; height:72%; pointer-events:none; filter:drop-shadow(1px 1px 0 var(--closet-shadow)) }}
 .scene .closet-search-bar {{ position:absolute; box-sizing:border-box; min-height:22px; display:flex; gap:3px; padding:2px; border:1px solid;
   background:var(--closet-rail); border-color:var(--closet-frame) var(--closet-line) var(--closet-line) var(--closet-frame);
   box-shadow:0 2px 6px rgba(0,0,0,.45); pointer-events:auto }}
@@ -2218,7 +2218,7 @@ _CLOSET_SEARCH_CSS = f"""
   padding:4px 8px; white-space:nowrap; border:1px solid; font:700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif;
   background:var(--closet-rail); color:var(--closet-text);
   border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line); pointer-events:none }}
-.scene[data-held-toy] .closet-search :is(input, select, button), .scene:has([data-held="true"]) .closet-search :is(input, select, button) {{ pointer-events:none }}
+.scene[data-held-toy] .closet-search :is(input, select, button, [role="button"]), .scene:has([data-held="true"]) .closet-search :is(input, select, button, [role="button"]) {{ pointer-events:none }}
 @media (pointer:coarse) and (max-width:1055px) {{
   .scene .closet-search-bar {{ min-height:36px !important; min-width:min(240px, 78%) }}
   .scene .closet-search-field input, .scene .closet-search-kind select {{ font-size:16px }}

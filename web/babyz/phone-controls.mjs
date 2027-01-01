@@ -159,7 +159,10 @@ export function bindBabyzPhoneControls(doc, {
     doc.body?.setAttribute?.("data-babyz-phone", "true");
 
     const barHidden = house.hasAttribute("data-toolbar-hidden");
-    const toolbarH = barHidden ? 0 : (toolbar?.offsetHeight || 22);
+    const measuredToolbarH = toolbar?.offsetHeight || 0;
+    const toolbarH = barHidden
+      ? 0
+      : (measuredToolbarH > 0 ? Math.ceil(toolbar?.getBoundingClientRect?.().height || measuredToolbarH) : 22);
     const placement = browserMobilePlacement(width, Math.max(120, height - toolbarH), {
       bar: true,
       shownHeight: logical.height,
@@ -171,6 +174,8 @@ export function bindBabyzPhoneControls(doc, {
       Object.assign(touchBar.style, {
         width: `${BROWSER_TOUCH_COLUMN}px`,
         maxHeight: "100dvh",
+        padding: "6px 3px",
+        overflowX: "hidden",
         overflowY: "auto",
       });
     } else {
@@ -178,11 +183,17 @@ export function bindBabyzPhoneControls(doc, {
       Object.assign(touchBar.style, {
         width: "100%",
         maxHeight: "34dvh",
+        padding: "8px",
+        overflowX: "hidden",
         overflowY: "auto",
       });
     }
 
-    const touchBarH = sideColumn ? 0 : Math.min(Math.round(height * 0.34), touchBar.offsetHeight || 64);
+    const measuredBarH = touchBar.offsetHeight || 0;
+    const rawBarH = measuredBarH > 0
+      ? Math.ceil(touchBar.getBoundingClientRect?.().height || measuredBarH)
+      : 64;
+    const touchBarH = sideColumn ? 0 : Math.min(Math.round(height * 0.34), rawBarH);
     const availW = Math.max(120, sideColumn ? width - BROWSER_TOUCH_COLUMN : width);
     const availH = Math.max(120, height - toolbarH - touchBarH);
 
@@ -385,7 +396,7 @@ export function bindBabyzPhoneControls(doc, {
           startZoom: zoom,
         };
       } else if (fingers.size === 1 && event.isPrimary && !event.babyzRightTap &&
-                 !event.target.closest?.("input,select,textarea,.closet-controls")) {
+                 !event.target.closest?.("input,select,textarea,.closet-controls,[data-closet-search-panel]")) {
         clearHold();
         const info = {
           pointerId: event.pointerId,

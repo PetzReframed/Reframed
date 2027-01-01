@@ -257,6 +257,15 @@ export function bindClosetSearch(doc, bar) {
     : null;
   let expanded = Boolean(panel && !panel.hidden);
   let pressedWhileOpen = null;
+  let pressedDirect = null;
+
+  function directHitOn(node, event) {
+    if (!node || !Number.isFinite(event?.clientX) || !Number.isFinite(event?.clientY)) return true;
+    const box = node.getBoundingClientRect?.();
+    if (!box || (!box.width && !box.height)) return true;
+    return event.clientX >= box.left - 1 && event.clientX <= box.right + 1 &&
+           event.clientY >= box.top - 1 && event.clientY <= box.bottom + 1;
+  }
 
   function isFiltering() {
     return ((input?.value ?? "").trim() !== "") || ((select?.value ?? "") !== "");
@@ -317,25 +326,58 @@ export function bindClosetSearch(doc, bar) {
     if (!open) clear(false, true);
   }
 
-  // Keep pointer and keyboard events on the search controls out of the room's own handlers.
-  for (const type of ["pointerdown", "pointermove", "wheel"]) {
-    bar.addEventListener(type, event => event.stopPropagation());
+  // Keep pointer and keyboard events on the open search panel and direct toggle hits out of the room's own handlers,
+  // while letting Chromium mobile touch-adjustment redirects from neighboring closet buttons or slots pass through.
+  bar.addEventListener("pointerdown", event => {
+    if (panel && !panel.hidden && panel.contains?.(event.target)) {
+      event.stopPropagation();
+      return;
+    }
+    if (toggleButton && (event.target === toggleButton || toggleButton.contains?.(event.target))) {
+      if (!directHitOn(toggleButton, event)) {
+        pressedDirect = false;
+        pressedWhileOpen = null;
+        return;
+      }
+      pressedDirect = true;
+      pressedWhileOpen = expanded;
+      event.stopPropagation();
+    }
+  });
+  for (const type of ["pointermove", "wheel"]) {
+    bar.addEventListener(type, event => {
+      if (panel && !panel.hidden && panel.contains?.(event.target)) event.stopPropagation();
+    });
   }
-  toggleButton?.addEventListener("pointerdown", () => {
-    pressedWhileOpen = expanded;
-  });
   toggleButton?.addEventListener("pointercancel", () => {
+    pressedDirect = null;
     pressedWhileOpen = null;
   });
-  toggleButton?.addEventListener("click", event => {
-    const wasOpen = event?.detail === 0 ? expanded : (pressedWhileOpen ?? expanded);
-    pressedWhileOpen = null;
+  function activateToggle(wasOpen) {
     if (wasOpen) {
       clear(true, true);
       return;
     }
     setExpanded(true);
     input?.focus?.({preventScroll: true});
+  }
+  toggleButton?.addEventListener("click", event => {
+    if (pressedDirect === false) {
+      pressedDirect = null;
+      pressedWhileOpen = null;
+      return;
+    }
+    const wasOpen = event?.detail === 0 ? expanded : (pressedWhileOpen ?? expanded);
+    pressedDirect = null;
+    pressedWhileOpen = null;
+    activateToggle(wasOpen);
+  });
+  toggleButton?.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault?.();
+      event.stopPropagation();
+      activateToggle(expanded);
+    }
   });
   bar.addEventListener("focusout", event => {
     if (!toggleButton || !expanded || isFiltering()) return;

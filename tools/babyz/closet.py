@@ -192,24 +192,24 @@ class SearchBar(NamedTuple):
 CLOSET_SEARCH = {
     "Playroom": SearchBar(
         "playroom-closet-search", ("playroom-closet",), "playroom",
-        (665, 162, 20, 20), (454, 6, 208, 24), (543, 176),
+        (667, 162, 24, 24), (454, 6, 208, 24), (543, 176),
         "Find a toy in the closet", "No toys match"),
     "Clothes Closet": SearchBar(
         "clothes-closet-search",
         ("clothes-closet", "bottom-clothes-closet", "socks-closet", "misc-closet", "diaper-closet"), "clothes",
-        (452, 294, 22, 22), (264, 266, 310, 24), (418, 145),
+        (454, 292, 22, 22), (264, 266, 310, 24), (418, 145),
         "Find clothes in the closet", "No clothes match"),
     "Kitchen": SearchBar(
         "kitchen-closet-search", ("kitchen-closet",), "kitchen",
-        (877, 308, 19, 19), (696, 214, 162, 23), (775, 272),
+        (875, 320, 24, 24), (696, 214, 162, 23), (775, 272),
         "Find food in the closet", "No food matches", door="kitchen-closet"),
     "Attic": SearchBar(
         "attic-closet-search", ("attic-closet",), "attic",
-        (292, 126, 21, 21), (168, 150, 151, 23), (244, 269),
+        (270, 125, 21, 21), (168, 150, 151, 23), (244, 269),
         "Find an item in the closet", "No items match"),
     "Family Room": SearchBar(
         "family-room-records-search", ("family-room-records",), "records",
-        (378, 107, 18, 18), (236, 8, 142, 22), (326, 96),
+        (388, 107, 18, 18), (236, 8, 142, 22), (326, 96),
         "Find a song in the cabinet", "No songs match"),
 }
 SEARCHABLE_CLOSETS = frozenset(target for spec in CLOSET_SEARCH.values() for target in spec.targets)
@@ -243,11 +243,17 @@ def closet_search_bar(room_name: str, categories: Iterable[str] = ()) -> str:
         kind_html = (f'<span class="closet-search-kind">'
                      f'<select aria-label="Kind of clothes">{"".join(options)}</select>'
                      f'<span class="closet-search-arrow" aria-hidden="true"></span></span>')
+    toggle_icon = (
+        '<svg class="closet-search-toggle-icon" viewBox="0 0 12 12" aria-hidden="true">'
+        '<path fill="currentColor" fill-rule="evenodd" '
+        'd="M4.5 1a3.5 3.5 0 1 0 2.12 6.29l3.3 3.3 1.08-1.08-3.3-3.3A3.5 3.5 0 0 0 4.5 1Zm0 1.6a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8Z"/>'
+        '</svg>'
+    )
     return (f'<search class="closet-search" id="{spec.id}" data-closet-search="{",".join(spec.targets)}" '
             f'data-closet-theme="{spec.theme}"{door_attr}>'
-            f'<button type="button" class="closet-search-toggle" data-closet-search-toggle="" '
+            f'<span role="button" tabindex="0" class="closet-search-toggle" data-closet-search-toggle="" '
             f'aria-expanded="false" aria-label="{escape(spec.label)}" title="{escape(spec.label)}" '
-            f'style="{toggle_style}"><span class="closet-search-toggle-icon" aria-hidden="true"></span></button>'
+            f'style="{toggle_style}">{toggle_icon}</span>'
             f'<span class="closet-search-bar" data-closet-search-panel="" style="{bar_style}" hidden>'
             f'<span class="closet-search-field">'
             f'<input type="text" spellcheck="false" autocomplete="off" placeholder="Search..." aria-label="{escape(spec.label)}">'
