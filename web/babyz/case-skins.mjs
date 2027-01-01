@@ -10,7 +10,7 @@
 import {createCaseButtonColors} from "../shared/browser-case-colors.js";
 import {BabyzFileError, PHOTO_NAME_LIMIT, photoName} from "./local-files-plan.mjs";
 import {loadShared} from "./photos.mjs";
-import {BABYZ_STORAGE_PREFIX} from "./storage.mjs";
+import {BABYZ_STORAGE_PREFIX, babyzDatabaseExists} from "./storage.mjs";
 import {
   BABYZ_SKIN_BYTES,
   BABYZ_SKIN_LIMIT,
@@ -295,6 +295,7 @@ async function openPetzSharedSkinStore({indexedDB, storage = null, keeper = null
     if (!create) return null;
     throw new BabyzFileError("unavailable", "This browser does not allow IndexedDB storage for local files.");
   }
+  if (!create && !await babyzDatabaseExists(indexedDB, PETZ_LOCAL_FILES_DATABASE)) return null;
   const [{openLocalFilesStoreCore}, {LocalFileError, localFileLimits}, pictureKeep] = await Promise.all([
     load("browser-local-files-store-core.js"),
     load("browser-local-files-core.js"),

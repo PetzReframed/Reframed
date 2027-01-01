@@ -479,7 +479,7 @@ export function babyzPreferenceStorage(storage) {
 
 // Whether this browser has a named Babyz IndexedDB database, found without making it: the upgrade that would make a
 // missing one is aborted.
-function babyzDatabaseExists(indexedDB, name) {
+export function babyzDatabaseExists(indexedDB, name) {
   if (!indexedDB) return Promise.resolve(false);
   return new Promise(resolve => {
     const request = indexedDB.open(name);
