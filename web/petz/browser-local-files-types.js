@@ -31,6 +31,7 @@
 import {readBrowserPetSoundFolder} from './browser-pet-sounds.js';
 import {MOD_SKIN_BYTES} from './browser-mod-content-types.js';
 import {browserPngToBmp} from '../shared/browser-picture-png.js';
+import {LOADING_SCREEN_FOLDER,checkLoadingScreenBmp,checkLoadingScreenBmpHead,normalizeLoadingScreenBmp} from '../shared/browser-loading-picture.js';
 import {readEditorPlayscene,editorPlaysceneFileName,EditorPlaysceneError} from './browser-playscene-file.js';
 import {compileReframedPlaysceneToEnv,isReframedPlaysceneBytes} from './reframed-playscene-format.js';
 import {isReframedVoiceBytes} from './reframed-voice-format.js';
@@ -61,6 +62,7 @@ export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'returned',parent:'petz',unsupported:'returned',path:'C:\\Petz\\Returned Petz',external:true,pets:true},
  {id:'runaway',parent:'petz',unsupported:'runaway',path:'C:\\Petz\\RunAway Petz',uploads:false,external:true,pets:true},
  {id:'skinz',path:'C:\\Petz\\Skinz',backup:'Skinz',accepts:'skin',live:true},
+ {id:LOADING_SCREEN_FOLDER,path:'C:\\Petz\\Splash',backup:'Splash',accepts:'splash',browserOnly:true},
  {id:'songz',path:'C:\\Petz\\Resource\\Songz',backup:'Resource\\Songz',accepts:'music',live:true,switch:true},
  {id:'sounds',path:'C:\\Petz\\Resource\\Sounds',backup:'Resource\\Sounds',accepts:'sound',live:true},
  ...PETZ_SPECIES.map(s=>({id:s.key,parent:'breeds',path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,
@@ -134,6 +136,7 @@ function playscene(bytes){
 }
 export const LOCAL_FILE_KINDS=Object.freeze({
  skin:Object.freeze({folder:'skinz',extension:'.bmp'}),
+ splash:Object.freeze({folder:LOADING_SCREEN_FOLDER,extension:'.bmp'}),
  sound:Object.freeze({folder:'sounds',extension:'.pzsound'}),
  music:Object.freeze({folder:'songz',extension:'.wav'}),
  playscene:Object.freeze({folder:'area',extension:'.env'}),
@@ -161,7 +164,7 @@ const reframedBreedCandidate=bytes=>jsonTag(bytes,'reframed-breed-v1')||zipFirst
 const reframedVoiceCandidate=bytes=>isReframedVoiceBytes(bytes);
 const reframedPlaysceneCandidate=bytes=>isReframedPlaysceneBytes(bytes);
 // Whether a file given to the window, or a stored file of this folder, is one the breed tools decide about.
-export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&(paletteBitmap(bytes)||paletteJsonCandidate(name,bytes)||paletteActCandidate(name,bytes))||reframedItemCandidate(bytes)||reframedBreedCandidate(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog|pig|bunny|toyz?|clo)$/i.test(String(name)));
+export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&folder!==LOADING_SCREEN_FOLDER&&(paletteBitmap(bytes)||paletteJsonCandidate(name,bytes)||paletteActCandidate(name,bytes))||reframedItemCandidate(bytes)||reframedBreedCandidate(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog|pig|bunny|toyz?|clo)$/i.test(String(name)));
 export const localFolderNeedsBreedTools=folder=>localFileFolder(folder)?.prepared===true||localFileFolder(folder)?.item===true;
 const tools=()=>breedTools??reject('breed-tools');
 const passed=(error,owner)=>{if(error instanceof owner.BreedError||error instanceof owner.PaletteError)reject('breed:'+error.code,error.detail);throw error;};
@@ -250,6 +253,7 @@ export function preparePetFolders(rows){
  for(const row of rows){
   const {file,path}=row;
   if(/\.bmp$/i.test(file.name)&&/^(?:resource\/)?textures(?:\/|$)/i.test(path.join('/')))row.folder??='textures';
+  if(/\.(?:bmp|png|jxl)$/i.test(file.name)&&/^splash(?:\/|$)/i.test(path.join('/')))row.folder??=LOADING_SCREEN_FOLDER;
   if(/snd\.txt$/i.test(file.name))lists.set(key(row),path);
   if(/(?:\.wav|snd\.txt)$/i.test(file.name)&&/^(?:ptzfiles\/(?:cat|dog)|resource\/(?:cat|dog)z)$/i.test(path.slice(-3,-1).join('/'))){
    sets.add(key(row));
@@ -299,6 +303,12 @@ export function identifyLocalFile(name,bytes,{exact=false,folder=null,verifiedId
  let kind,result;
  // An indexed texture is also a valid palette. Only an explicit destination distinguishes them.
  if(folder==='textures'&&(ending==='.bmp'||ascii(bytes,0,'BM'))){kind='texture';const data=exact?bytes:expandTextureTable(bytes);result={bytes:data,info:textureHeader(data,data.length)};}
+ else if(folder===LOADING_SCREEN_FOLDER&&(ascii(bytes,0,'BM')||(!exact&&ascii(bytes,0,'\x89PNG\r\n\x1a\n')))){
+  kind='splash';
+  if(exact)result={bytes,info:checkLoadingScreenBmp(bytes)};
+  else if(ascii(bytes,0,'BM')){const normalized=normalizeLoadingScreenBmp(bytes);result={bytes:normalized.bytes,info:{width:normalized.width,height:normalized.height}};}
+  else{let bmp;try{bmp=browserPngToBmp(bytes);}catch(error){reject('png-unreadable',error?.reason??'');}result={bytes:bmp,info:checkLoadingScreenBmp(bmp)};}
+ }
  else if(ending==='.pzsound'||reframedVoiceCandidate(bytes)){
   kind='sound';
   const leaf=String(name).replace(/^.*[\\/]/,'');
@@ -349,10 +359,11 @@ export function checkLocalFile(folder,name,bytes,verifiedId=null){
 // samples may be any bytes. A start that reads a file only when the game opens it checks each so (head: the file's
 // first LOCAL_FILE_HEAD_BYTES bytes, or all of a shorter one).
 export function checkLocalFileHead(folder,name,head,size){
- const place=localFileFolder(folder),kind=place?.accepts;if(!['skin','music','texture'].includes(kind)||place.external)reject('folder',String(folder));
+ const place=localFileFolder(folder),kind=place?.accepts;if(!['skin','splash','music','texture'].includes(kind)||place.external)reject('folder',String(folder));
  if(!(head instanceof Uint8Array)||!Number.isSafeInteger(size)||size<1||size>LOCAL_FILE_LIMITS.fileBytes||head.length<Math.min(size,LOCAL_FILE_HEAD_BYTES))reject('stored','size');
  if(localFileName(name,kind)!==name)reject('stored','name');
  if(kind==='texture'){textureHeader(head,size);return;}
+ if(kind==='splash'){checkLoadingScreenBmpHead(head,size);return;}
  const d=view(head),whole=n=>head.length>=n;
  if(kind==='skin'){if(!(whole(54)&&ascii(head,0,'BM')&&d.getUint32(14,true)===40&&d.getUint16(28,true)===24&&d.getInt32(18,true)===800&&Math.abs(d.getInt32(22,true))===600&&d.getUint32(10,true)===54&&d.getUint16(26,true)===1&&d.getUint32(30,true)===0&&size>=MOD_SKIN_BYTES&&size<=LOCAL_SKIN_MAX_BYTES))reject('stored','head');return;}
  checkLocalWaveHead(head,size);
@@ -361,6 +372,6 @@ export function checkLocalFileHead(folder,name,head,size){
 // verdict, without rewriting the file into a copy); one that fails is checked whole, so that its refusal names why.
 export function checkStoredLocalFile(folder,name,bytes,verifiedId=null){
  const place=localFileFolder(folder);
- if((place?.accepts==='skin'||place?.accepts==='music')&&!place.external&&bytes instanceof Uint8Array)try{checkLocalFileHead(folder,name,bytes.subarray(0,LOCAL_FILE_HEAD_BYTES),bytes.length);return;}catch{}
+ if((place?.accepts==='skin'||place?.accepts==='splash'||place?.accepts==='music')&&!place.external&&bytes instanceof Uint8Array)try{checkLocalFileHead(folder,name,bytes.subarray(0,LOCAL_FILE_HEAD_BYTES),bytes.length);return;}catch{}
  return checkLocalFile(folder,name,bytes,verifiedId);
 }

@@ -13,6 +13,9 @@ import {createBrowserMenuBarSwitch} from '../shared/browser-menu-bar-gear.js';
 import {installBrowserBackUpNowStyle,startBrowserBackupDownload,applyBrowserFileIcon,BROWSER_BACK_UP_NOW} from '../shared/browser-back-up-now.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from '../shared/browser-rate-overlay.js';
 import {createBrowserGameFrame,createBrowserGameStatus,suppressBrowserContextMenu} from '../shared/browser-game-page.js';
+import {ODDBALLZ_LOADING_TIPS} from '../shared/browser-loading-tips.js';
+import {LOADING_SCREEN_FOLDER,ODDBALLZ_LOADING_PICTURE_NAME,readSelectedLoadingScreen} from '../shared/browser-loading-picture.js';
+import {localFileKey} from '../shared/browser-local-files-store-core.js';
 import {menuControlKey} from '../shared/ui-availability.js';
 import {createBrowserOptionsPanels} from '../shared/browser-options-panels.js';
 import {createBrowserBackgroundMute} from '../shared/browser-sound-output.js';
@@ -1751,12 +1754,12 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
  const params=new URLSearchParams(search);
  const lifetime=new AbortController();
  let releaseProfiles,resizeObserver,waveOutput,stopped=false,soundWorld=null;
- // gesture: the press that started the game (the page's start button). The sound output is made and woken in it, so
- // sound runs from the first update without another press; a browser that refuses is asked again at the next press.
+ // gesture: an optional press that started the game. The sound output is made at mount and woken at once where
+ // autoplay is allowed; a browser that suspends it until a gesture wakes the same context at the next press.
  // Sound Options' levels are kept in Oddballz's own preferences; the background mute needs a page to watch.
  const preferences=oddballzPreferenceStorage(win),welcomeOpen=()=>doc.getElementById('oddballz-welcome-dialog')?.open===true;
  const soundLevels={introVoices:createOddballzIntroMute(preferences,()=>soundWorld,welcomeOpen),eggVoices:createOddballzNoCreatureMute(preferences,()=>soundWorld),storage:preferences,backgroundMute:typeof win?.addEventListener==='function'&&typeof doc.addEventListener==='function'?createBrowserBackgroundMute({view:win,doc,storage:preferences}):null};
- if(gesture&&win)try{waveOutput=createOddballzPlaypenWaveOutput(win,soundLevels);waveOutput.activate(gesture);}catch{}
+ if(win)try{waveOutput=createOddballzPlaypenWaveOutput(win,soundLevels);waveOutput.activate(gesture);}catch{}
  function stop(error,duringPlay=false){
   if(stopped)return;
   stopped=true;
@@ -2161,7 +2164,22 @@ export function manageOddballzDialogs(doc){
 // it). Options > Online Options... and Help > Report a Bug... are bound here; playing() says the playpen is up, which
 // offers Report a Bug.... phase(): the page's phase, for a failure the one it failed in.
 function createOddballzPageFrame(doc,t,win,{fetch,phase}={}){
- const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',loadingPicture:'/oddballz/loading.jxl',loadingBarBottom:'5.8%',loadingBarInset:'6.5%',fill:true}),game=doc.getElementById('oddballz-window');
+ const preferenceStorage=oddballzPreferenceStorage(win);
+ const selectedLoadingPicture=readSelectedLoadingScreen(preferenceStorage,ODDBALLZ_LOADING_PICTURE_NAME);
+ const customLoading=selectedLoadingPicture?{
+  game:'oddballz',
+  name:selectedLoadingPicture,
+  async loadBytes(name){
+   let store=null;
+   try{
+    store=await openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,create:false});
+    const file=await store.read(localFileKey(LOADING_SCREEN_FOLDER,name));
+    return file?.bytes??null;
+   }catch{return null;}
+   finally{try{store?.close();}catch{}}
+  },
+ }:null;
+ const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',loadingPicture:'/oddballz/loading.jxl',loadingBarBottom:'5.8%',loadingBarInset:'6.5%',loadingTips:ODDBALLZ_LOADING_TIPS,loadingTipStorage:preferenceStorage,loadingTipKey:'splash-tip-index',customLoading,fill:true}),game=doc.getElementById('oddballz-window');
  frame.workspace.append(game);game.hidden=false;frame.page.append(frame.viewport);doc.body.prepend(frame.page);
  const phoneView=createOddballzPhoneView({doc,win,game,box:doc.getElementById('oddballz-stage'),canvas:doc.getElementById('oddballz-playpen'),storage:oddballzPreferenceStorage(win),t});
  const notices=createBrowserGameStatus({status:doc.createElement('p'),viewport:frame.viewport});notices.hide();
@@ -2232,8 +2250,10 @@ export async function mountOddballzPage(doc,options={}){
  }
  const menuBarNode=doc.getElementById('oddballz-menubar');
  const controls=()=>{
+  const pregame=phase==='idle'||phase==='loading';
   start.hidden=start.disabled=phase!=='idle';overlay.style.display=start.hidden&&progress.hidden?'none':'flex';
-  if(menuBarNode?.style)menuBarNode.style.zIndex=phase==='idle'||phase==='loading'?'10001':'';
+  overlay.style.top=pregame?'22px':'0';
+  if(menuBarNode?.style)menuBarNode.style.zIndex=pregame?'10001':'';
  };
  const showProgress=(text,fraction=null)=>{if(frame.setLoading)frame.setLoading(text,{splash:true,fraction});else{label.textContent=text;progress.hidden=false;}controls();};
  let pregameLocalFiles=null;
@@ -2300,11 +2320,11 @@ export async function mountOddballzPage(doc,options={}){
   }});
  }
  start.addEventListener('click',launch);controls();
- if(win?.__REFRAMED_DESKTOP__===true)void launch();
+ if(options.autoStart===true||win?.__REFRAMED_DESKTOP__===true)void launch();
  await mountOddballzShell(doc,{...options,t});
  // Said once, here: a browser that keeps no option (oddballzOptionsNotice).
  const optionsNotice=oddballzOptionsNotice(doc,t,win);
  if(optionsNotice)frame.notice(optionsNotice,'status',{duration:12000});
  return Object.freeze({start:launch,snapshot:()=>({phase,loading:progress.hidden?null:label.textContent})});
 }
-if(globalThis.document)try{await mountOddballzPage(document);}catch(error){showOddballzStartFailure(document,error);}
+if(globalThis.document)try{await mountOddballzPage(document,{autoStart:true});}catch(error){showOddballzStartFailure(document,error);}

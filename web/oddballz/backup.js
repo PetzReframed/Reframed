@@ -55,8 +55,8 @@ const SONGS='songs',SONG_MEMBERS='Oddballz/Songs/',PHOTO_MEMBERS='Oddballz/Photo
 const PALETTES='colours',PALETTE_MEMBERS='Oddballz/Palettes/',PALETTE_PATHS='palettes\\';
 const TEXTURES='coats',TEXTURE_MEMBERS='Oddballz/Textures/',TEXTURE_PATHS='textures\\';
 // The picture folders (Local Files > Skinz and Toyz), each with its members' folder and its paths' beginning.
-const PICTURES=Object.freeze({shelf:Object.freeze({members:'Oddballz/Skinz/',paths:'skinz\\'}),toys:Object.freeze({members:'Oddballz/Toyz/',paths:'toyz\\'})});
-const MEMBER=/^(?:backup\.json|Oddballz\/Game\/saved\.json|Oddballz\/Songs\/[^/\\\x00-\x1f]+|Oddballz\/Palettes\/[^/\\\x00-\x1f]+|Oddballz\/Textures\/[^/\\\x00-\x1f]+|Oddballz\/(?:Skinz|Toyz)\/[^/\\\x00-\x1f]+|Oddballz\/Photos\/[^/\\\x00-\x1f]+|Oddballz\/Settings\/storage\.json)$/;
+const PICTURES=Object.freeze({shelf:Object.freeze({members:'Oddballz/Skinz/',paths:'skinz\\'}),toys:Object.freeze({members:'Oddballz/Toyz/',paths:'toyz\\'}),splash:Object.freeze({members:'Oddballz/Splash/',paths:'splash\\'})});
+const MEMBER=/^(?:backup\.json|Oddballz\/Game\/saved\.json|Oddballz\/Songs\/[^/\\\x00-\x1f]+|Oddballz\/Palettes\/[^/\\\x00-\x1f]+|Oddballz\/Textures\/[^/\\\x00-\x1f]+|Oddballz\/(?:Skinz|Toyz|Splash)\/[^/\\\x00-\x1f]+|Oddballz\/Photos\/[^/\\\x00-\x1f]+|Oddballz\/Settings\/storage\.json)$/;
 const OTHER_GAME='This is a Petz Reframed backup. Open File > Restore... in Petz Reframed.',BABYZ_GAME='This is a Babyz Reframed backup. Open File > Restore in Babyz Reframed.',NOT_OURS='This file is not an Oddballz backup.';
 const songMember=name=>SONG_MEMBERS+name,photoMember=name=>PHOTO_MEMBERS+name;
 // A song's path in a backup: its name in the box's list without the leading backslash (songs\<name>).

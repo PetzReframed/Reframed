@@ -62,21 +62,16 @@ same Content-Security-Policy and cross-origin isolation as Petz 5's page) are it
 | --- | --- | --- |
 | The cream page, the column, the game view and the 1024 by 768 game area shown from row 26 down | `createBrowserGameFrame` in `web/shared/browser-game-page.js` (moved out of `web/petz/native-application-page.js`, which now calls it) | the frame's fill mode (`fill:true`: Oddballz always uses the full size its browser window has): no column, width limit or margins, the page is the browser window (100dvh) and the game area fills it, still starting 26 rows above the game view. `#oddballz-window` (menu bar, then the playpen's box) is put in it from row 26 down: the bar is the window's top edge at full width and the stage is everything below it |
 | The start button: the game's icon on a raised key over the middle of the game area | the same function and its sheet (`.run-button.run-icon`, moved from `web/petz/style.css`; the picture is `--run-icon`, Petz 5's by default) | the icon `/oddballz/icons/icon-192.png` |
-| The loading picture and progress bar, in the button's place | the same function (`loadingPicture` and `setLoading`) | `/oddballz/loading.jxl` with the progress bar inset in the purple band above its border; "Loading game engine and files…", then "Loading game files… N of M · X MB" from the bundle loader's `onProgress` |
+| The loading picture and progress bar, in the button's place | the same function (`loadingPicture`, `loadingTips`, `customLoading` and `setLoading`) | `/oddballz/loading.jxl` (or a custom logo ticked in **File > File Manager > Loading Screen** through [`browser-loading-picture.js`](../../web/shared/browser-loading-picture.js)) with the progress bar inset in the purple band above its border, showing original Oddballz tips from [`browser-loading-tips.js`](../../web/shared/browser-loading-tips.js) while `onProgress` advances the yellow fill |
 | Notices over the game | `createBrowserGameStatus`, same module | saved-data failures and an unavailable saved background, 12 seconds each |
 | The fit to a window narrower than 1056 pixels | `web/shared/browser-mobile-layout.js` (moved from `web/petz/`) | not used: in fill mode the playpen follows the window's size itself, on a phone too (the stage is the screen below the bar) |
 | The failure window (the crash popup) | `web/shared/browser-crash-dialog.js` (moved from `web/petz/`), made with its report by `web/shared/browser-recovered-error-report.js` | the page's sentence with the reason, and Oddballz's report with Copy, Download and Send ([Reports and Online Options](#reports-and-online-options)) |
 | The calm window for an error the page recovers from (port addition) | the same module's calm form and `web/shared/browser-recovered-errors.js` ([the page and its windows](../interface/page-and-windows.md)) | opened by an uncaught error or unhandled rejection outside the playpen's own updates, which go on; Petz 5's sentence that the game went on, with Oddballz's report and the same Copy, Download and Send; its X closes it |
 | The menu bar on the game's top edge | `web/shared/browser-application-menu-platform.js` | its content (below) |
 
-**States** (`mountOddballzPage` in `web/oddballz/app.js`). Mounted: the game window with its bar (File alone, with
-Exit) and the start button; nothing of the bundle is fetched. Pressed: the press also makes and wakes the sound
-output (`createOddballzPlaypenWaveOutput(...).activate`), the loading line shows the files as they come, and
-`mountOddballzPlaypen` makes the playpen; the line goes when the playpen is up. A start or a running playpen that
-fails opens the failure window with the reason (the note in the game window stays as it was); a server without the
-Oddballz art says so in the game window and opens no failure window. Before this change the page loaded the
-bundle at once with nothing on screen to show it: on a first visit the game window stayed empty until the playpen
-appeared.
+**States** (`mountOddballzPage` in `web/oddballz/app.js`). On page open, Oddballz automatically starts loading (`autoStart: true`): the full-window frame shows the 22-pixel top menu bar over the `#285b60` backdrop with the centered loading picture and original Oddballz game tips on the progress bar while `mountOddballzPlaypen` loads the bundle and builds the playpen. Sound output wakes when allowed by the browser or on the player's next press. The loading frame disappears once the playpen is up. A start or a running playpen that
+fails opens the failure window with the reason (the note in the game window stays as it was), while a server without the
+Oddballz art says so in the game window and opens no failure window.
 
 **No title area.** The header strip (the Games link, the icon, the name, "Saved data: ready.") is gone, with its
 fixed-height rule. What it carried: the way back is the Shelf's Quit button, which presses the never-shown

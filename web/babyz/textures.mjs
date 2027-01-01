@@ -18,6 +18,10 @@ export const BABYZ_SKIN_BYTES = 16 * 1024 * 1024;
 export const BABYZ_SKIN_LIMIT = 128;
 export const BABYZ_SKIN_TOTAL_BYTES = 64 * 1024 * 1024;
 export const NATIVE_SKIN_BMP_BYTES = 54 + 800 * 600 * 3;
+export const BABYZ_SPLASH_FOLDER = "splash";
+export const BABYZ_SPLASH_BYTES = 16 * 1024 * 1024;
+export const BABYZ_SPLASH_LIMIT = 64;
+export const BABYZ_SPLASH_TOTAL_BYTES = 64 * 1024 * 1024;
 export const BABYZ_PALETTE_LIMIT = 256;
 export const BABYZ_PALETTE_TOTAL_BYTES = 16 * 1024 * 1024;
 
@@ -155,8 +159,21 @@ export function checkSkinBitmap(bytes) {
   return {width: 800, height: 600, bottomUp: height > 0};
 }
 
-function createTextureKinds(LocalFileError, paletteMod = null) {
+function createTextureKinds(LocalFileError, paletteMod = null, loadingMod = null) {
   const check = (folder, name, bytes) => {
+    if (folder === BABYZ_SPLASH_FOLDER && loadingMod) {
+      try {
+        photoName(name);
+        const info = loadingMod.checkLoadingScreenBmp(bytes);
+        return {folder, name, info};
+      } catch (error) {
+        if (error?.name === "LocalFileError" &&
+            (error.code === "splash-size" || error.code === "splash-format" || error.code === "too-large")) {
+          throw error;
+        }
+        throw new LocalFileError("splash-format");
+      }
+    }
     if (folder === BABYZ_SKINZ_FOLDER) {
       try {
         photoName(name);
@@ -190,6 +207,16 @@ function createTextureKinds(LocalFileError, paletteMod = null) {
     }
   };
   const checkHead = (folder, name, head, size) => {
+    if (folder === BABYZ_SPLASH_FOLDER && loadingMod) {
+      try {
+        photoName(name);
+        loadingMod.checkLoadingScreenBmpHead(head, size);
+      } catch (error) {
+        if (error?.name === "LocalFileError") throw error;
+        throw new LocalFileError("splash-format");
+      }
+      return;
+    }
     if (folder === BABYZ_SKINZ_FOLDER) {
       try {
         photoName(name);
@@ -235,11 +262,13 @@ function createTextureKinds(LocalFileError, paletteMod = null) {
   };
   return Object.freeze({
     kept: folder => folder === BABYZ_TEXTURES_FOLDER || folder === BABYZ_SKINZ_FOLDER ||
+      (Boolean(loadingMod) && folder === BABYZ_SPLASH_FOLDER) ||
       (Boolean(paletteMod) && folder === BABYZ_PALETTES_FOLDER),
     check,
     checkStored: check,
     checkHead,
     pictured: (folder, name) => folder === BABYZ_TEXTURES_FOLDER || folder === BABYZ_SKINZ_FOLDER ||
+      folder === BABYZ_SPLASH_FOLDER ||
       (folder === BABYZ_PALETTES_FOLDER && !/\.json$/i.test(String(name ?? ""))),
     sounded: () => false,
     whole: () => true,
@@ -249,7 +278,9 @@ function createTextureKinds(LocalFileError, paletteMod = null) {
         ? {files: BABYZ_PALETTE_LIMIT, totalBytes: BABYZ_PALETTE_TOTAL_BYTES}
         : folder === BABYZ_SKINZ_FOLDER
           ? {files: BABYZ_SKIN_LIMIT, totalBytes: BABYZ_SKIN_TOTAL_BYTES}
-          : null,
+          : folder === BABYZ_SPLASH_FOLDER
+            ? {files: BABYZ_SPLASH_LIMIT, totalBytes: BABYZ_SPLASH_TOTAL_BYTES}
+            : null,
   });
 }
 
@@ -265,18 +296,19 @@ export async function openBabyzTextureStore({
     throw new LocalFileError("store", "unavailable");
   }
   if (!create && !await babyzLocalFilesExists(indexedDB)) return null;
-  const [storeCore, filesCore, keepMod, paletteMod] = await Promise.all([
+  const [storeCore, filesCore, keepMod, paletteMod, loadingMod] = await Promise.all([
     load("browser-local-files-store-core.js"),
     load("browser-local-files-core.js"),
     keeper ? Promise.resolve(null) : load("browser-picture-keep.js"),
     load("browser-palette-file.js").catch(() => null),
+    load("browser-loading-picture.js").catch(() => null),
   ]);
   const activeKeeper = keeper ?? keepMod.browserPictureKeeper();
-  const kinds = createTextureKinds(filesCore.LocalFileError, paletteMod);
+  const kinds = createTextureKinds(filesCore.LocalFileError, paletteMod, loadingMod);
   const limits = {
-    fileBytes: BABYZ_SKIN_BYTES,
-    files: BABYZ_TEXTURE_LIMIT + BABYZ_PALETTE_LIMIT + BABYZ_SKIN_LIMIT,
-    totalBytes: BABYZ_TEXTURE_TOTAL_BYTES + BABYZ_PALETTE_TOTAL_BYTES + BABYZ_SKIN_TOTAL_BYTES,
+    fileBytes: Math.max(BABYZ_SKIN_BYTES, BABYZ_SPLASH_BYTES),
+    files: BABYZ_TEXTURE_LIMIT + BABYZ_PALETTE_LIMIT + BABYZ_SKIN_LIMIT + BABYZ_SPLASH_LIMIT,
+    totalBytes: BABYZ_TEXTURE_TOTAL_BYTES + BABYZ_PALETTE_TOTAL_BYTES + BABYZ_SKIN_TOTAL_BYTES + BABYZ_SPLASH_TOTAL_BYTES,
     nameLength: PHOTO_NAME_LIMIT,
   };
   try {
@@ -467,6 +499,47 @@ export function babyzTextureStore({indexedDB, keeper = null, load = loadShared} 
         return {
           key,
           folder: BABYZ_PALETTES_FOLDER,
+          name,
+          id: entry.id,
+          size: bytes.length,
+          stat,
+          bytes,
+        };
+      });
+    },
+    async splashEntries(list, bytesOf) {
+      const [{localFileKey, localFileTimes}, loadingMod] = await Promise.all([
+        load("browser-local-files-store-core.js"),
+        load("browser-loading-picture.js"),
+      ]);
+      const seen = new Set();
+      let totalBytes = 0;
+      return list.map(({entry, name, member}) => {
+        photoName(name);
+        if (name.toLowerCase() === loadingMod.LOADING_SCREEN_DEFAULT_NAME.toLowerCase()) {
+          throw new Error("Loading screen backup cannot overwrite Default.bmp.");
+        }
+        const bytes = bytesOf.get(member);
+        if (!(bytes instanceof Uint8Array) || bytes.length !== entry.size) {
+          throw new Error("Loading screen backup has missing or malformed entries.");
+        }
+        loadingMod.checkLoadingScreenBmp(bytes);
+        const key = localFileKey(BABYZ_SPLASH_FOLDER, name);
+        if (seen.has(key)) throw new Error("Loading screen backup lists duplicate filenames.");
+        seen.add(key);
+        let stat;
+        try {
+          stat = localFileTimes({ctime: entry.ctime, mtime: entry.mtime});
+        } catch {
+          throw new Error("Loading screen backup has invalid file times.");
+        }
+        totalBytes += bytes.length;
+        if (totalBytes > BABYZ_SPLASH_TOTAL_BYTES) {
+          throw new Error("Loading screen backup exceeds the 64 MiB loading screen limit.");
+        }
+        return {
+          key,
+          folder: BABYZ_SPLASH_FOLDER,
           name,
           id: entry.id,
           size: bytes.length,

@@ -560,3 +560,34 @@ test("marks the document for desktop framing and exposes numeric room dimensions
   mountBabyzStartPage(desktop.doc, {fetch: desktop.fetchImpl, importModule: desktop.importModule});
   assert.equal(desktop.doc.documentElement.dataset.reframedDesktop, "true");
 });
+
+test("autoStart option launches web builds immediately and shows an original Babyz loading tip on the splash bar", async () => {
+  const h = createHarness({desktop: false});
+  let resolveFetch;
+  const delayedFetch = () => new Promise(resolve => { resolveFetch = resolve; });
+  const session = mountBabyzStartPage(h.doc, {fetch: delayedFetch, importModule: h.importModule, autoStart: true});
+
+  assert.equal(session.snapshot().phase, "loading");
+  const status = h.doc.getElementById("babyz-start-host").querySelectorAll("p")
+    .find(p => p.getAttribute("role") === "status" && !p.dataset.gameStatus);
+  assert.ok(status);
+  assert.equal(status.dataset.loadingMode, "splash");
+  assert.equal(status.dataset.loadingStatus, "Loading game engine and files…");
+  const label = status.children.find(child => child.className === "petz-loading-label");
+  assert.ok(label);
+  assert.notEqual(label.textContent, "Loading game engine and files…");
+  assert.ok(label.textContent.length > 10);
+
+  resolveFetch({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({
+      format: "babyz-house-payload-v1",
+      styles: ["./assets/house.css"],
+      html: '<main id="babyz-house"></main>',
+      scripts: [],
+    }),
+  });
+  for (let i = 0; i < 10 && session.snapshot().phase !== "playing"; i++) await new Promise(r => setImmediate(r));
+  assert.equal(session.snapshot().phase, "playing");
+});

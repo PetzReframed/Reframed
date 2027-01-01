@@ -199,7 +199,7 @@ function downloadFile(doc, file) {
   view.setTimeout(() => view.URL.revokeObjectURL(url), 60000);
 }
 
-function restored({babies, settings, photos, textures, palettes, skins, adoptions = []}, adoptionId, house, visiting) {
+function restored({babies, settings, photos, textures, palettes, skins, splashes, adoptions = []}, adoptionId, house, visiting) {
   const parts = [];
   if (babies) parts.push(babies === 1 ? "1 baby" : babies + " babies");
   const count = adoptions.filter(id => house?.has(id) || visiting.has(id)).length;
@@ -211,6 +211,7 @@ function restored({babies, settings, photos, textures, palettes, skins, adoption
   if (textures) parts.push(textures === 1 ? "1 texture" : textures + " textures");
   if (palettes) parts.push(palettes === 1 ? "1 palette" : palettes + " palettes");
   if (skins) parts.push(skins === 1 ? "1 Case skin" : skins + " Case skins");
+  if (splashes) parts.push(splashes === 1 ? "1 loading screen" : splashes + " loading screens");
   if (!parts.length) return "Restored nothing new: this browser already keeps the backup's files.";
   const summary = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0];
   if (house && codes) return "Restored " + summary + ". Open each code adoption's prepared house to play with that baby.";

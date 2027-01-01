@@ -85,6 +85,7 @@ import {createBrowserStorageSummary} from './browser-saved-data.js';
 import {editorFileCategory,editorFileType,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS,LOCAL_FILE_LIMITS,localFileLimits,LocalFileError,identifyLocalFile,localFileName,localFileFolder,localFileOffKey,localFileKept,localFilesOff,loadLocalBreedTools,localFileNeedsBreedTools,preparePetFolders} from './browser-local-files-types.js';
 import {openBrowserLocalFilesStore,setBrowserLocalFilesActive,setBrowserLocalBreedsActive,localFileKey,readBrowserLocalFilesOff,writeBrowserLocalFilesOff} from './browser-local-files-store.js';
 import {readBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,exportTargetFile,exportTargetNeededModule,ExportTargetError} from './browser-export-target.js';
+import {LOADING_SCREEN_DEFAULT_NAME,LOADING_SCREEN_FOLDER,PETZ_LOADING_PICTURE_KEY,cacheCustomLoadingScreen,clearCustomLoadingScreenCache,isJxlCandidate,isPngBytes,prepareLoadingScreenUpload,readBundledLoadingScreenBmp,readSelectedLoadingScreen,writeSelectedLoadingScreen} from '../shared/browser-loading-picture.js';
 const MiB=1024*1024,RESULTS_KEPT=LOCAL_FILES_RESULTS_KEPT,VOICE='voice',EDITOR='editor',RECYCLE='recycle';
 // Where the game keeps the pig and the bunny while each is off (native-pigs-bunnies.js): the window lists them in
 // Breeds: Pigz and Breeds: Bunnyz all the same, and not in these folders; and the animal whose choice the box is.
@@ -98,7 +99,7 @@ function reopenedPlace(value){
  return{...(typeof value.subfolder==='string'&&value.subfolder.length<=128?{subfolder:value.subfolder}:{}),folder:localFileFolder(value.folder)||[VOICE,EDITOR,RECYCLE,'breeds'].includes(value.folder)?value.folder:LOCAL_FILE_FOLDERS[0].id,chosen:typeof value.chosen==='string'&&value.chosen.length<=600?value.chosen:null,list:number(value.list),folders:number(value.folders),results};
 }
 // The codes with a sentence of their own (localFiles.refused.<code>); any other code reads as "could not be stored".
-export const BROWSER_LOCAL_FILE_REFUSALS=new Set(['folder-count','folder-quota','sound-size','sound-list','sound-list-name','sound-list-root','sound-list-count','sound-list-duplicate','sound-list-size','too-large','empty','unreadable','skin-size','skin-format','texture-format','png-unreadable','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','item','item-id','playscene-unsupported','playscene-damaged','playscene-picture','playscene-sound','scene-original','scene-current','scene-editing','scene-toys','busy','game-unavailable','pet','program','archive','mod-pack','unknown','exists','file-changed','original-name','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store','skin-refused','skin-not-allowed','switch-not-allowed','pigs-not-allowed','off-pig-pet','off-bunny-pet','off-scene-current','off-scene-editing','off-scene-toys','off-toy-out','off-clothes-worn','off-breed-pet','off-breed-last','off-other','breed-tools','pet-damaged','pet-unknown','pet-exists','pet-adopted','pet-store','pet-waiting','pet-not-loaded','pet-window','pet-newborn','pet-mother','pet-put-away','pet-delete-failed','pet-action-not-allowed','pet-delete-not-allowed','import-not-allowed','dogz-companion','dogz-one','petz4-kind','petz4-breed','petz4-dressed','petz4-litter','petz4-newborn','petz4-unreadable','petz4-template','petz5-hosted','petz5-template']);
+export const BROWSER_LOCAL_FILE_REFUSALS=new Set(['folder-count','folder-quota','sound-size','sound-list','sound-list-name','sound-list-root','sound-list-count','sound-list-duplicate','sound-list-size','too-large','empty','unreadable','skin-size','skin-format','splash-size','splash-format','texture-format','png-unreadable','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','item','item-id','playscene-unsupported','playscene-damaged','playscene-picture','playscene-sound','scene-original','scene-current','scene-editing','scene-toys','busy','game-unavailable','pet','program','archive','mod-pack','unknown','exists','file-changed','original-name','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store','skin-refused','skin-not-allowed','switch-not-allowed','pigs-not-allowed','off-pig-pet','off-bunny-pet','off-scene-current','off-scene-editing','off-scene-toys','off-toy-out','off-clothes-worn','off-breed-pet','off-breed-last','off-other','breed-tools','pet-damaged','pet-unknown','pet-exists','pet-adopted','pet-store','pet-waiting','pet-not-loaded','pet-window','pet-newborn','pet-mother','pet-put-away','pet-delete-failed','pet-action-not-allowed','pet-delete-not-allowed','import-not-allowed','dogz-companion','dogz-one','petz4-kind','petz4-breed','petz4-dressed','petz4-litter','petz4-newborn','petz4-unreadable','petz4-template','petz5-hosted','petz5-template']);
 // The sentence for a refusal. Its code travels beside it for the checks (data-code).
 export function browserLocalFileRefusal(error,t){
  const code=error instanceof LocalFileError||typeof error?.code==='string'?error.code:'other',detail=String(error?.detail??'').slice(0,80);
@@ -302,6 +303,13 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    if(id===EDITOR)return editorRows;
    if(id===VOICE)return voiceEntries();
    if(petsFolder(id))return petEntries(id);
+   if(id===LOADING_SCREEN_FOLDER){
+    const base=localFileFolder(id).path,chosenSplash=readSelectedLoadingScreen(storage,PETZ_LOADING_PICTURE_KEY);
+    const own=p.rows.filter(r=>r.folder===id).map(r=>({id:'own:'+r.key,key:r.key,path:base+'\\'+r.name,name:r.name,size:r.size,status:'own',failed:null,waiting:false,current:chosenSplash!==null&&r.name.toLowerCase()===chosenSplash.toLowerCase()}));
+    const hasCustomCurrent=own.some(e=>e.current);
+    const builtIn={id:'game:default.bmp',key:'default:splash',path:base+'\\'+LOADING_SCREEN_DEFAULT_NAME,name:LOADING_SCREEN_DEFAULT_NAME,size:0,status:'original',defaultSplash:true,failed:null,waiting:false,current:!hasCustomCurrent};
+    return[...own,builtIn].sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.id<b.id?-1:1));
+   }
    const base=localFileFolder(id).path,skins=id==='skinz'?p.game?.skins??null:null,plain=path=>String(path??'').toLowerCase().replace(/^c:\\petz(?=\\)/,''),current=skins?.current?plain(skins.current):null,listed=[...(p.game?.folders.find(f=>f.id===id)?.originals??[])];
    // A hidden stock breed stays in its engine folder until the species is enabled.
    const pig=localFileFolder(id).pigsBunnies;
@@ -339,7 +347,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    if(current!==null&&!all.some(e=>plain(e.path)===current))all.push({id:'worn:'+current,key:null,path:skins.current,name:skins.current.slice(skins.current.lastIndexOf('\\')+1),size:0,status:'worn',failed:null,waiting:false});
    return all.map(e=>({...e,current:current!==null&&plain(e.path)===current})).sort((a,b)=>Boolean(b.readList)-Boolean(a.readList)||a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.id<b.id?-1:1));
   }
-  const original=(folder,name)=>localFileFolder(folder)?.pigsBunnies?.toLowerCase()===name.toLowerCase()||
+  const original=(folder,name)=>folder===LOADING_SCREEN_FOLDER?name.toLowerCase()===LOADING_SCREEN_DEFAULT_NAME.toLowerCase():localFileFolder(folder)?.pigsBunnies?.toLowerCase()===name.toLowerCase()||
    (p.game?.folders.find(f=>f.id===folder)?.originals??[]).some(o=>o.name.toLowerCase()===name.toLowerCase());
   // The store differs from what this game took at its start (a file left out at the start is not a pending change).
   const pending=()=>Boolean(p.game)&&(LOCAL_FILE_FOLDERS.some(f=>entries(f.id).some(e=>e.waiting))||p.game.mounted.some(m=>!p.rows.some(r=>r.key===m.key)));
@@ -545,6 +553,14 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     about=(found.renamed?t('localFiles.note.breedNamed',{name:found.name}):'')+' '+t('customBreeds.accepted',{name:d.breedName,parent,id:d.id})+(d.petz4?' '+t('customBreeds.petz4',{name:d.breedName,parent}):'')+(d.replaces?' '+t('customBreeds.replaces',{name:d.breedName,parent}):'')+(d.palette!==null&&!(await p.store.list()).some(r=>r.folder==='palettes'&&[d.palette.toLowerCase()+'.bmp',d.palette.toLowerCase()+'.palette.json'].includes(r.name.toLowerCase()))?' '+t('customBreeds.palette.missing',{name:d.breedName,palette:d.palette}):'');
    }
    const now=nativeUnixTime(Date.now()),ready=await changeFile(found.folder,found.name,{bytes:found.bytes,stat:{ctime:now,mtime:now},replace});
+   if(found.folder===LOADING_SCREEN_FOLDER){
+    writeSelectedLoadingScreen(storage,PETZ_LOADING_PICTURE_KEY,found.name);
+    await cacheCustomLoadingScreen(view,'petz',found.name,found.bytes);
+    const notes=(found.converted?t('localFiles.note.convertedSplash'):'')+t('localFiles.note.splashReady');
+    result(replace?'replaced':'added',found.name,t(replace?'localFiles.result.replaced':'localFiles.result.added',{name:found.name,folder:t('localFiles.folder.'+found.folder),note:notes}),{folder:found.folder,ready:true});
+    p.folder=found.folder;p.chosen='own:'+localFileKey(found.folder,found.name);
+    return;
+   }
    const notes=about+(found.converted&&found.kind!=='texture'?t(found.kind==='skin'?'localFiles.note.convertedSkin':'localFiles.note.convertedMusic'):'')+t(ready?(found.folder==='sounds'?'localFiles.note.soundReady':found.folder==='skinz'?'localFiles.note.ready':'localFiles.note.available'):running()?'localFiles.note.restart':'localFiles.note.start');
    result(replace?'replaced':'added',found.name,t(replace?'localFiles.result.replaced':'localFiles.result.added',{name:found.name,folder:t('localFiles.folder.'+found.folder),note:notes}),{folder:found.folder,ready});
    p.folder=found.folder;p.chosen='own:'+localFileKey(found.folder,found.name);
@@ -568,6 +584,12 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // The files of one Upload or drop, each as the window hands it over. dogz: the parts of a Dogz 1.0 dog met so far.
   let dogz=[];
   async function addFile(file,given,conflicts,folder){
+   if(folder===LOADING_SCREEN_FOLDER&&((given[0]===0x42&&given[1]===0x4d)||isPngBytes(given)||isJxlCandidate(file.name,given)||/\.(?:bmp|png|jxl)$/i.test(file.name))){
+    const preparedSplash=await prepareLoadingScreenUpload(file.name,given);
+    const splashName=localFileName(preparedSplash.name,'splash');
+    await addFound({kind:'splash',folder:LOADING_SCREEN_FOLDER,name:splashName,bytes:preparedSplash.bytes,info:{width:preparedSplash.width,height:preparedSplash.height},converted:preparedSplash.converted||splashName!==file.name},conflicts);
+    return;
+   }
    if(localFileNeedsBreedTools(file.name,given,folder))await loadLocalBreedTools();
    let found;
    try{found=identifyLocalFile(file.name,given,{folder});}catch(reason){
@@ -725,7 +747,12 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     const made=await game().switch({ask:true,untick:{folder:p.folder,name:q.entry.name}});
     if(!made?.ok)throw new LocalFileError(made?.code==='busy'?'busy':'off-'+(made?.code??'other'),q.entry.name);
    }
-   await changeFile(p.folder,q.entry.name,null,source);await carry(p.folder,q.entry.name);p.chosen=null;return t(q.entry.status==='replaced'?'localFiles.done.deletedRestored':'localFiles.done.deleted',{name:q.entry.name});
+   await changeFile(p.folder,q.entry.name,null,source);
+   if(p.folder===LOADING_SCREEN_FOLDER&&readSelectedLoadingScreen(storage,PETZ_LOADING_PICTURE_KEY)?.toLowerCase()===q.entry.name.toLowerCase()){
+    writeSelectedLoadingScreen(storage,PETZ_LOADING_PICTURE_KEY,null);
+    await clearCustomLoadingScreenCache(view,'petz');
+   }
+   await carry(p.folder,q.entry.name);p.chosen=null;return t(q.entry.status==='replaced'?'localFiles.done.deletedRestored':'localFiles.done.deleted',{name:q.entry.name});
   }
   async function rename(entry,typed,folder){
    const kind=localFileFolder(folder).accepts,ending=folder==='palettes'&&/\.palette\.json$/i.test(entry.name)?'.palette.json':LOCAL_FILE_KINDS[kind].extension;
@@ -733,7 +760,13 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    if(name===entry.name)return'';
    if(name.toLowerCase()!==entry.name.toLowerCase()&&original(folder,name))throw new LocalFileError(external(folder)?'scene-original':'original-name');
    if(external(folder)){const made=await scene('rename',{name:entry.name,to:name});await carry(folder,entry.name,made.name);p.chosen='own:'+localFileKey(folder,made.name);return t('localFiles.done.renamed',{old:entry.name,name:made.name});}
-   await p.store.rename({key:entry.key,name});if(folder==='sounds')await sync(folder,name,entry.name);else{await sync(folder,entry.name);await sync(folder,name);}await carry(folder,entry.name,name);p.chosen='own:'+localFileKey(folder,name);
+   await p.store.rename({key:entry.key,name});
+   if(folder===LOADING_SCREEN_FOLDER&&readSelectedLoadingScreen(storage,PETZ_LOADING_PICTURE_KEY)?.toLowerCase()===entry.name.toLowerCase()){
+    writeSelectedLoadingScreen(storage,PETZ_LOADING_PICTURE_KEY,name);
+    const renamedFile=await p.store.read(localFileKey(folder,name));
+    if(renamedFile)await cacheCustomLoadingScreen(view,'petz',renamedFile.name,renamedFile.bytes);
+   }
+   if(folder==='sounds')await sync(folder,name,entry.name);else{await sync(folder,entry.name);await sync(folder,name);}await carry(folder,entry.name,name);p.chosen='own:'+localFileKey(folder,name);
    return t('localFiles.done.renamed',{old:entry.name,name});
   }
   // Ticking a skin: the running game runs Select Skinz's own command with this skin as its answer.
@@ -836,6 +869,23 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   }
   // The Case always wears one skin: the ticked one stays ticked until another is.
   function tick(entry){if(entry.current){message(t('localFiles.skinKeep'));return Promise.resolve();}p.chosen=entry.id;return useSkin();}
+  async function tickSplash(entry){
+   if(entry.current){message(t('localFiles.splashKeep'));return;}
+   p.chosen=entry.id;
+   await run(async()=>{
+    if(entry.defaultSplash){
+     writeSelectedLoadingScreen(storage,PETZ_LOADING_PICTURE_KEY,null);
+     await clearCustomLoadingScreenCache(view,'petz');
+     return t('localFiles.done.splashDefault');
+    }
+    const file=await p.store.read(entry.key);
+    if(!file)throw new LocalFileError('missing');
+    writeSelectedLoadingScreen(storage,PETZ_LOADING_PICTURE_KEY,file.name);
+    await cacheCustomLoadingScreen(view,'petz',file.name,file.bytes);
+    return t('localFiles.done.splashUsed',{name:file.name});
+   });
+   if(alive())focusList();
+  }
   // A pet's download is its saved file as the game's folder holds it (game().pets read).
   async function petFile(entry){const owner=game();if(typeof owner?.pets!=='function')throw new LocalFileError('game-unavailable');const made=await owner.pets('read',petRequest(entry));if(made?.ok!==true||!(made.bytes instanceof Uint8Array))throw new LocalFileError('missing');return made;}
   // Download gives the file for the game chosen at the first line's right end (browser-export-target.js): with
@@ -846,8 +896,8 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   const read=async entry=>{
    const target=readBrowserExportTarget(storage),folder=petsFolder(p.folder)?'petz':p.folder,force=ignore.box?.checked===true;
    try{
-    if(target==='petz4'&&['skinz','palettes','textures','area'].includes(folder))exportTargetFile(target,folder,null,{force});
-    const file=petsFolder(p.folder)?await petFile(entry):external(p.folder)?await scene('read',{name:entry.name}):await p.store.read(entry.key);
+    if(target==='petz4'&&['skinz',LOADING_SCREEN_FOLDER,'palettes','textures','area'].includes(folder))exportTargetFile(target,folder,null,{force});
+    const file=entry.defaultSplash?{name:LOADING_SCREEN_DEFAULT_NAME,bytes:await readBundledLoadingScreenBmp('/petz/loading.jxl',{view})}:petsFolder(p.folder)?await petFile(entry):external(p.folder)?await scene('read',{name:entry.name}):await p.store.read(entry.key);
     let resolveBreedParent=null,resolveItemTemplate=null;
     if(file&&target==='petz5'){
      const needed=exportTargetNeededModule(target,folder,file);
@@ -880,12 +930,13 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   }
   // The check box column. In Skinz it is the Case's skin, ticked on the one it wears; in a switched folder, whether the
   // game offers the file. null: the row has no box.
-  function check(entry){const skin=p.folder==='skinz'&&skinChoice;if(!skin&&!(switchable(p.folder)&&entry.status!=='mod'))return null;return skin?entry.current===true:entry.off!==true;}
+  function check(entry){if(p.folder===LOADING_SCREEN_FOLDER)return entry.current===true;const skin=p.folder==='skinz'&&skinChoice;if(!skin&&!(switchable(p.folder)&&entry.status!=='mod'))return null;return skin?entry.current===true:entry.off!==true;}
   function pressed(entry,{boxed,twice}){
    if(entry.status===RECYCLE){if(twice)void entry.restore();return;}
    if(entry.editor){if(twice){p.clicked=null;void openEditor(entry,run);}return;}
-   if(p.folder==='skinz'&&skinChoice&&(boxed||twice)){p.clicked=null;void tick(entry);}else if(boxed&&switchable(p.folder))toggle(entry);else explain(entry);}
-  function space(entry){if(p.folder==='skinz'&&skinChoice){void tick(entry);return true;}if(switchable(p.folder)){toggle(entry);return true;}return false;}
+   if(p.folder===LOADING_SCREEN_FOLDER&&(boxed||twice)){p.clicked=null;void tickSplash(entry);}
+   else if(p.folder==='skinz'&&skinChoice&&(boxed||twice)){p.clicked=null;void tick(entry);}else if(boxed&&switchable(p.folder))toggle(entry);else explain(entry);}
+  function space(entry){if(p.folder===LOADING_SCREEN_FOLDER){void tickSplash(entry);return true;}if(p.folder==='skinz'&&skinChoice){void tick(entry);return true;}if(switchable(p.folder)){toggle(entry);return true;}return false;}
   // Delete, F2 or Enter on a row that has no such action: the window says why.
   function keyRefused(entry,key){
    if(entry.status===RECYCLE){if(key==='Enter')void entry.restore();return true;}
@@ -895,6 +946,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     else message(t(key==='Delete'?'localFiles.editor.installed':'localFiles.editor.rename'));
     return true;
    }
+   if(entry.defaultSplash){if(key==='Enter')return false;message(t('localFiles.readonlySplash'));return true;}
    if(entry.readList&&key==='Enter'){p.expanded=entry.id;render();focusList();return true;}
    if(p.folder===VOICE&&(key!=='Delete'||!entry.key)){message(t(entry.key?'localFiles.voice.only':'localFiles.voice.none'));return true;}
    if(petsFolder(p.folder)&&key==='F2'){message(t('localFiles.petRename'));return true;} //a pet's name is in its file; the Petz Profile renames it

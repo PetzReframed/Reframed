@@ -1305,7 +1305,7 @@ test("Textures keeps 8-bit and 16-bit bitmaps, routes a baby's listed textures o
     const {view} = page;
     await page.open();
     assert.deepEqual(view.all("[data-local-files-folder]").map(node => node.dataset.localFilesFolder),
-      ["babies", "grandma", "photos", "books", "textures", "palettes", "skinz"]);
+      ["babies", "grandma", "photos", "books", "textures", "palettes", "skinz", "splash"]);
 
     // Direct upload into Textures accepts both 8-bit indexed and 16-bit XRGB1555 bitmaps, and refuses non-bitmaps.
     const braidBmp = bitmapFile({width: 8, height: 8, bits: 8, seed: 3});

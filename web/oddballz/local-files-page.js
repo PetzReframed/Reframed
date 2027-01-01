@@ -62,6 +62,7 @@
 import {createFileManagerFolders,folderSwitchAction} from '../shared/browser-file-manager-folders.js';
 import {createLocalFilesWindow} from '../shared/browser-local-files-window.js';
 import {LOCAL_FILE_LIMITS,LocalFileError,localFileNameWith,localWaveFile} from '../shared/browser-local-files-core.js';
+import {LOADING_SCREEN_DEFAULT_NAME,LOADING_SCREEN_FOLDER,ODDBALLZ_LOADING_PICTURE_NAME,cacheCustomLoadingScreen,clearCustomLoadingScreenCache,isJxlCandidate,isPngBytes,prepareLoadingScreenUpload,readBundledLoadingScreenBmp,readSelectedLoadingScreen,writeSelectedLoadingScreen} from '../shared/browser-loading-picture.js';
 import {localFileKey} from '../shared/browser-local-files-store-core.js';
 import {classicPushButton} from '../shared/browser-classic-dialog-style.js';
 import {ODDBALLZ_LOCAL_FILE_FOLDERS,ODDBALLZ_LOCAL_FILE_KINDS,ODDBALLZ_PICTURE_STEMS,identifyOddballzLocalFile,oddballzLocalFileRefusal,oddballzSongPath,oddballzPaletteFileName,oddballzPictureTarget,oddballzTextureFileName} from './local-files-types.js';
@@ -73,7 +74,7 @@ import {oddballzCopiesOf} from './toy-copies.js';
 import {readAnyOddballzEggProfile,OddballzEggVisitDateConflict,ODDBALLZ_EGG_PROFILE_MAX_BYTES} from './egg-profile-import.js';
 import {oddballzEggProfileRows,oddballzEggProfileBlocked,oddballzEggProfileLike,describeOddballzEggProfile,importOddballzEggProfile,exportOddballzEggProfile,guardPendingEggWrite} from './egg-profile-page.js';
 import {copyOddballzEgg,deleteOddballzEggCopy} from './egg-copies.js';
-const MiB=1024*1024,SONGS='songs',PROFILES='profiles',PALETTES='colours',TEXTURES='coats',ENDING=ODDBALLZ_LOCAL_FILE_KINDS.music.extension,BMP=ODDBALLZ_LOCAL_FILE_KINDS.palette.extension;
+const MiB=1024*1024,SONGS='songs',PROFILES='profiles',PALETTES='colours',TEXTURES='coats',SPLASH=LOADING_SCREEN_FOLDER,ENDING=ODDBALLZ_LOCAL_FILE_KINDS.music.extension,BMP=ODDBALLZ_LOCAL_FILE_KINDS.palette.extension;
 const pictured=folder=>Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder); //Skinz and Toyz
 // The longest name the rename box takes: what the box's list holds with ".wav" (pop-box-tunes.js popBoxSongPath).
 const NAME_LENGTH=63-7-ENDING.length;
@@ -121,6 +122,16 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
  // stored ones); it follows a rename and ends with a delete, and the playpen's colours stay until the next start.
  let palette=oddballzTickedPalette(storage),shown=started;
  function tickPalette(name){palette=name;keepOddballzPreference(storage,ODDBALLZ_PALETTE_PREFERENCE,name??'');}
+ let splash=readSelectedLoadingScreen(storage,ODDBALLZ_LOADING_PICTURE_NAME);
+ function selectSplash(name){splash=writeSelectedLoadingScreen(storage,ODDBALLZ_LOADING_PICTURE_NAME,name);}
+ async function putSplash(found,replace){
+  let store=null;
+  try{
+   store=await open();
+   const now=Math.trunc(Date.now()/1000);
+   await store.put({folder:SPLASH,name:found.name,bytes:found.bytes,stat:{mtime:now,ctime:now},replace});
+  }finally{try{store?.close();}catch{}}
+ }
  // The ticked pictures (their file names), kept as they change, and the ones stored anew since this game started:
  // the running game has neither change before its next start.
  let ticked=oddballzTickedPictures(storage);const changed=new Set(),applied=pictures?.applied??[];
@@ -171,6 +182,12 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    }
    return rows.sort((a,b)=>a.name<b.name?-1:1);
   }
+  function splashEntries(){
+   const own=p.rows.filter(row=>row.folder===SPLASH).map(record=>({id:'own:'+record.key,key:record.key,name:record.name,size:record.size,status:'own',waiting:false,current:splash!==null&&same(record.name,splash),failed:null}));
+   const hasCustomCurrent=own.some(row=>row.current);
+   const builtIn={id:'game:default.bmp',key:'default:splash',name:LOADING_SCREEN_DEFAULT_NAME,size:0,status:'original',defaultSplash:true,waiting:false,current:!hasCustomCurrent,failed:null};
+   return[...own,builtIn].sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.id<b.id?-1:1));
+  }
   function textureEntries(){
    const own=p.rows.filter(row=>row.folder===TEXTURES);
    const rows=own.map(record=>{
@@ -184,12 +201,13 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    }
    return rows.sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.id<b.id?-1:1));
   }
-  const entries=folder=>folder===PROFILES?profileEntries():folder===PALETTES?paletteEntries():folder===TEXTURES?textureEntries():pictured(folder)?pictureEntries(folder):songEntries();
+  const entries=folder=>folder===PROFILES?profileEntries():folder===PALETTES?paletteEntries():folder===TEXTURES?textureEntries():folder===SPLASH?splashEntries():pictured(folder)?pictureEntries(folder):songEntries();
   const texts=entry=>p.folder===PROFILES?[entry.name,t('localFiles.type.profiles'),'',t('oddballz.localFiles.status.'+entry.status)]
+   :p.folder===SPLASH?[entry.name,t('localFiles.type.splash'),entry.size?size(entry.size):'',t('localFiles.status.'+entry.status)]
    :p.folder===TEXTURES||pictured(p.folder)?[entry.name,t('localFiles.type.'+p.folder),entry.size?size(entry.size):'',entry.waiting?t('localFiles.status.waiting',{status:t('localFiles.status.'+entry.status)}):t('localFiles.status.'+entry.status)]
    :p.folder===PALETTES?[entry.name,t('localFiles.type.'+PALETTES),size(entry.size),entry.waiting?t('localFiles.status.waiting',{status:t('localFiles.status.own')}):t('localFiles.status.own')]
    :[entry.name,t('localFiles.type.songs'),entry.size?size(entry.size):'',entry.status==='old'?t('oddballz.localFiles.status.old'):entry.waiting?t('oddballz.localFiles.status.nextStart'):t('localFiles.status.'+entry.status)];
-  const check=entry=>p.folder===PALETTES?!entry.off:(p.folder===TEXTURES||pictured(p.folder))?entry.status==='original'?null:!entry.off:p.folder===SONGS&&entry.ticks&&tunes()?!entry.off:null;
+  const check=entry=>p.folder===SPLASH?entry.current===true:p.folder===PALETTES?!entry.off:(p.folder===TEXTURES||pictured(p.folder))?entry.status==='original'?null:!entry.off:p.folder===SONGS&&entry.ticks&&tunes()?!entry.off:null;
   function folderAction(id,files){
    // A palette is an exclusive choice. Pictures, textures and tunes can be combined.
    if(!pictured(p.folder)&&p.folder!==TEXTURES&&p.folder!==SONGS)return null;
@@ -229,6 +247,20 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    return true;
   }
   function toggle(entry){
+   if(p.folder===SPLASH){
+    delete status.dataset.code;
+    if(entry.current){message(t('localFiles.splashKeep'));return;}
+    void run(async()=>{
+     if(entry.defaultSplash){
+      selectSplash(null);await clearCustomLoadingScreenCache(win,'oddballz');
+      p.chosen=entry.id;return t('localFiles.done.splashDefault');
+     }
+     const file=await p.store.read(entry.key);if(!file)throw new LocalFileError('missing');
+     selectSplash(file.name);await cacheCustomLoadingScreen(win,'oddballz',file.name,file.bytes);
+     p.chosen=entry.id;return t('localFiles.done.splashUsed',{name:file.name});
+    }).then(()=>{if(alive())focusList();});
+    return;
+   }
    if(p.folder===TEXTURES){
     delete status.dataset.code;
     const on=entry.off,replaces=Boolean(textures?.has?.(entry.stem));
@@ -297,6 +329,14 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    const key=localFileKey(found.folder,found.name),mine=p.rows.some(row=>row.key===key);
    conflicts.push({found:{...found,mine},key,mine,game:true});
   }
+  async function saveSplash(found,replace){
+   await putSplash(found,replace);
+   selectSplash(found.name);
+   await cacheCustomLoadingScreen(win,'oddballz',found.name,found.bytes);
+   const notes=(found.converted?t('localFiles.note.convertedSplash'):'')+t('localFiles.note.splashReady');
+   result(replace?'replaced':'added',found.name,t(replace?'localFiles.result.replaced':'localFiles.result.added',{name:found.name,folder:t('localFiles.folder.'+SPLASH),note:notes}),{folder:SPLASH,ready:true});
+   p.folder=SPLASH;p.chosen='own:'+localFileKey(SPLASH,found.name);
+  }
   async function addTexture(found,conflicts){
    const key=localFileKey(TEXTURES,found.name),mine=p.rows.some(row=>row.key===key),replacesGame=Boolean(textures?.has?.(found.info.stem));
    if(mine||replacesGame){
@@ -309,6 +349,15 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    p.folder=TEXTURES;p.chosen='own:'+key;
   }
   async function addFile(file,given,conflicts){
+   if(from===SPLASH&&((given[0]===0x42&&given[1]===0x4d)||isPngBytes(given)||isJxlCandidate(file.name,given)||/\.(?:bmp|png|jxl)$/i.test(file.name))){
+    const prepared=await prepareLoadingScreenUpload(file.name,given);
+    const fileName=localFileNameWith(prepared.name,ODDBALLZ_LOCAL_FILE_KINDS.splash.extension);
+    const key=localFileKey(SPLASH,fileName),mine=p.rows.some(row=>row.key===key);
+    const found={kind:'splash',folder:SPLASH,name:fileName,bytes:prepared.bytes,converted:prepared.converted||fileName!==file.name,mine};
+    if(mine||conflicts.some(c=>c.key===key)){conflicts.push({found,key,mine:true,game:false});return;}
+    await saveSplash(found,false);
+    return;
+   }
    if(localWaveFile(given)){await addSong(file,given);return;}
    if(!oddballzEggProfileLike(file.name,given)){
     if(from===TEXTURES&&!oddballzPictureTarget(file.name)){
@@ -332,6 +381,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   }
   // Replace was answered for a profile: the write, after asking the scene again whether it can be made now.
   async function keep(found){
+   if(found.folder===SPLASH){await saveSplash(found,true);return;}
    if(found.folder===TEXTURES){
     await putOddballzLocalTexture(open,found);tickTexture(found.name,true);carry(TEXTURES,found.name);
     if(found.replacesGame)changedTex.add(found.name.toUpperCase());
@@ -414,6 +464,20 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    return t('localFiles.done.renamed',{old:entry.name,name});
   }
   async function rename(entry,typed){
+   if(p.folder===SPLASH){
+    const name=localFileNameWith((typed.toLowerCase().endsWith(BMP)?typed.slice(0,-BMP.length):typed)+BMP,BMP);
+    if(name===entry.name)return'';
+    if(name.toLowerCase()===LOADING_SCREEN_DEFAULT_NAME.toLowerCase())throw new LocalFileError('original-name');
+    await p.store.rename({key:entry.key,name});
+    if(splash!==null&&same(entry.name,splash)){
+     selectSplash(name);
+     const renamedFile=await p.store.read(localFileKey(SPLASH,name));
+     if(renamedFile)await cacheCustomLoadingScreen(win,'oddballz',renamedFile.name,renamedFile.bytes);
+    }
+    carry(SPLASH,entry.name,name);
+    p.chosen='own:'+localFileKey(SPLASH,name);
+    return t('localFiles.done.renamed',{old:entry.name,name});
+   }
    if(p.folder===PALETTES)return renamePalette(entry,typed);
    if(p.folder===TEXTURES)return renameTexture(entry,typed);
    const name=localFileNameWith((typed.toLowerCase().endsWith(ENDING)?typed.slice(0,-ENDING.length):typed)+ENDING,ENDING);
@@ -430,6 +494,13 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    return t('localFiles.done.renamed',{old:entry.name,name});
   }
   async function remove(question){
+   if(p.folder===SPLASH){
+    await p.store.remove(question.entry.key);
+    if(splash!==null&&same(question.entry.name,splash)){selectSplash(null);await clearCustomLoadingScreenCache(win,'oddballz');}
+    carry(SPLASH,question.entry.name);
+    p.chosen=null;
+    return t('localFiles.done.deleted',{name:question.entry.name});
+   }
    if(p.folder===PALETTES)return removePalette(question.entry);
    if(p.folder===TEXTURES){
     const entry=question.entry,replaces=entry.status==='replaced';
@@ -461,6 +532,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    return t('localFiles.done.deleted',{name:entry.name});
   }
   async function read(entry){
+   if(p.folder===SPLASH&&entry.defaultSplash)return{name:LOADING_SCREEN_DEFAULT_NAME,bytes:await readBundledLoadingScreenBmp('/oddballz/loading.jxl',{view:win})};
    // The game's own picture or texture: its bitmap with the game's colours, the file to paint over.
    if(p.folder===TEXTURES&&entry.status==='original')return{name:entry.name,bytes:await textures.sheet(entry.stem)};
    if(pictured(p.folder)&&entry.status==='original')return{name:entry.name,bytes:await pictures.sheet(entry.stem,world.scene.rgb)};
@@ -471,6 +543,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   }
   // Delete, F2 or Enter on a row that has no such action: the window says why.
   function keyRefused(entry,key){
+   if(entry.defaultSplash){if(key==='Enter')return false;message(t('localFiles.readonlySplash'));return true;}
    if(p.folder===PROFILES){if(key==='Enter'||key==='Delete'&&entry.egg?.key)return false;message(t(entry.egg?.key?'oddballz.localFiles.readonlyCopy':'oddballz.localFiles.readonlyProfile'));return true;}
    if(p.folder===TEXTURES){if(key==='Enter'||key==='Delete'&&entry.status!=='original'||key==='F2'&&entry.status==='own')return false;message(t('oddballz.localFiles.readonlyTexture'));return true;}
    if(pictured(p.folder)){if(key==='Enter'||key==='Delete'&&entry.status!=='original')return false;message(t('oddballz.localFiles.readonlyPicture'));return true;}
@@ -484,18 +557,19 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   return{entries,texts,check,keyRefused,addFile,keep,rename,remove,read,usage,
    folderCheck:(id,files)=>folderAction(id,files)?.checked??null,folderSpace,
    fileKey:entry=>entry.egg?entry.id:entry.name,
-   refresh:async()=>{p.rows=await p.store.list();},
+   refresh:async()=>{p.rows=await p.store.list();splash=readSelectedLoadingScreen(storage,ODDBALLZ_LOADING_PICTURE_NAME);},
    addBegin:()=>{target=p.folder===PROFILES?chosen():null;profiles=0;from=p.folder;},
    count:folder=>folder.id===PROFILES?0:p.rows.filter(row=>row.folder===folder.id).length,
-   pressed:(entry,{boxed:onBox})=>{if(onBox&&check(entry)!==null)toggle(entry);},
+   pressed:(entry,{boxed:onBox,twice})=>{if(p.folder===SPLASH&&(onBox||twice)){p.clicked=null;toggle(entry);}else if(onBox&&check(entry)!==null)toggle(entry);},
    space:entry=>{if(check(entry)===null)return false;toggle(entry);return true;},
    statusColumn:folder=>folder===PROFILES?'localFiles.column.where':'localFiles.column.status',
    // A profile's question is this game's; a picture's is the window's own (Petz 5's two sentences), also beside a profile's.
    replaceQuestion:question=>{
     const isPicOrTex=found=>pictured(found.folder)||found.folder===TEXTURES;
     const pictureNames=mine=>question.conflicts.filter(({found,mine:own})=>isPicOrTex(found)&&own===mine).map(({found})=>found.name),theirs=pictureNames(false),own=pictureNames(true);
-    if(theirs.length+own.length===question.conflicts.length)return null;
-    return[...question.conflicts.filter(({found})=>!isPicOrTex(found)).map(({found})=>t('oddballz.localFiles.confirm.profile',{name:found.name,egg:found.label,values:describeOddballzEggProfile(found.profile,t)})),
+    const splashOwn=question.conflicts.filter(({found})=>found.folder===SPLASH).map(({found})=>found.name);
+    if(theirs.length+own.length+splashOwn.length===question.conflicts.length)return null;
+    return[...question.conflicts.filter(({found})=>!isPicOrTex(found)&&found.folder!==SPLASH).map(({found})=>t('oddballz.localFiles.confirm.profile',{name:found.name,egg:found.label,values:describeOddballzEggProfile(found.profile,t)})),
      theirs.length?t('localFiles.confirm.replaceOriginal',{names:list(theirs)}):'',own.length?t('localFiles.confirm.replaceOwn',{names:list(own)}):''].filter(Boolean).join('\n');
    },
    deleteQuestion:question=>p.folder===PROFILES?t('oddballz.localFiles.confirm.deleteCopy',{name:question.entry.name}):(pictured(p.folder)||p.folder===TEXTURES&&question.entry.status==='replaced')?t('oddballz.localFiles.confirm.deletePicture',{name:question.entry.name}):null,
