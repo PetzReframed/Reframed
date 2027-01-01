@@ -35,12 +35,14 @@ def check_menu_bar(page):
     room = page.locator('.scene[data-room="Playroom"]')
     expect(room).to_be_visible()
     expect(bar.locator("nav button")).to_have_text(["File", "Options", "Babyz", "Tools", "Scene", "Web", "Help"])
-    expect(bar.locator("#house-backup-now")).to_be_visible()
     touch_bar = page.locator("#babyz-touch-bar")
     if page.evaluate("matchMedia('(pointer:coarse)').matches"):
         expect(touch_bar).to_be_visible()
+        expect(bar.locator("#house-backup-now")).to_be_hidden()
+        expect(touch_bar.locator('[data-port-command="back-up-now"]')).to_be_visible()
     else:
         expect(touch_bar).to_be_hidden()
+        expect(bar.locator("#house-backup-now")).to_be_visible()
     before = room.bounding_box()
     house_box = page.locator("#babyz-house").bounding_box()
     assert before["y"] >= bar.bounding_box()["height"] - 1
@@ -1798,7 +1800,7 @@ def check_touch(browser, house, adoption):
         expect(pose).to_have_attribute("data-held", "true")
     except AssertionError as error:
         raise AssertionError(("Phone pickup", point, page.evaluate("window.pickup"), errors)) from error
-    expect(right_tap).to_have_attribute("aria-pressed", "false")
+    expect(right_tap).to_have_attribute("aria-pressed", "true")
     # Aim between the instruments so the baby lands on the floor.
     target = floor_point(pose)
     lifted = pose.get_attribute("transform")
@@ -1829,6 +1831,7 @@ def check_touch(browser, house, adoption):
     expect(pose).to_have_attribute("data-held", "true")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     expect(pose).not_to_have_attribute("data-held", "true")
+    expect(right_tap).to_have_attribute("aria-pressed", "false")
     assert page.evaluate("visualViewport.pageTop") == top
     trace = page.evaluate("touches")
     assert [kind for kind, _ in trace] == ["pointerdown", "pointerdown", "pointerup", "pointerup"], trace
