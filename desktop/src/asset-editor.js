@@ -12,6 +12,7 @@ import {createWorkspace} from './editor-workspace.js';
 import {targets,targetNames} from './editor-target.js';
 import {editorLibrary} from './editor-library.js';
 import {editorInstaller} from './editor-install.js';
+import {createWorkFolderClient} from './editor-work-folder.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 
 const PEN_CHECKERBOARD='repeating-conic-gradient(#d8d8d8 0 25%,#fff 0 50%) 0 0/16px 16px';
@@ -138,9 +139,13 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .sessions-pane>[data-session-toggle]::after{content:'▴'}
 .sessions-pane>[data-session-toggle][aria-expanded=false]::after{content:'▾'}
 .sessions-body{display:flex;flex-direction:column;gap:4px;margin-top:4px}
-.session-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.nd-window.panel .session-actions button:is(.nd-push,.nd-push:hover:not(:disabled)){height:21px;padding:0 4px;font-size:11px}
-.nd-window.panel .session-actions button.nd-push:active:not(:disabled){height:21px;padding:2px 3px 0 5px;font-size:11px}
+.session-actions,.work-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.nd-window.panel .session-actions button:is(.nd-push,.nd-push:hover:not(:disabled)),.nd-window.panel .work-actions button:is(.nd-push,.nd-push:hover:not(:disabled)){height:21px;padding:0 4px;font-size:11px}
+.nd-window.panel .session-actions button.nd-push:active:not(:disabled),.nd-window.panel .work-actions button.nd-push:active:not(:disabled){height:21px;padding:2px 3px 0 5px;font-size:11px}
+.work-folder{display:flex;flex-direction:column;gap:4px;padding:4px;font-size:11px;border:1px solid #808080;background:#d4d0c8;box-shadow:inset 1px 1px #fff}
+.work-folder-head{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.work-folder-head span{font-size:10px;color:#45423d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.work-folder input{width:100%;font:11px monospace;border:0;padding:4px 5px}
 .session-list{height:84px;max-height:clamp(54px,100vh - 670px,104px);overflow:auto}
 .session-row{display:flex;flex-direction:column;gap:1px;width:100%;padding:2px 4px!important}
 .session-name{font-weight:bold;overflow:hidden;text-overflow:ellipsis}
@@ -301,6 +306,55 @@ function openEditor(env,templates,installer,library,snapshot){
  const config=button(toolbar,'Copy Config',()=>copy(JSON.stringify({mcpServers:{petz:{type:'http',url:address.value,headers:{Authorization:'Bearer '+credentials.token}}}},null,2)));
  const url=button(toolbar,'Copy URL',()=>copy(address.value));
  const auth=button(toolbar,'Copy Token',()=>copy(credentials.token));
+ const workFolder=env.workFolder??createWorkFolderClient(env.fetch);
+ let workFolderInfo=null,workFolderBusy=false;
+ const workPane=element(panel,'div',undefined,'work-folder');
+ workPane.hidden=true;
+ const workHead=element(workPane,'div',undefined,'work-folder-head');
+ element(workHead,'b','MCP Work Folder');
+ const workBadge=element(workHead,'span','Default');
+ const workPathInput=element(workPane,'input',undefined,'nd-sunken');
+ workPathInput.readOnly=true;
+ workPathInput.setAttribute('aria-label','MCP work folder');
+ const workActions=element(workPane,'div',undefined,'work-actions');
+ function applyWorkFolderInfo(info){
+  workFolderInfo=info;
+  workPane.hidden=!info;
+  if(!info)return;
+  workPathInput.value=info.workFolder;
+  workPathInput.title='Work folder: '+info.workFolder+'\nExports folder: '+info.exportFolder;
+  workBadge.textContent=info.isDefault?'Default (exports/)':'Custom (exports/)';
+  workBrowse.disabled=workOpen.disabled=workFolderBusy;
+  workReset.disabled=workFolderBusy||info.isDefault===true;
+ }
+ async function runWorkFolderOp(op){
+  if(!workFolder||workFolderBusy)return;
+  workFolderBusy=true;
+  applyWorkFolderInfo(workFolderInfo);
+  try{await op();}
+  finally{workFolderBusy=false;applyWorkFolderInfo(workFolderInfo);}
+ }
+ const workBrowse=button(workActions,'Browse…',()=>runWorkFolderOp(async()=>{
+  const result=await workFolder.pick();
+  applyWorkFolderInfo(result);
+  if(result?.picked)report('MCP work folder set to '+result.workFolder+' (exports: '+result.exportFolder+').');
+ }));
+ const workOpen=button(workActions,'Open',()=>runWorkFolderOp(async()=>{
+  const result=await workFolder.open('work');
+  report('Opened '+result.opened+'.');
+ }));
+ const workReset=button(workActions,'Reset',()=>runWorkFolderOp(async()=>{
+  const result=await workFolder.reset();
+  applyWorkFolderInfo(result);
+  report('Reset MCP work folder to '+result.workFolder+'.');
+ }));
+ if(workFolder){
+  void workFolder.info().then(info=>{
+   if(closing)return;
+   applyWorkFolderInfo(info);
+   if(info?.warning)report(info.warning);
+  }).catch(()=>{});
+ }
  const body=element(panel,'main');
  const sidebar=element(body,'section');
  const store=globalThis.indexedDB?editorSessions():null;
@@ -665,8 +719,10 @@ function openEditor(env,templates,installer,library,snapshot){
   moveItems.disabled=!store||changingDraft||pendingUiSessionOp||switchingSession||!moveCount;
   selectToggle.disabled=changingDraft||!list.visibleCount;
   selectToggle.textContent=list.allVisibleSelected?'Clear':'Select All';
-  save.disabled=live||!asset||!canSave(asset)||!!asset.previewOnly;
-  keep.disabled=save.disabled||asset.petz4===true||asset.kind==='wallpaper';
+  const selectedAssets=recycling?[]:selectedIds.map(id=>workspace.get(id)).filter(Boolean);
+  const exportable=selectedAssets.length>0&&selectedAssets.every(item=>canSave(item)&&!item.previewOnly);
+  save.disabled=live||changingDraft||!exportable;
+  keep.disabled=save.disabled||selectedAssets.some(item=>item.petz4===true||item.kind==='wallpaper');
  }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on,lockInput=false){
   if(on&&(!win.open||closing||win.querySelector('dialog[open]')||root.querySelector('dialog[open]')))throw Error('Finish the open dialog before starting a trial.');
@@ -696,24 +752,32 @@ function openEditor(env,templates,installer,library,snapshot){
  status.setAttribute('role','status');
  const bottom=bar(panel);
  bottom.classList.add('footer');
- async function exportDraft(asset,pack){
-  const file=await (pack?workspace.exportBundle(asset.assetId):workspace.exportFile(asset.assetId));
+ async function exportZip(ids,includeSupport=true){
+  const file=await workspace.exportBundle(ids,{includeSupport});
   const lost=file.lost?.map(item=>item.code??item)??[];
   if(lost.includes('itemAdjectives')&&!window.confirm('Item files omit adjective changes. Save Draft keeps them. Export the artwork anyway?'))return;
   if(lost.some(code=>code!=='itemAdjectives')&&!window.confirm('Petz 4 cannot store mini-game scores. Export a copy without them?'))return;
+  let savedTo=null;
+  if(workFolder&&workFolderInfo){
+   try{savedTo=(await workFolder.writeExport(file.name,file.bytes))?.fullPath??null;}catch{}
+  }
   env.download(file);
+  report(savedTo?'Exported '+file.name+' (also saved to '+savedTo+').':'Exported '+file.name+'.');
  }
  const save=button(bottom,'Export…',async()=>{
-  const asset=workspace.get(list.value),linked=workspace.supportFor(asset);
-  if(!linked.length)return exportDraft(asset,false);
+  const ids=list.selectedValues;
+  if(!ids.length)return;
+  if(ids.length>1)return exportZip(ids,true);
+  const asset=workspace.get(ids[0]),linked=workspace.requiredSupportFor([asset]);
+  if(!linked.length)return exportZip([asset.assetId],false);
   const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog');
   caption(prompt,'Export '+asset.name+' for '+targetNames[target.value],()=>prompt.close());
   const content=element(prompt,'div',undefined,'prompt-body');
-  element(content,'p','Include these linked files in a ZIP?');
+  element(content,'p','Include these linked files in the exported ZIP?');
   const files=element(content,'ul');
   for(const item of linked)element(files,'li',item.name);
   const buttons=bar(content);
-  const choose=pack=>{prompt.close();return exportDraft(asset,pack);};
+  const choose=pack=>{prompt.close();return exportZip([asset.assetId],pack);};
   button(buttons,'Include files',()=>choose(true));
   button(buttons,'File only',()=>choose(false));
   button(buttons,'Cancel',()=>prompt.close());
@@ -721,30 +785,48 @@ function openEditor(env,templates,installer,library,snapshot){
   prompt.showModal();
  });
  const keep=button(bottom,'Install…',async()=>{
-  const asset=workspace.get(list.value);
-  const {dependencies}=await workspace.validate(asset,'reframed');
-  if(!win.open||!end.hidden||list.value!==asset.assetId)return;
+  const ids=[...list.selectedValues];
+  if(!ids.length)return;
+  const selectedAssets=ids.map(id=>workspace.get(id));
+  for(const asset of selectedAssets)await workspace.validate(asset,'reframed');
+  const dependencies=workspace.requiredSupportFor(selectedAssets);
+  for(const dep of dependencies)await workspace.validate(dep,'reframed');
+  if(!win.open||!end.hidden||list.selectedValues.join(',')!==ids.join(','))return;
   const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog');
-  caption(prompt,'Install '+asset.name+'?',()=>prompt.close());
+  const titleLabel=selectedAssets.length===1?selectedAssets[0].name:selectedAssets.length+' selected drafts';
+  caption(prompt,'Install '+titleLabel+'?',()=>prompt.close());
   const content=element(prompt,'div',undefined,'prompt-body');
-  const action=['cat','dog','pig','bunny'].includes(asset.kind)
-   ?'Add this new breed to File Manager. Existing breeds will be left alone.'
-   :['toy','clothes'].includes(asset.kind)
-    ?'Add this new '+(asset.kind==='toy'?'toy':'garment')+' to File Manager. Existing items will be left alone.'
-    :'Keep this draft in File Manager. Existing files with the same name will be left alone.';
+  const action=selectedAssets.length>1
+   ?'Add these '+selectedAssets.length+' drafts to File Manager. Existing files will be left alone.'
+   :['cat','dog','pig','bunny'].includes(selectedAssets[0].kind)
+    ?'Add this new breed to File Manager. Existing breeds will be left alone.'
+    :['toy','clothes'].includes(selectedAssets[0].kind)
+     ?'Add this new '+(selectedAssets[0].kind==='toy'?'toy':'garment')+' to File Manager. Existing items will be left alone.'
+     :'Keep this draft in File Manager. Existing files with the same name will be left alone.';
   element(content,'p',action);
-  if(asset.adjectives)element(content,'p','New items will use '+Object.entries(asset.adjectives)
-   .map(([key,value])=>(/^\d+$/.test(key)?'adjective '+key:key)+' = '+value).join(', ')+'.');
-  if(dependencies.length)element(content,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
+  for(const asset of selectedAssets){
+   if(asset.adjectives)element(content,'p',asset.name+' will use '+Object.entries(asset.adjectives)
+    .map(([key,value])=>(/^\d+$/.test(key)?'adjective '+key:key)+' = '+value).join(', ')+'.');
+  }
+  if(dependencies.length){
+   element(content,'p','Also installs these required files in File Manager:');
+   const depList=element(content,'ul');
+   for(const item of dependencies)element(depList,'li',item.name);
+  }
   const buttons=bar(content);
   button(buttons,'Install',async()=>{
    prompt.close();
    await trial.stop();
    if(!win.open)return;
-   if(workspace.get(asset.assetId)!==asset)throw Error('Draft changed. Review it again.');
-   const message=await installer.install(asset);
-   try{await library.installed(asset);report(message);}
-   catch{report(message+' Could not add the shortcut to '+list.location(asset.kind)+'.');}
+   if(ids.some((id,index)=>workspace.get(id)!==selectedAssets[index]))throw Error('Draft changed. Review it again.');
+   const currentDeps=workspace.requiredSupportFor(selectedAssets);
+   const {message,installed}=await installer.installAll(selectedAssets,currentDeps);
+   let shortcutFailed=false;
+   for(const item of installed){
+    try{await library.installed(item);}
+    catch{shortcutFailed=true;}
+   }
+   report(shortcutFailed?message+' Some shortcuts could not be added to Editor folders.':message);
    refresh();
   });
   button(buttons,'Cancel',()=>prompt.close()).autofocus=true;
@@ -1118,7 +1200,7 @@ function openEditor(env,templates,installer,library,snapshot){
   if(!newBox.hidden){newBox.focus();newBox.select();}
   else dest.focus();
  }
- const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,onPenAction(){selection++;input.cancel();},async recycle(meta,snapshot){
+ const workspace=createWorkspace({templates,pen,trial,fail,workFolder,saveDraft:saveCopy,application:env.application,onPenAction(){selection++;input.cancel();},async recycle(meta,snapshot){
   await bin.add(meta,snapshot);
   await refreshBin();
  },recycleBin:{

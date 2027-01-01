@@ -52,9 +52,9 @@ RECORDER = """(()=>{window.loadingStates=[];window.longTasks=[];
  try{new PerformanceObserver(l=>{for(const e of l.getEntries())longTasks.push([performance.timeOrigin+e.startTime,e.duration,e.startTime]);}).observe({type:'longtask',buffered:true});}catch{}
  const read=()=>{const p=document.querySelector('[aria-label="Petz game"]+div [role=status]');if(!p)return null;if(p.hidden)return{text:null,mode:null,ring:false,splash:false};
   const ring=p.querySelector('.petz-loading-indicator'),cs=ring&&getComputedStyle(ring),r=ring?.getBoundingClientRect(),w=document.querySelector('[aria-label="Petz game"]').getBoundingClientRect();
-  const pic=p.querySelector('.petz-loading-picture'),fill=p.querySelector('.petz-loading-fill'),fcs=fill&&getComputedStyle(fill);
+  const pic=p.querySelector('.petz-loading-picture'),fill=p.querySelector('.petz-loading-fill'),fcs=fill&&getComputedStyle(fill),label=p.querySelector('.petz-loading-label');
   const mode=p.dataset.loadingMode??'compact';
-  return{text:p.textContent,mode,splash:mode==='splash'&&!!pic&&getComputedStyle(pic).display!=='none'&&p.getBoundingClientRect().width>=200,ring:!!ring&&!ring.hidden&&cs.display!=='none'&&r.width>0,animation:cs?.animationName??null,fillAnimation:fcs?.animationName??null,willChange:cs?.willChange??null,size:ring?[ring.offsetWidth,ring.offsetHeight]:null,center:r?[r.left+r.width/2,r.top+r.height/2]:null,bounds:r?r.width:0,area:[w.left,w.top],control:ring?.dataset.uiControl??null};};
+  return{text:p.dataset.loadingStatus??p.textContent,tip:label?.textContent??null,mode,splash:mode==='splash'&&!!pic&&getComputedStyle(pic).display!=='none'&&p.getBoundingClientRect().width>=200,ring:!!ring&&!ring.hidden&&cs.display!=='none'&&r.width>0,animation:cs?.animationName??null,fillAnimation:fcs?.animationName??null,willChange:cs?.willChange??null,size:ring?[ring.offsetWidth,ring.offsetHeight]:null,center:r?[r.left+r.width/2,r.top+r.height/2]:null,bounds:r?r.width:0,area:[w.left,w.top],control:ring?.dataset.uiControl??null};};
  let last='';const observe=()=>{const s=read();if(!s)return;const key=JSON.stringify([s.text,s.mode,s.ring,s.splash]);if(key===last)return;last=key;loadingStates.push({...s,at:performance.timeOrigin+performance.now()});
   if(window.failOnBuilding&&s.text?.startsWith('Building ')){window.failOnBuilding=false;window.dispatchEvent(new ErrorEvent('error',{error:Error('loading indicator check failure'),message:'loading indicator check failure'}));}};
  new MutationObserver(observe).observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden']});})();"""
@@ -236,7 +236,7 @@ def phases(browser, origin, runtime):
         assert texts[0] == 'Loading game engine and files…' and any(t.startswith('Loading ') and ' MB (' in t for t in texts), texts
         assert kinds == ['Preparing game resources…', 'Starting native application…', 'Building Adoption Center…'], kinds
         startup_shown = [s for s in startup if s['text'] is not None]
-        assert startup_shown and all(s['splash'] and not s['ring'] and s['control'] == 'toolbar.loading_indicator' for s in startup_shown), startup_shown
+        assert startup_shown and all(s['splash'] and not s['ring'] and s['control'] == 'toolbar.loading_indicator' and s['tip'] and not s['tip'].startswith('Loading ') for s in startup_shown), startup_shown
         assert startup[-1]['text'] is None, startup[-1]
         assert [s['text'] for s in trip] == ['Building Family Room…', None] and trip[0]['ring'] and not trip[0]['splash'] and trip[0]['animation'] == 'petz-loading-turn' and trip[0]['willChange'] == 'transform' and trip[0]['size'] == [16, 16], trip
         assert moved['area'] == 'Family Room', moved

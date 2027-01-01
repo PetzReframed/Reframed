@@ -12,12 +12,13 @@ def main():
   data=json.dumps(value).encode();digest=hashlib.sha256(data).hexdigest();files[digest+'.json']=data;return{'file':digest+'.json','size':len(data),'sha256':digest}
  manifest={'format':'petz-native-application-v1','strings':item({}),'entries':[dict(key=k,**item({'testKey':k})) for k in KEYS]}
  with sync_playwright() as p:
-  browser=p.chromium.launch(channel='msedge',headless=True)
+  browser=p.chromium.launch(channel='msedge',headless=True,args=['--autoplay-policy=no-user-gesture-required'])
   try:
    requests=[];page=browser.new_page(viewport={'width':2540,'height':1253});page.on('pageerror',lambda error:print('Entry page error: '+str(error),flush=True))
    def route(request):
     path=request.request.url.removeprefix(ORIGIN).split('?',1)[0];requests.append(path)
     if path=='/':request.fulfill(content_type='text/html',body='<link rel="stylesheet" href="/petz/style.css"><body><p id="bootstrap-status" role="status">Loading</p><p id="old">Static markup</p><script type="module" src="/petz/app.js"></script></body>')
+    elif path=='/seed':request.fulfill(content_type='text/html',body='<body>Ready</body>')
     elif path=='/petz/style.css':request.fulfill(content_type='text/css',body=(ROOT/'web'/'petz' / 'style.css').read_text('utf-8'))
     elif path in ('/tests/petz/browser-file-library.test.js','/tests/petz/test-pets.js'):request.fulfill(content_type='text/javascript',body=(ROOT/path[1:]).read_text('utf-8'))
     elif path=='/api/runtime-config':request.fulfill(content_type='application/json',body=json.dumps({'hidden':[],'disabled':[]}))
@@ -29,29 +30,38 @@ def main():
     elif re.fullmatch(r'/content/[a-z0-9-]+\.(?:json|md)',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='application/json' if path.endswith('.json') else 'text/markdown',body=(ROOT/'web'/path[1:]).read_text('utf-8'))
     elif re.fullmatch(r'/(?:vendor|petz|shared)/[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_text('utf-8'))
     else:request.fulfill(status=404,body='No test resource')
-   page.route(ORIGIN+'/**',route);page.goto(ORIGIN+'/')
-   # No page title or Import pet button; Run is centred over the game frame.
-   page.get_by_role('button',name='Run',exact=True).wait_for();assert page.locator('h1').count()==0;assert page.get_by_role('button',name='Import pet').count()==0
-   frame=page.get_by_label('Petz game').bounding_box();run=page.get_by_role('button',name='Run',exact=True).bounding_box()
-   assert frame['width']==1024 and abs(frame['x']+frame['width']/2-1270)<2,frame
-   assert page.get_by_label('Petz game').evaluate('(e)=>e.parentElement.scrollWidth===e.parentElement.clientWidth')
-   # Centred over the game area: the frame below its 26-pixel top strip (BROWSER_GAME_TOP, browser-game-area.js).
-   assert abs((run['x']+run['width']/2)-(frame['x']+frame['width']/2))<2 and abs((run['y']+run['height']/2)-(frame['y']+26+(frame['height']-26)/2))<2,(frame,run)
-   page.evaluate("()=>{window.loadingTexts=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label=\"Petz game\"]+div [role=status]');if(text&&!text.hidden&&loadingTexts.at(-1)!==text.textContent)loadingTexts.push(text.textContent);}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true});}")
+   page.route(ORIGIN+'/**',route)
+   page.goto(ORIGIN+'/seed')
    fixture=bytes(page.evaluate("async()=>Array.from((await import('/tests/petz/browser-file-library.test.js')).petFixture())"))
    pet_file=names()['adopted']+'.pet'  # the fixture pet's name (tests/petz/test-pets.js)
-   page.locator('input[type=file]').set_input_files({'name':pet_file,'mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('status').filter(has_text='Pet imported.').wait_for()
-   page.locator('input[type=file]').set_input_files({'name':pet_file,'mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('alert').filter(has_text='already stored').wait_for()
-   page.get_by_role('button',name='Run').click();page.wait_for_function("window.entryEvents?.includes('started')")
+   page.evaluate("""async ({name, bytes}) => {
+    const {openBrowserNativePetStorage} = await import('/petz/browser-native-pet-storage.js');
+    const store = await openBrowserNativePetStorage();
+    const now = Math.floor(Date.now() / 1000);
+    try { await store.commit({name, bytes: Uint8Array.from(bytes), stat: {ctime: now, mtime: now}, expectedId: null}); }
+    finally { store.close(); }
+   }""", {'name': pet_file, 'bytes': list(fixture)})
+   requests.clear()
+   page.add_init_script("window.loadingTexts=[];window.loadingTips=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label=\"Petz game\"]+div [role=status]');const status=text?.dataset?.loadingStatus??text?.textContent;const tip=text?.querySelector('.petz-loading-label')?.textContent;if(text&&!text.hidden&&status&&loadingTexts.at(-1)!==status)loadingTexts.push(status);if(text&&!text.hidden&&tip&&loadingTips.at(-1)!==tip)loadingTips.push(tip);}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});")
+   page.goto(ORIGIN+'/')
+   page.wait_for_function("window.entryEvents?.includes('started')")
+   assert page.locator('h1').count()==0;assert page.get_by_role('button',name='Import pet').count()==0
+   # Pre-start/loading expands to full window until the first scene update completes.
+   pre_frame=page.get_by_label('Petz game').bounding_box()
+   assert pre_frame['width']==2540,pre_frame
+   assert page.get_by_label('Petz game').evaluate('(e)=>e.parentElement.scrollWidth===e.parentElement.clientWidth')
    assert page.evaluate('entryEvents')==['prepared','initialized','started'];assert page.locator('#old').count()==0
    assert page.get_by_role('button',name='Run').is_hidden()
-   # Loading text follows real loader events and startup phases, then stays until the first update has run.
+   # Loading status follows real loader events and startup phases while the splash bar shows original Petz 5 tips.
    session="(await import('/petz/app.js')).applicationSession"
    assert page.evaluate(f"async()=>{session}.snapshot().loading")=='Building Family Room…'
-   texts=page.evaluate('loadingTexts');kinds=[t for t in texts if not t.startswith(('Loading ','Verifying '))]
+   texts=page.evaluate('loadingTexts');tips=page.evaluate('loadingTips');kinds=[t for t in texts if not t.startswith(('Loading ','Verifying '))]
    assert texts[0]=='Loading game engine and files…' and kinds[-3:]==['Preparing game resources…','Starting native application…','Building Family Room…'],texts
    assert any(t.startswith('Loading breeds (file ') and ' MB (' in t for t in texts) and any(t.startswith('Verifying resource strings') for t in texts),texts
+   assert tips and all(not tip.startswith('Loading ') for tip in tips),tips
    page.evaluate("async()=>{window.entryProbe=(await import('/petz/app.js')).applicationSession;window.fakeTick=1;}");page.wait_for_function("()=>entryProbe.snapshot().loading===null")
+   frame=page.get_by_label('Petz game').bounding_box()
+   assert frame['width']==1024 and abs(frame['x']+frame['width']/2-1270)<2,frame
    assert page.locator('[aria-label="Petz game"]+div').evaluate('e=>getComputedStyle(e).display')=='none'
    # File > Import From > Petz 5... asks the page to pick a file (the row is in the File menu where Local Files cannot be
    # opened; its Petz folder imports otherwise; the menu itself is checked in the real game).

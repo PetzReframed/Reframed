@@ -258,7 +258,7 @@ async fn mcp(State(endpoint): State<Endpoint>, request: Request) -> Response {
             let requested = message["params"]["protocolVersion"].as_str().unwrap_or("");
             let version = if VERSIONS.contains(&requested) { requested } else { VERSIONS[0] };
             json!({"protocolVersion":version,"capabilities":{"tools":{}},
-                "instructions":"Call editor_target first for the selected game, active session, formats and hexOptions. Use list_sessions, switch_session or create_session to manage workbench sessions, and pass sessionId on session tools to target a specific session even if the player switches sessions in the editor. Create palettes and transparent textures with create_palette and create_texture, link them to the draft, then use validate_asset and the live Test Pen. Only the player can install files.",
+                "instructions":"Call editor_target first for the selected game, active session, MCP workFolder and exportFolder paths, formats and hexOptions. Use list_work_files, stage_work_file and write_work_file (or pass workFile directly) to read and write files in the MCP work folder, and export_bundle or export_asset to write finished ZIP bundles and assets into exportFolder. Use list_sessions, switch_session or create_session to manage workbench sessions, and pass sessionId on session tools to target a specific session even if the player switches sessions in the editor. Create palettes and transparent textures with create_palette and create_texture, link them to the draft, then use validate_asset and the live Test Pen. Only the player can install files.",
                 "serverInfo":{"name":"petz-reframed-editor","version":env!("CARGO_PKG_VERSION")}})
         }
         "ping" => json!({}),

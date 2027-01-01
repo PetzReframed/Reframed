@@ -20,7 +20,7 @@ import {readBrowserExportChoice,writeBrowserExportChoice} from '../../web/shared
 import {createOddballzIntroMute,createOddballzNoCreatureMute,createOddballzShownCheckpoint,bindOddballzCreatureProfiles,oddballzOptionsNotice,ODDBALLZ_HIDDEN_CHECKPOINT_MS} from '../../web/oddballz/app.js';
 import {oddballzPhotoOptions} from '../../web/oddballz/photo-page.js';
 import {ODDBALLZ_SOUND_CHANNELS} from '../../web/oddballz/shelf-sound.js';
-import {ODDBALLZ_PALETTE_PREFERENCE,oddballzTickedPalette,ODDBALLZ_PICTURES_PREFERENCE,oddballzTickedPictures} from '../../web/oddballz/local-files-runtime.js';
+import {ODDBALLZ_PALETTE_PREFERENCE,oddballzTickedPalette,ODDBALLZ_PICTURES_PREFERENCE,oddballzTickedPictures,ODDBALLZ_TEXTURES_PREFERENCE,oddballzTickedTextures} from '../../web/oddballz/local-files-runtime.js';
 import {createBrowserSoundOutput,createBrowserBackgroundMute} from '../../web/shared/browser-sound-output.js';
 import {BROWSER_JUKEBOX_REPEAT_KEY,jukeboxRepeatMode} from '../../web/shared/browser-music-box-jukebox.js';
 import {createBrowserReportSetting,REPORTS_KEY,REPORTS_SERVER_KEY,PUBLIC_REHOME_ORIGIN} from '../../web/shared/browser-online-options.js';
@@ -78,6 +78,7 @@ const PREFERENCES=[
  // it these preferences): the key and the reading are the panel's.
  {option:'Pop Box panel: Repeat',key:BROWSER_JUKEBOX_REPEAT_KEY,initial:'all',changed:'one',change:win=>keepOddballzPreference(kept(win),BROWSER_JUKEBOX_REPEAT_KEY,'one'),read:win=>jukeboxRepeatMode(kept(win).getItem(BROWSER_JUKEBOX_REPEAT_KEY))},
  {option:'Local Files: the ticked palette',key:ODDBALLZ_PALETTE_PREFERENCE,initial:null,changed:'Sunset.bmp',change:win=>keepOddballzPreference(kept(win),ODDBALLZ_PALETTE_PREFERENCE,'Sunset.bmp'),read:win=>oddballzTickedPalette(kept(win))},
+ {option:'Local Files: the ticked textures',key:ODDBALLZ_TEXTURES_PREFERENCE,initial:[],changed:['HAIR10.bmp','STAR.bmp'],change:win=>keepOddballzPreference(kept(win),ODDBALLZ_TEXTURES_PREFERENCE,'HAIR10.bmp,STAR.bmp'),read:win=>oddballzTickedTextures(kept(win))},
  {option:'Local Files: the ticked Skinz and Toyz pictures',key:ODDBALLZ_PICTURES_PREFERENCE,initial:[],changed:['SHLF.bmp','BALL.bmp'],change:win=>keepOddballzPreference(kept(win),ODDBALLZ_PICTURES_PREFERENCE,'SHLF.bmp,BALL.bmp'),read:win=>oddballzTickedPictures(kept(win))},
  {option:'Picture Gallery: sort',...gallery('sort','oldest')},
  {option:'Picture Gallery: download format',...gallery('download','png')},

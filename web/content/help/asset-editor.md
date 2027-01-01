@@ -22,6 +22,7 @@ Your AI app can read open drafts, save local copies in File Manager and send fil
 2. Click **Start MCP**. Read the terms and check **I have read and agree to these terms** to continue. Choose **Cancel** to keep working without connecting.
 3. To skip this notice on future starts, check **Don't show this again on this device**. Click **Start MCP** to confirm.
 4. Click **Copy Config**. Paste the configuration into the MCP server settings of an AI app on this computer. If it asks for two separate values, use **Copy URL** and **Copy Token**.
+5. Under **MCP Work Folder**, the editor sets up an mcp folder inside your game installation folder with an exports subfolder inside it. Use **Browse…** to pick another work folder, **Open** to view exported files, or **Reset** to return to the default folder. Connected AI apps can read input files from this work folder and save exported packages directly into exports.
 
 Keep the token private.
 
@@ -51,7 +52,7 @@ Choose a folder in **Folders** to see one kind of file. **All Drafts** shows eve
 
 Ask your AI app to “Make a sea-green palette, use it to make a scale texture with clear gaps, and apply both to my cat at both ages.”
 
-The Test Pen can try these effects without changing your settings. After installing, select the pet in **File Manager → Petz** to turn on **Enable Transparency** or **Textured Irises**. The original games may need a patch for these effects and custom palettes.
+The Test Pen can try these effects without changing your settings. When you install a pet, the editor turns on **Enable Transparency**, **Textured Irises** or **Enable Palette Swaps** automatically when that pet uses them, and you can adjust those switches later in **File Manager → Petz**. The original games may need a patch for these effects and custom palettes.
 
 ## Name a breed and choose its picture
 
@@ -75,8 +76,8 @@ Select multiple drafts or Recycle Bin items with **Ctrl/Cmd+Click**, **Shift+Cli
 
 ## Export or install
 
-- **Export** saves a copy for your chosen game. Choose **Include files** to pack linked files in a ZIP.
-- **Install** adds the draft as a new file in Reframed’s File Manager after you confirm, leaving built-in toys, clothes and breeds untouched. Install any linked files separately.
+- **Export…** downloads a ZIP package of the selected draft or drafts for your chosen game and saves a copy in the exports subfolder of your **MCP Work Folder**. When a draft uses linked files, choose **Include files** to pack them together in the ZIP or **File only** to include only the selected files.
+- **Install…** adds the selected drafts together with all required linked breeds, textures, palettes, clothes and voices into Reframed’s File Manager after you confirm, leaving built-in toys, clothes and breeds untouched.
 - New toys and clothes appear on the shelves during play and can be managed in **File Manager → Toyz** or **Clothes**. Any earlier appearance replacements can still be undone with **Restore Original**.
 
 The Test Pen runs Reframed. To change **Build for**, click **Stop MCP** first. Use **Copy Config** again when you reconnect.

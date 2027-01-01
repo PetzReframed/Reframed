@@ -423,7 +423,7 @@ export function exportTargetFile(target,folder,file,{force=false,resolveBreedPar
 // songs, leftOut: [{code, name, detail} for a pet, {code, count} for a kind], lost: [{code, name}]}. A song that cannot
 // be read stops it, in the page's words (i18n: exportTarget.localFileUnreadable; without it, the English catalog's).
 // The ZIP and what is left out are the parts both sets of files share (../shared/browser-game-files.js).
-const LOCAL_KINDS=Object.freeze({skinz:'skins',catz:'breeds',dogz:'breeds',palettes:'palettes'});
+const LOCAL_KINDS=Object.freeze({skinz:'skins',splash:'files',catz:'breeds',dogz:'breeds',palettes:'palettes'});
 export async function exportBrowserFilesForPetz4({pets,playscenes,photos,uploads=null,localFiles=null,framePictures=null,settings=null,loadModLock=null,i18n=createBrowserI18n()}){
  const files=await createBrowserGameFiles('Petz 4'),lost=[];let petCount=0,photoCount=0,songCount=0;
  for(const f of await pets.loadFiles()){

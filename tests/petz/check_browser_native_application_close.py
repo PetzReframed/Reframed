@@ -168,16 +168,24 @@ def main(worker=False):
       response=route.fetch()
       route.fulfill(response=response,body=instrument_close_heap(response.text(),switch_room))
      page.context.route('**/native-runtime-memory.js',instrument_memory)
+    original_path=Path(CAT_FILE);original=None;admission=None
+    if populated:
+     original=original_path.read_bytes()
+     page.goto(origin+'/petz/diagnostics.html')
+     page.evaluate("""async ({name, bytes}) => {
+      const {openBrowserNativePetStorage} = await import('/petz/browser-native-pet-storage.js');
+      const store = await openBrowserNativePetStorage();
+      const now = Math.floor(Date.now() / 1000);
+      try { await store.commit({name, bytes: Uint8Array.from(bytes), stat: {ctime: now, mtime: now}, expectedId: null}); }
+      finally { store.close(); }
+     }""", {'name': original_path.name, 'bytes': list(original)})
+     requests.clear()
     response=page.goto(origin+('/petz/' if worker else '/petz/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     page.evaluate('(value)=>window.nativeMenuExit=value',menu_exit)
     page.evaluate('(value)=>window.populatedClose=value',populated)
-    original_path=Path(CAT_FILE);original=None;admission=None
     if populated:
-     original=original_path.read_bytes()
      page.evaluate("async()=>{window.petStoreModule=await import('/petz/browser-native-pet-storage.js');window.savedPetChecks=await import('/tests/petz/native-application-persistence-fixture.js');}")
-     page.locator('input[type=file]').set_input_files(str(original_path))
-     page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
     def poll(expression,arg=None,timeout=90):
      until=time.monotonic()+timeout
      while time.monotonic()<until:
@@ -189,7 +197,9 @@ def main(worker=False):
      snapshot=page.evaluate("()=>({session:entryModule.applicationSession.snapshot(),notice:document.querySelector('[data-game-status]:not([hidden])')?.textContent})")
      raise AssertionError('Game condition timed out: '+json.dumps(snapshot))
 
-    page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
+    run_button=page.get_by_role('button',name='Run',exact=True)
+    if run_button.is_visible():run_button.click()
+    deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
     # The browser's own request for the page icon (index.html) is not the game's; a longer run (the populated close)
     # can make it after the page went offline.
     def block(route):

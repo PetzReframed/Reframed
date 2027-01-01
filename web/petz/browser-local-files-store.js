@@ -36,7 +36,7 @@ import {browserContainerKept,unpackBrowserContainer,packBrowserBreedFile,createB
 import {openLocalFilesStoreCore,localFileKey,localFileDigest,localFileIdValid,localFileTimes,localFileBytes,localFileBlob} from '../shared/browser-local-files-store-core.js';
 export {localFileKey} from '../shared/browser-local-files-store-core.js';
 // The folders whose files are pictures, kept as packages (.palette.json stays direct UTF-8 JSON).
-const pictured=(folder,name)=>['skin','palette','texture'].includes(localFileFolder(folder)?.accepts)&&!/\.json$/i.test(String(name??''));
+const pictured=(folder,name)=>['skin','splash','palette','texture'].includes(localFileFolder(folder)?.accepts)&&!/\.json$/i.test(String(name??''));
 // The folder whose files are sounds, kept as packages where those are smaller.
 const sounded=folder=>localFileFolder(folder)?.accepts==='music';
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_HEAD_BYTES,localFileLimits,LocalFileError,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,identifyLocalFile,localFileFolder,localFilesOff,localFileOffKey,loadLocalBreedTools,localFolderNeedsBreedTools} from './browser-local-files-types.js';

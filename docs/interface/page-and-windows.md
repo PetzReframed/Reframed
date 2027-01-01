@@ -137,11 +137,18 @@ development-status sentence.
   Intro or changelog files, Voice Commands' microphone and engine; the pose
   drawing worker's other ends: a worker that did not load, a message that
   could not be sent, a worker that went silent).
-- **Run.** Before the game starts, a Run button sits in the middle of the game
-  area. It shows the game icon (the paw in its frame) on a raised key in place
-  of the word; "Run" remains its name and tooltip (see
-  [site icon](../setup/assets-and-running.md#site-icon)). It disappears as soon as loading begins. `toolbar.start` hides or
-  disables it, and `PETZ_SKIP_PREGAME=true` starts the game without it (see
+- **Automatic startup and fallback Run.** Petz Reframed, Oddballz Reframed and
+  Babyz Reframed begin loading automatically when their pages open, using the
+  full browser window (`100vw` by `100dvh`) with the 22-pixel top menu bar and
+  dark `#285b60` backdrop so players do not need to click the loading picture
+  first. Once loaded, Petz and Babyz transition to their configured room layout
+  while Oddballz fills the window with its playpen. When a deployment disables
+  `toolbar.start` or a network error stops loading before play begins, the
+  start control remains available as a retry button. On automatic launches
+  where the browser has not unlocked Web Audio yet, Petz continues loading and
+  unlocks sound on the first player gesture instead of stopping on an audio
+  gate. `toolbar.start` hides or disables the control, and
+  `PETZ_SKIP_PREGAME=true` also skips native pre-game screens (see
   [deployment settings](../setup/deployment-settings.md#skipping-the-pre-game-pages)).
 - **Before the game interface loads.** The HTML shows "Loading Petz Reframed…"
   before JavaScript is ready. The entry module then shows localized "Loading
@@ -258,15 +265,20 @@ development-status sentence.
   The startup loading picture is gone once the first update has run. A failure
   hides it and shows the error message instead.
 - **Loading picture and indicator** (port addition). Before startup and during
-  loading, all three games show a 406 by 396 framed Reframed JPEG XL loading
+  loading, all three games fill the browser window below the 22-pixel top menu
+  bar with a `#285b60` backdrop and center a 406 by 396 framed Reframed loading
   picture (`web/petz/loading.jxl`, `web/oddballz/loading.jxl` and
   `web/babyz/loading.jxl`, decoded through the shared picture codec
-  worker in `web/shared/browser-picture-keep.js`). On the idle start screen,
-  the picture itself acts as the start button with `Load` written on its bottom
-  bar, falling back to the game icon button when no loading picture is supplied;
-  once pressed, the same frame stays in place while the classic white-bordered
-  bottom progress bar fills left-to-right in yellow behind centered black
-  status text (`createBrowserGameFrame` in `web/shared/browser-game-page.js`).
+  worker in `web/shared/browser-picture-keep.js`, or a custom logo chosen in
+  **File > File Manager** under **Loading Screen** through
+  [`browser-loading-picture.js`](../../web/shared/browser-loading-picture.js)).
+  While the splash frame is shown, the classic white-bordered bottom progress
+  bar fills left-to-right in yellow behind centered black original game tips
+  from [`browser-loading-tips.js`](../../web/shared/browser-loading-tips.js)
+  while keeping the underlying technical phase on `data-loading-status`
+  (`createBrowserGameFrame` in `web/shared/browser-game-page.js`). Tips advance
+  across visits and rotate every 4.2 seconds during longer loads, scaling the
+  label down slightly when a longer tip needs extra room.
   While total bytes are unknown or before byte events arrive, the yellow fill
   sweeps smoothly on the compositor (or pulses gently under reduced motion). In
   Petz 5, `web/petz/native-application-page.js` keeps it centered through

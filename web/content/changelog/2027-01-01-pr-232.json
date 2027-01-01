@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Image Maker now shows clear missing-texture and missing-palette warnings across Petz, Babyz and Oddballz (including coats, worn clothes, connected items and 3D toys), listing the exact .bmp or palette files and game folders to check along with quick-upload actions and a live missing-vs-loaded breakdown in Hex options."
+    },
+    {
+      "type": "add",
+      "message": "Added a Textures folder to Oddballz Reframed File Manager (with Backup and Restore support and automatic sharing into Image Maker), plus full Oddballz custom texture and .palette.json, .bmp and .act palette support in Image Maker so hexed .ini and .egg.json Oddballz render cleanly even before external textures are added."
+    }
+  ]
+}

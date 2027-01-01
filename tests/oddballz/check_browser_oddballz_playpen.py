@@ -243,10 +243,12 @@ START = 'button.run-button.run-icon'
 
 
 def enter(page):
-    """Press the page's start button (the game's icon on a key, as on Petz 5's page): the playpen loads after it.
+    """Press the page's start button when shown; with auto-start the playpen already begins loading on page open.
     A touch-only page (the page's own test for it, app.js touchOnly) is entered with a finger: a mouse press there
     would leave a mouse pointer resting where the playpen comes up, and the hand's art is fetched for a mouse."""
     start = page.locator(START)
+    if not start.is_visible():
+        return
     if page.evaluate("()=>matchMedia('(any-pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches"): start.tap()
     else: start.click()
 

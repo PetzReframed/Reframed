@@ -66,7 +66,7 @@ an error the page recovered from, and the page, Run included, stays as it was
 ### The window
 
 **Layout.** On the left are the folders: Petz (the player's pets, first, and the
-folder the window opens on), then the content folders Skinz, Songz, Sounds, Breeds,
+folder the window opens on), then the content folders Skinz, Loading Screen, Songz, Sounds, Breeds,
 Palettes, Textures, Toyz, Clothes, Playscenes, Wallpapers and Hosts, and last Voice Commands Engine, which is no folder of the game's; a folder
 that holds files of the player's shows their number. Above the lists are **Upload...**, **Upload Folder...**,
 **Download**, **Rename** and **Delete**. On the right are the files of
@@ -276,6 +276,18 @@ saved and closed. The next start reads it once and removes it at once.
 ### The folders
 
 **Button Colors** opens one picker for **Text & Icons**, **Background** and **Divider Lines**. Choose a swatch, use the wheel, or enter a hex, RGB or HSV value. Switch between the three controls to preview the combination. **Default** resets only the selected control. By default, divider lines follow the background color or use the skin's original lines. **OK** saves all three choices in this browser and applies them across skins. The Case search field uses the same colors, even when it is already open. **Cancel** discards the changes.
+
+**Loading Screen.** In Petz, Oddballz and Babyz, **Loading Screen** (`splash`,
+[`browser-loading-picture.js`](../../web/shared/browser-loading-picture.js))
+lets the player replace the startup loading picture shown above the progress
+bar. Open **Loading Screen** before uploading a `.bmp`, `.png` or `.jxl`
+picture up to 4096 by 4096 pixels and 16 MB. Uploads are normalized to an
+uncompressed 24-bit Windows BMP, packed losslessly in the game's Local Files
+store, included in **File > Back Up** and **Restore** (`Splash/`), and mirrored
+into `CacheStorage` when ticked so the next page open displays the chosen logo
+right away. **Base Game** lists `Default.bmp`, which can be ticked to return to
+the built-in Reframed logo or downloaded as an 812 by 792 template to paint
+over. Deleting the active custom picture restores `Default.bmp`.
 
 **The Case's skin.** In the Skinz folder the check box column is the Case's skin, a
 single choice: exactly one skin is ticked, the one the Case wears. The folder lists the player's skins, the game's own `Default.bmp`, `Travel.bmp` and `Mythos Case.bmp`, and

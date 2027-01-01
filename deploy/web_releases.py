@@ -16,7 +16,7 @@ from server.shared.babyz_house import ASSET_LIMIT, is_asset_name
 
 IDENTIFIER = re.compile(r'[a-f0-9]{64}')
 FILENAME = re.compile(r'[A-Za-z0-9_.-]+')
-MAX_FILES = 512
+MAX_FILES = 1024
 MAX_BYTES = 256 * 1024 * 1024
 CONTENT_TYPES = {
     '.js': 'text/javascript; charset=utf-8',
