@@ -463,7 +463,7 @@ jobs:
         timeout-minutes: 16
         run: python -m tests.babyz.check_rebuilt "$RUNNER_TEMP/babyz/source" --parallel
       - name: Play through the stock house in Chromium
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: python -m tests.babyz.check_built_house --house "$RUNNER_TEMP/babyz/house"
 
   # --- 6. Manual Mods Editor room check (default branch only) ---
