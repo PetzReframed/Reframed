@@ -6,7 +6,7 @@
     },
     {
       "type": "fix",
-      "message": "Fixed custom palette drawing so black outlines and pupils at color 244 no longer read Windows system slot 247, and added Keep Original Outline And System Colors On Items in Options > Hex Options (plus Keep Original Outlines per toy or garment in File > File Manager) to preserve outlines, pupils, highlights and system colors on over-colored item palettes."
+      "message": "Fixed custom palette drawing so black outlines and pupils at color 244 no longer read Windows system slot 247, and kept original outlines, pupils, highlights and system colors on toy and clothing palettes by default with a new Keep Original Outline And System Colors On Items toggle in Options > Hex Options (plus Keep Original Outlines per toy or garment in File > File Manager) when full item palette recoloring is wanted."
     }
   ]
 }

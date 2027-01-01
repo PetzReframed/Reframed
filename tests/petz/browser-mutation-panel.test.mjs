@@ -42,7 +42,7 @@ test('Hex Options saves all choices, restores them on Cancel, and keeps the defa
  const toggle=name=>{const box=field(name);box.checked=!box.checked;box.fire('change');};
  await f.api.open('hex');
  assert.equal(f.dialog().getAttribute('aria-label'),'Hex Options');
- assert.deepEqual(options,{enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,keepItemSystemColors:false,tweakEyelidColors:false});
+ assert.deepEqual(options,{enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,keepItemSystemColors:true,tweakEyelidColors:false});
  assert.deepEqual(f.every().filter(e=>e.tag==='legend').map(e=>e.textContent),['Palettes','Breeding']);
  for(const name of ['Textured Irises','Enable Transparency'])assert.equal(field(name),undefined);
  f.button('Help').fire('click');assert.deepEqual(asked,['hex-options']);
@@ -50,10 +50,10 @@ test('Hex Options saves all choices, restores them on Cancel, and keeps the defa
  select.value='Blue';select.fire('change');
  for(const name of ['Unlock Palette','Keep Original Outline And System Colors On Items','Use Alternate Eyelid Gene Colors'])toggle(name);
  f.every().find(e=>e.className==='nd-close').fire('click');await settle();
- assert.equal(f.overlay(),undefined);assert.deepEqual(load().options,{enablePaletteSwaps:true,defaultPalette:'Blue',unlockPalette:true,keepItemSystemColors:true,tweakEyelidColors:true});
- // Earlier version 2 records without keepItemSystemColors still load with it off.
+ assert.equal(f.overlay(),undefined);assert.deepEqual(load().options,{enablePaletteSwaps:true,defaultPalette:'Blue',unlockPalette:true,keepItemSystemColors:false,tweakEyelidColors:true});
+ // Earlier version 2 records without keepItemSystemColors load with the enabled default.
  record=JSON.stringify({version:2,options:{enablePaletteSwaps:true,defaultPalette:'Blue',unlockPalette:true,tweakEyelidColors:true},pets:{},items:{}});
- assert.deepEqual(load().options,{enablePaletteSwaps:true,defaultPalette:'Blue',unlockPalette:true,keepItemSystemColors:false,tweakEyelidColors:true});
+ assert.deepEqual(load().options,{enablePaletteSwaps:true,defaultPalette:'Blue',unlockPalette:true,keepItemSystemColors:true,tweakEyelidColors:true});
  palettes=[];await f.api.open('hex');
  assert.equal(field('Default Palette').children.at(-1).textContent,'Blue (Unavailable)');
  toggle('Enable Palette Swaps');assert.equal(field('Default Palette').disabled,true);await settle();assert.equal(options.enablePaletteSwaps,false);

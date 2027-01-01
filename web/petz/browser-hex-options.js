@@ -2,7 +2,7 @@
 import {browserHexActorKey,browserHexPetKey} from './browser-hex-pets.js';
 import {paletteFileName} from '../shared/browser-palette-file.js';
 export const BROWSER_HEX_OPTIONS_KEY='petz-port.hex-options';
-const defaults={enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,keepItemSystemColors:false,tweakEyelidColors:false};
+const defaults={enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,keepItemSystemColors:true,tweakEyelidColors:false};
 const legacy={...defaults,texturedIrises:false,enableTransparency:false};
 function valid(value,shape=defaults){
  if(!value||Object.keys(value).length!==Object.keys(shape).length||Object.keys(shape).some(key=>typeof value[key]!==typeof shape[key]))return false;
@@ -10,7 +10,7 @@ function valid(value,shape=defaults){
 }
 function validStored(value,shape=defaults){
  return Boolean(value)&&typeof value==='object'&&!Array.isArray(value)&&
-  Object.keys(value).every(key=>Object.hasOwn(shape,key))&&valid({keepItemSystemColors:false,...value},shape);
+  Object.keys(value).every(key=>Object.hasOwn(shape,key))&&valid({keepItemSystemColors:true,...value},shape);
 }
 function appearance(value){
  return value&&typeof value==='object'&&!Array.isArray(value)&&!Object.hasOwn(value,'tweakEyelidColors')&&!Object.hasOwn(value,'keepItemSystemColors')&&valid({...legacy,...value},legacy);

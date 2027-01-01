@@ -407,7 +407,7 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
  }
  function globalValue(p,key){
   // Capture happens before the live draw selects the pet's palette.
-  const value=key==='global662cd8'&&world.nativePetPalettes?world.nativePetPalettes.around(p.actor,()=>world[key]):world[key];
+  const value=(key==='global662cd8'||key==='global663388')&&world.nativePetPalettes?world.nativePetPalettes.around(p.actor,()=>world[key]):world[key];
   if(value===undefined||value===null||typeof value==='number'||typeof value==='boolean')return value;
   if(!(value instanceof Uint8Array))return {refused:true};
   // The scanline renderer can grow a fuzz vector after the first pose.
