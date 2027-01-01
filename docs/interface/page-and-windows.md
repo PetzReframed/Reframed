@@ -273,7 +273,7 @@ development-status sentence.
   **File > File Manager** under **Loading Screen** through
   [`browser-loading-picture.js`](../../web/shared/browser-loading-picture.js)).
   While the splash frame is shown, the classic white-bordered bottom progress
-  bar fills left-to-right in yellow behind centered black original game tips
+  bar fills left-to-right in yellow behind centered black starting tips
   from [`browser-loading-tips.js`](../../web/shared/browser-loading-tips.js)
   while keeping the underlying technical phase on `data-loading-status`
   (`createBrowserGameFrame` in `web/shared/browser-game-page.js`). Tips advance
