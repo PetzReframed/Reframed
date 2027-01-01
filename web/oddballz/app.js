@@ -1754,12 +1754,12 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
  const params=new URLSearchParams(search);
  const lifetime=new AbortController();
  let releaseProfiles,resizeObserver,waveOutput,stopped=false,soundWorld=null;
- // gesture: the press that started the game (the page's start button). The sound output is made and woken in it, so
- // sound runs from the first update without another press; a browser that refuses is asked again at the next press.
+ // gesture: an optional press that started the game. The sound output is made at mount and woken at once where
+ // autoplay is allowed; a browser that suspends it until a gesture wakes the same context at the next press.
  // Sound Options' levels are kept in Oddballz's own preferences; the background mute needs a page to watch.
  const preferences=oddballzPreferenceStorage(win),welcomeOpen=()=>doc.getElementById('oddballz-welcome-dialog')?.open===true;
  const soundLevels={introVoices:createOddballzIntroMute(preferences,()=>soundWorld,welcomeOpen),eggVoices:createOddballzNoCreatureMute(preferences,()=>soundWorld),storage:preferences,backgroundMute:typeof win?.addEventListener==='function'&&typeof doc.addEventListener==='function'?createBrowserBackgroundMute({view:win,doc,storage:preferences}):null};
- if(gesture&&win)try{waveOutput=createOddballzPlaypenWaveOutput(win,soundLevels);waveOutput.activate(gesture);}catch{}
+ if(win)try{waveOutput=createOddballzPlaypenWaveOutput(win,soundLevels);waveOutput.activate(gesture);}catch{}
  function stop(error,duringPlay=false){
   if(stopped)return;
   stopped=true;

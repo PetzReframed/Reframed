@@ -96,6 +96,20 @@ test('the playpen output puts a master, the three kinds and the background mute 
  const next=audio(),again=createOddballzPlaypenWaveOutput(next.win,{storage:kept});
  assert.deepEqual(again.soundOptions.snapshot(),{volume:50,muted:true,petsVolume:20,effectsVolume:100,musicVolume:40});
  next.press();assert.deepEqual(next.contexts[0].gains.map(node=>node.gain.value),[0,.2,1,.4]);again.dispose();
+ // Automatic startup creates the context before any press and wakes it on the first trusted gesture when suspended.
+ let resumes=0,allowResume=false;
+ const auto=audio();
+ auto.win.AudioContext=class extends auto.win.AudioContext{
+  state='suspended';
+  resume(){resumes++;if(!allowResume)return new Promise(()=>{});this.state='running';return Promise.resolve();}
+ };
+ const autoOut=createOddballzPlaypenWaveOutput(auto.win,{storage:kept});
+ assert.equal(auto.contexts.length,0);
+ autoOut.activate(null);
+ assert.equal(auto.contexts.length,1);assert.equal(resumes,1);assert.equal(autoOut.running,false);
+ allowResume=true;auto.press();
+ assert.equal(auto.contexts.length,1);assert.equal(resumes,2);assert.equal(autoOut.running,true);
+ autoOut.dispose();
 });
 
 test('without kept levels the output is as before: every sound straight to the speaker, and no Sound Options',()=>{
