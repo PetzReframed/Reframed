@@ -121,7 +121,7 @@ function cabinetFixture(svg, occupied) {
 // (40, 150)-(120, 210) and a floor at y 250. A record's frames lie around its hold magic (300, 300): grabbed (0),
 // dropped (1, 2), resting (3), and on the player resting (4) and Play (5, 6), with the offset that puts each there.
 function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11, firstSpin = 5, grip = 1,
-                     AudioContext, waitForAudio = false, buttons = false, search = false,
+                     AudioContext, waitForAudio = false, buttons = false, mask = null, search = false,
                      house = false, kitchen = false, lateFridge = false, occupiedShelf = false, narrow = false,
                      memory = new Map(), travel = false, occupied = [], lateChest = false, furnished = false} = {}) {
   const files = ["One.mid", "Two.mid", "Three.mid"];
@@ -136,6 +136,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     needle: {resting: [[10, 30, -20]], playing: [[firstNeedle, 31, -20], [12, 32, -20]],
              grabbed: [[13, 33, -20]], dropped: [[14, 34, -20], [15, 35, -20]]},
     cabinet: [200, 0, 380, 100],
+    ...(mask ? {mask} : {}),
     slots: [[210, 10, 240, 40], [250, 10, 280, 40], [210, 50, 240, 90], [250, 50, 280, 90]],
     columns: 2, scroll: 0, player: [40, 150, 120, 210], holdMagic: [300, 300], colors: 3, songs};
   const slots = data.slots.map((_, slot) =>
@@ -2161,6 +2162,18 @@ test("a thrown Record Player rises into the upper world boundary during its drop
   const [left, top, right, bottom] = player.dataset.drawRect.split(",").map(Number);
   assert.equal(player.dataset.fall, undefined);
   assert.ok(left >= 0 && top >= 0 && right <= 400 && bottom <= 300);
+});
+
+test("the record cabinet mask blocks hovers and pickups over the covered right edge while leaving the exposed slot clickable", () => {
+  const room = familyRoom({house: true, mask: [272, 0, 295, 100]});
+  // Pressing on the masked right edge of slot 1 ([250, 10, 280, 40]) does not grab the disc behind the cabinet post.
+  room.press([275, 20], 1000);
+  assert.deepEqual([room.events, room.scene.dataset.heldToy], [[], undefined]);
+  assert.equal(room.shown(room.slots[1]), true);
+  // Pressing on the exposed left portion of slot 1 takes the disc normally.
+  room.press([260, 20], 1030);
+  assert.deepEqual(room.events, ["pickup"]);
+  assert.equal(room.shown(room.slots[1]), false);
 });
 
 test("the record cabinet supports mouse-wheel scrolling, song search and custom song refresh", () => {

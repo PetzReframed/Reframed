@@ -289,7 +289,7 @@ The [camera tests](../../tests/babyz/babyz-camera.test.mjs) cover named download
 
 ### Port
 
-- [Camera and house alert notices never disappeared](bugs/port/persistent-house-alert-notice.md)
+- [Camera and storage alert notices stayed on screen](bugs/port/camera-alert-banner-remained-on-screen.md)
 - [Hexed Babyz saves dropped edited appearances and lacked custom texture loading](bugs/port/hexed-baby-saves-and-custom-textures.md)
 - [A newer bitmap could leave a blank page in the original game](bugs/port/extended-book-bitmaps.md)
 - [A baby disappeared from the mirror in photos](bugs/port/mirror-mixed-photo.md)

@@ -643,7 +643,7 @@ function rebuildBreed(original,name,id,label,bytes,rows,pending=new Map()){
  const labels=name!==original.name||label!==stem?newBreed(clean,base,stem,id,label):undefined;
  for(const row of base){
   if(row.type!=='LNZ'&&row.type!=='BMP')continue;
-  const current=rows.find(item=>item.type===row.type&&item.name===row.name&&item.language===row.language);
+  const current=rows.find(item=>item.type===row.type&&item.name.toUpperCase()===row.name.toUpperCase()&&item.language===row.language);
   requireValue(current,'Missing breed resource '+row.name+'.');
   const before=slice(clean,row),after=pending.get(current)??slice(bytes,current);
   if(equal(before,after))continue;
@@ -656,6 +656,39 @@ function rebuildBreed(original,name,id,label,bytes,rows,pending=new Map()){
  return replacements.length||labels?replaceBreedLnz(clean,replacements,labels):clean;
 }
 
+function sameIdentityStrings(a,b){
+ const left=identityStrings(a),right=identityStrings(b);
+ for(let id=992;id<1008;id++){
+  const lv=left.get(id)??'',rv=right.get(id)??'';
+  if(id===1004){
+   if((lv||left.get(1001)||'')!==(rv||right.get(1001)||''))return false;
+  }else if(lv!==rv)return false;
+ }
+ return true;
+}
+
+function sameCompiledBreed(originalBytes,rebuilt,candidate){
+ const left=readBreedModule(rebuilt).resources,right=readBreedModule(candidate).resources;
+ if(left.length!==right.length)return false;
+ const key=row=>row.type+'\0'+row.name.toUpperCase()+'\0'+row.language;
+ const leftMap=new Map(left.map(row=>[key(row),row]));
+ const rightMap=new Map(right.map(row=>[key(row),row]));
+ const layout=inspectBreedLayoutForModule(originalBytes).inspection.resources;
+ if(leftMap.size!==left.length||rightMap.size!==right.length||layout.length!==left.length)return false;
+ const entries=[];
+ for(const orig of layout){
+  const k=String(orig.kind)+'\0'+String(orig.name).toUpperCase()+'\0'+String(orig.language);
+  const lrow=leftMap.get(k),rrow=rightMap.get(k);
+  if(!lrow||!rrow)return false;
+  const lb=slice(rebuilt,lrow),rb=slice(candidate,rrow);
+  if(lrow.type==='6'&&lrow.name==='63'){
+   if(!sameIdentityStrings(lb,rb))return false;
+  }else if(!equal(lb,rb))return false;
+  entries.push({kind:orig.kind,name:orig.name,language:orig.language,codePage:orig.codePage,bytes:rb});
+ }
+ return equal(replaceModuleResourceTree(originalBytes,entries),candidate);
+}
+
 export async function reopenBreed(context,name,bytes){
  const info=inspectCustomBreedFile(name,bytes),kind=info.animal;
  const hosted=PETZ_HOSTED_SPECIES.find(row=>row.original===info.parent);
@@ -665,7 +698,7 @@ export async function reopenBreed(context,name,bytes){
  requireValue(parent,'The original breed template is unavailable.');
  const original={kind,name:parent.name,bytes:await context.template(kind,parent.id)};
  const rebuilt=rebuildBreed(original,info.fileName,info.id,info.listedName,bytes,moduleRows({kind,bytes}));
- requireValue(equal(rebuilt,bytes),'Only supported breed definitions, bitmap pixels and breed identity can differ from the original.');
+ requireValue(equal(rebuilt,bytes)||sameCompiledBreed(original.bytes,rebuilt,bytes),'Only supported breed definitions, bitmap pixels and breed identity can differ from the original.');
  return {kind,name:info.fileName,templateId:parent.id,bytes:rebuilt};
 }
 
@@ -877,6 +910,72 @@ const equal=(a,b)=>a.length===b.length&&a.every((value,index)=>value===b[index])
 export function changedResources(asset,templateBytes){
  requireValue(!asset.petz4&&['pig','bunny','toy','clothes'].includes(asset.kind),'Choose an installed appearance template.');
  return replayResources(asset,templateBytes);
+}
+// Reopen an editor-exported item or a PE compiled from reframed-item-v1
+// (which rebuilds .rsrc via replaceModuleResourceTree), returning canonical
+// template-derived bytes after verifying every resource and header byte.
+export function reopenItem(asset,templateBytes){
+ const {kind,name,templateId,bytes,adjectives}=asset;
+ const base={kind,name,templateId,bytes,...(adjectives?{adjectives}:{})};
+ try{
+  changedResources(base,templateBytes);
+  return base;
+ }catch(originalError){
+  let origRows,origLayout,candLayout,candId;
+  try{
+   origRows=moduleRows({kind,bytes:templateBytes});
+   origLayout=inspectBreedLayoutForModule(templateBytes).inspection.resources;
+   candLayout=inspectBreedLayoutForModule(bytes).inspection.resources;
+   candId=itemIdentityRows(moduleRows({kind,bytes}));
+  }catch{throw originalError;}
+  if(candLayout.length!==origLayout.length)throw originalError;
+  const key=row=>String(row.kind)+'\0'+String(row.name).toUpperCase()+'\0'+String(row.language);
+  const candMap=new Map(candLayout.map(row=>[key(row),row]));
+  const origId=itemIdentityRows(origRows);
+  if(candMap.size!==candLayout.length||!origId||!candId)throw originalError;
+  const origStrings=identityStrings(slice(templateBytes,origId.block));
+  const candStrings=identityStrings(slice(bytes,candId.block));
+  const stem=candStrings.get(1001);
+  const id=view(slice(bytes,candId.record)).getInt32(68,true);
+  const origItemId=view(slice(templateBytes,origId.record)).getInt32(68,true);
+  let clean=new Uint8Array(templateBytes);
+  const identityChanged=stem!==origStrings.get(1001)||id!==origItemId||
+   candStrings.get(1000)!==origStrings.get(1000)||candStrings.get(1004)!==origStrings.get(1004);
+  if(identityChanged){
+   requireValue(typeof stem==='string'&&validNativeItemId(kind,id),'Invalid custom item identity.');
+   if(name)requireValue(fileName(stem,kind)===name,'Custom item filename must match string 1001.');
+   clean=applyItemIdentity(clean,origRows,stem,id);
+  }
+  const cleanRows=identityChanged?moduleRows({kind,bytes:clean}):origRows;
+  const cleanMap=new Map(cleanRows.map(row=>[row.type+'\0'+row.name.toUpperCase()+'\0'+row.language,row]));
+  const entries=[];
+  for(const orig of origLayout){
+   const k=key(orig),crow=candMap.get(k);
+   if(!crow||(crow.codePage!==orig.codePage&&crow.codePage!==0))throw originalError;
+   const origSlice=templateBytes.subarray(orig.offset,orig.offset+orig.byteLength);
+   const candSlice=bytes.subarray(crow.offset,crow.offset+crow.byteLength);
+   if(orig.kind===6&&orig.name===63){
+    for(let sid=992;sid<1008;sid++){
+     const cv=candStrings.get(sid)??'',ov=origStrings.get(sid)??'';
+     if(sid===1001){if(cv!==stem)throw originalError;}
+     else if(sid===1000||sid===1004){if(cv!==ov&&cv!==stem)throw originalError;}
+     else if(cv!==ov)throw originalError;
+    }
+   }else if(orig.kind===10&&orig.name===1003){
+    const cleanRec=slice(clean,cleanMap.get(k));
+    if(!equal(cleanRec,candSlice))throw originalError;
+   }else if(['SPR','BMP','LNZ','CLZ','FLM'].includes(String(orig.kind))){
+    const cleanRow=cleanMap.get(k);
+    if(!cleanRow||cleanRow.size!==candSlice.length)throw originalError;
+    slice(clean,cleanRow).set(candSlice);
+   }else if(!equal(origSlice,candSlice))throw originalError;
+   entries.push({kind:orig.kind,name:orig.name,language:orig.language,codePage:crow.codePage,bytes:candSlice});
+  }
+  if(!equal(replaceModuleResourceTree(templateBytes,entries),bytes))throw originalError;
+  const normalized={kind,name,templateId,bytes:clean,...(adjectives?{adjectives}:{})};
+  changedResources(normalized,templateBytes);
+  return normalized;
+ }
 }
 // Edited Petz 4 drafts keep their retail input. Rebuild trust from its whole
 // file hash, then replay filmstrip pixels separately from other appearance edits.

@@ -112,6 +112,50 @@ function makeTopDownSkinBmpBuffer(rgba) {
 
 export {makeBottomUpSkinBmpBuffer};
 
+const CASE_CELL_MAX_PREVIEW = 44;
+const TOYZA_SHELF_RANGES = Object.freeze([[0, 55], [56, 114], [115, 164]]);
+const FALLBACK_ROOM_PALETTES = Object.freeze({
+  Attic: [[182, 146, 104], [122, 92, 62]],
+  "Clothes Closet": [[196, 214, 232], [118, 150, 184]],
+  "Family Room": [[214, 182, 126], [148, 86, 62]],
+  Kitchen: [[236, 218, 148], [148, 182, 198]],
+  Nursery: [[238, 206, 196], [164, 196, 216]],
+  Playroom: [[168, 212, 236], [218, 142, 96]],
+  "Back Yard": [[142, 202, 244], [98, 174, 88]],
+});
+
+function makeFallbackRoomIcon(room) {
+  const [upper, lower] = FALLBACK_ROOM_PALETTES[room] ?? [[180, 196, 212], [116, 134, 152]];
+  const data = new Uint8ClampedArray(25 * 25 * 4);
+  for (let y = 0; y < 25; y++) {
+    const color = y < 15 ? upper : lower;
+    for (let x = 0; x < 25; x++) {
+      const border = x === 0 || y === 0 || x === 24 || y === 24;
+      const at = (y * 25 + x) * 4;
+      data[at] = border ? 48 : color[0];
+      data[at + 1] = border ? 48 : color[1];
+      data[at + 2] = border ? 48 : color[2];
+      data[at + 3] = 255;
+    }
+  }
+  return {width: 25, height: 25, data};
+}
+
+export function fitCasePreviewBounds(cell, minX, minY, maxX, maxY) {
+  const cellW = Math.max(1, cell.right - cell.left);
+  const cellH = Math.max(1, cell.bottom - cell.top);
+  const groupW = Math.max(1, maxX - minX);
+  const groupH = Math.max(1, maxY - minY);
+  const maxW = Math.max(1, Math.min(CASE_CELL_MAX_PREVIEW, cellW - 6));
+  const maxH = Math.max(1, Math.min(CASE_CELL_MAX_PREVIEW, cellH - 5));
+  const scale = Math.min(1, maxW / groupW, maxH / groupH);
+  const drawW = groupW * scale;
+  const drawH = groupH * scale;
+  const originX = Math.round((cell.left + cell.right - drawW) / 2);
+  const originY = Math.round((cell.top + cell.bottom - drawH) / 2);
+  return {scale, drawW, drawH, originX, originY};
+}
+
 let sharedFallbackSkin = null;
 function getSharedFallbackSkin() {
   sharedFallbackSkin ??= parseCaseSkinRgba(makeFallbackSkinRgba(), "Default.bmp");
@@ -373,7 +417,64 @@ export function bindPetzCase(doc, {
         }
       });
     }
+    for (const {room} of GO_TO_ROOMS) {
+      const scene = doc.querySelector?.(`section.house-room[data-room="${room}"] .scene, .scene[data-room="${room}"]`);
+      const backdropSrc = scene?.querySelector?.("img.backdrop")?.getAttribute?.("src");
+      if (backdropSrc) loadImage(backdropSrc, () => { roomIconCache.delete(room); });
+    }
     void applySelectedSkin(currentSkinId);
+  }
+
+  const roomIconCache = new Map();
+
+  function buildRoomIcons() {
+    const icons = {};
+    for (const {room} of GO_TO_ROOMS) {
+      if (roomIconCache.has(room)) {
+        icons[room] = roomIconCache.get(room);
+        continue;
+      }
+      const scene = doc.querySelector?.(`section.house-room[data-room="${room}"] .scene, .scene[data-room="${room}"]`);
+      const backdropEl = scene?.querySelector?.("img.backdrop") ?? null;
+      const backdropSrc = backdropEl?.getAttribute?.("src") || backdropEl?.src || "";
+      const backdropImg = backdropSrc ? loadImage(backdropSrc, () => { roomIconCache.delete(room); }) : null;
+      const sourceImg = backdropImg ?? (backdropEl?.complete && (backdropEl.naturalWidth || backdropEl.width) ? backdropEl : null);
+      const sw = sourceImg?.naturalWidth || sourceImg?.width || 0;
+      const sh = sourceImg?.naturalHeight || sourceImg?.height || 0;
+      if (sourceImg && sw > 0 && sh > 0) {
+        const scratch = doc.createElement("canvas");
+        scratch.width = 25;
+        scratch.height = 25;
+        const ctx = scratch.getContext?.("2d");
+        if (ctx) {
+          const side = Math.min(sw, sh);
+          const sx = Math.trunc((sw - side) / 2);
+          const sy = Math.trunc((sh - side) / 2);
+          ctx.drawImage(sourceImg, sx, sy, side, side, 0, 0, 25, 25);
+          for (const child of scene?.children ?? []) {
+            if (child === backdropEl || child.hidden || child.tagName?.toLowerCase() !== "img") continue;
+            if (child.hasAttribute?.("data-window-audio")) continue;
+            const propSrc = child.getAttribute?.("src") || child.src || "";
+            const propImg = propSrc ? loadImage(propSrc, () => { roomIconCache.delete(room); }) : null;
+            const pImg = propImg ?? (child.complete && (child.naturalWidth || child.width) ? child : null);
+            const pw = pImg?.naturalWidth || pImg?.width || 0;
+            const ph = pImg?.naturalHeight || pImg?.height || 0;
+            if (pImg && pw === sw && ph === sh) {
+              ctx.drawImage(pImg, sx, sy, side, side, 0, 0, 25, 25);
+            }
+          }
+          try {
+            const imgData = ctx.getImageData(0, 0, 25, 25);
+            const icon = {width: 25, height: 25, data: imgData.data};
+            roomIconCache.set(room, icon);
+            icons[room] = icon;
+            continue;
+          } catch {}
+        }
+      }
+      icons[room] = makeFallbackRoomIcon(room);
+    }
+    return icons;
   }
 
   async function applySelectedSkin(nextId) {
@@ -795,15 +896,17 @@ export function bindPetzCase(doc, {
       const gh = toyzCrop?.height ?? 164;
       gridRect = {left: gx, top: gy, right: gx + gw, bottom: gy + gh, width: gw, height: gh};
       const cellW = Math.trunc(gw / 3);
-      const cellH = Math.trunc(gh / 3);
       for (let i = 0; i < 9; i++) {
         const col = Math.trunc(i / 3);
         const row = i % 3;
+        const [rTop, rBottom] = gh === 164
+          ? TOYZA_SHELF_RANGES[row]
+          : [Math.trunc((row * gh) / 3), Math.trunc(((row + 1) * gh) / 3)];
         cells.push({
           left: gx + col * cellW,
-          top: gy + row * cellH,
-          right: gx + (col + 1) * cellW,
-          bottom: gy + (row + 1) * cellH,
+          top: gy + rTop,
+          right: col === 2 ? gx + gw : gx + (col + 1) * cellW,
+          bottom: gy + rBottom,
         });
       }
       const knobCrop = activeSkin.sequences.get("Scroll_Cursor")?.[pressedButton === "slider" && !pointerOutsidePressed ? 1 : 0] ??
@@ -935,15 +1038,19 @@ export function bindPetzCase(doc, {
   }
 
   function toyPreviewImages(entry) {
-    if (entry.stowed?.frame) {
-      const f = entry.stowed.frame;
-      if (f.localName === "image" || f.tagName?.toLowerCase() === "image") return [f];
-      const children = Array.from(f.querySelectorAll?.("image") ?? []);
-      if (children.length) return children;
+    const extractImages = node => {
+      if (!node) return [];
+      if (node.localName === "image" || node.tagName?.toLowerCase() === "image") return [node];
+      return Array.from(node.querySelectorAll?.("image") ?? []);
+    };
+    if (entry.stowed?.customVisual && entry.stowed.frame) {
+      const custom = extractImages(entry.stowed.frame);
+      if (custom.length) return custom;
     }
     const def = doc.getElementById(`chest-picture-${entry.kind}`);
-    if (!def) return [];
-    return Array.from(def.querySelectorAll?.("image") ?? []);
+    const stock = extractImages(def);
+    if (stock.length) return stock;
+    return extractImages(entry.stowed?.frame);
   }
 
   function paintCase() {
@@ -1349,14 +1456,23 @@ export function bindPetzCase(doc, {
           parts.push({href, ix, iy, iw, ih});
         }
         if (!parts.length) continue;
-        const groupW = maxX - minX, groupH = maxY - minY;
         const cell = cells[i];
-        const baseX = Math.trunc((cell.left + cell.right) / 2) - Math.trunc(groupW / 2) - minX - ox;
-        const baseY = Math.trunc((cell.top + cell.bottom) / 2) - Math.trunc(groupH / 2) - minY - oy;
+        const {scale, originX, originY} = fitCasePreviewBounds(cell, minX, minY, maxX, maxY);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(cell.left - ox, cell.top - oy, cell.right - cell.left, cell.bottom - cell.top);
+        ctx.clip();
+        if ("imageSmoothingEnabled" in ctx) ctx.imageSmoothingEnabled = false;
         for (const part of parts) {
           const img = loadImage(part.href);
-          if (img) ctx.drawImage(img, baseX + part.ix, baseY + part.iy, part.iw, part.ih);
+          if (!img) continue;
+          const dx = Math.round(originX - ox + (part.ix - minX) * scale);
+          const dy = Math.round(originY - oy + (part.iy - minY) * scale);
+          const dw = Math.max(1, Math.round(part.iw * scale));
+          const dh = Math.max(1, Math.round(part.ih * scale));
+          ctx.drawImage(img, dx, dy, dw, dh);
         }
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -1538,19 +1654,27 @@ export function bindPetzCase(doc, {
   function isToolbarHidden() {
     const house = doc.getElementById("babyz-house");
     const bar = doc.getElementById("house-toolbar");
-    return Boolean(house?.hasAttribute("data-toolbar-hidden") || bar?.hidden);
+    return Boolean(house?.hasAttribute("data-toolbar-hidden") || bar?.hidden || bar?.style?.display === "none");
   }
 
   function toggleMenuBar(forceShow = null) {
     const house = doc.getElementById("babyz-house");
     const bar = doc.getElementById("house-toolbar");
-    const hide = forceShow === true ? false : !isToolbarHidden();
+    const hide = forceShow === true ? false : forceShow === false ? true : !isToolbarHidden();
+    if (hide) {
+      for (const openMenu of doc.querySelectorAll?.(".house-menu") ?? []) {
+        if (openMenu.matches?.(":popover-open")) openMenu.hidePopover?.();
+      }
+    }
     if (house) {
       if (hide) house.setAttribute("data-toolbar-hidden", "true");
       else house.removeAttribute("data-toolbar-hidden");
-    } else if (bar) {
-      bar.hidden = hide;
     }
+    if (bar) {
+      bar.hidden = hide;
+      if (bar.style) bar.style.display = hide ? "none" : "flex";
+    }
+    paintCase();
   }
 
   function openRightClickOptions(rx, ry) {
@@ -1669,6 +1793,7 @@ export function bindPetzCase(doc, {
       return;
     }
     if (id === "menu") {
+      playCaseSound("case", "button", 1);
       toggleMenuBar();
       return;
     }
@@ -1715,6 +1840,7 @@ export function bindPetzCase(doc, {
         y: py,
         rooms: GO_TO_ROOMS,
         currentRoom,
+        roomIcons: buildRoomIcons(),
         onSelectRoom(room) {
           const item = doc.querySelector(`#house-goto [data-go-to="${room}"]`);
           if (item && !item.disabled) item.click();

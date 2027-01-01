@@ -116,7 +116,7 @@ function restoreSummary(counts) {
   return parts.length ? `Restored ${parts.join(", ")}.` : "Restored Babyz backup.";
 }
 
-function buildIdleBar(doc, {canKeepPhotos, canManageFiles, canShowOnline, hasStorage}) {
+function buildIdleBar(doc, {canKeepPhotos, canManageFiles, canShowOnline, canShowOptions = canShowOnline, hasStorage}) {
   const bar = doc.createElement("header");
   bar.id = "house-toolbar";
   bar.dataset.idleBar = "true";
@@ -134,7 +134,7 @@ function buildIdleBar(doc, {canKeepPhotos, canManageFiles, canShowOnline, hasSto
   };
 
   heading("house-files", "File");
-  const optionsHeading = heading("house-settings", "Options", !canShowOnline);
+  const optionsHeading = heading("house-settings", "Options", !canShowOptions);
   heading("house-web-menu", "Web");
   bar.append(nav);
 
@@ -280,6 +280,9 @@ export function mountBabyzStartPage(doc, {
     else delete doc.documentElement.dataset.babyzContinuing;
   }
   const desktop = view.__REFRAMED_DESKTOP__ === true;
+  if (desktop && doc.documentElement?.dataset) {
+    doc.documentElement.dataset.reframedDesktop = "true";
+  }
   const autoStart = desktop || continuing;
 
   const protocol = doc.location?.protocol ?? "";
@@ -291,7 +294,11 @@ export function mountBabyzStartPage(doc, {
 
   const host = doc.createElement("div");
   host.id = "babyz-start-host";
-  if (roomW > 0 && roomH > 0) host.style.setProperty("--room-aspect", `${roomW} / ${roomH}`);
+  if (roomW > 0 && roomH > 0) {
+    host.style.setProperty("--room-aspect", `${roomW} / ${roomH}`);
+    host.style.setProperty("--room-w", String(roomW));
+    host.style.setProperty("--room-h", String(roomH));
+  }
 
   let paletteNode = null;
   if (canManageFiles) {
@@ -345,16 +352,17 @@ export function mountBabyzStartPage(doc, {
     canKeepPhotos,
     canManageFiles,
     canShowOnline,
+    canShowOptions: canShowOnline || desktop,
     hasStorage: Boolean(storage),
   });
   viewport.append(idle.bar, idle.files, idle.settings, idle.web);
   host.append(idle.photosDialog);
   doc.body.append(host);
 
-  // Reveal Options on the idle bar when web Online Options or desktop shell buttons exist.
+  // Keep Options visible on desktop builds from initial render and reveal it on web builds when Online Options exists.
   let settingsObserver = null;
   const syncIdleOptions = () => {
-    idle.optionsHeading.hidden = !Array.from(idle.settings.children).some(node => node.tagName === "BUTTON" && !node.hidden);
+    idle.optionsHeading.hidden = !desktop && !Array.from(idle.settings.children).some(node => node.tagName === "BUTTON" && !node.hidden);
   };
   syncIdleOptions();
   if (typeof view?.MutationObserver === "function") {

@@ -401,19 +401,23 @@ fn main() {
             // Native 1024 x 768 frame with the original 26-pixel caption cropped.
             window = window.inner_size(1024.0, 742.0)
                 .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true; window.__REFRAMED_PETZ_ROOM_RESIZE__ = true; window.__REFRAMED_PETZ_PLAYPEN_WINDOW__ = true;");
+        } else if game == "babyz" {
+            // Native 1024 x 768 room beneath the 22-pixel house menu bar.
+            window = window.inner_size(1024.0, 790.0).initialization_script(
+                "if (window === window.top && location.pathname.startsWith('/babyz/')) {\
+                 if (document.documentElement) document.documentElement.dataset.reframedDesktop = 'true';\
+                 const bindDesktop = () => {\
+                 document.documentElement.dataset.reframedDesktop = 'true';\
+                 void import(location.origin + '/shared/browser-babyz-desktop.js')\
+                 .then(({bindBabyzDesktop}) => bindBabyzDesktop(document, {win: window}))\
+                 .catch(error => console.error('Babyz desktop controls could not be bound:', error));\
+                 };\
+                 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', bindDesktop, {once: true});\
+                 else bindDesktop();\
+                 }",
+            );
         } else {
             window = window.inner_size(1280.0, 800.0);
-            if game == "babyz" {
-                window = window.initialization_script(
-                    "if (window === window.top && location.pathname === '/babyz/') {\
-                     window.addEventListener('DOMContentLoaded', () => {\
-                     void import(location.origin + '/shared/browser-babyz-desktop.js')\
-                     .then(({bindBabyzDesktop}) => bindBabyzDesktop(document, {win: window}))\
-                     .catch(error => console.error('Babyz desktop controls could not be bound:', error));\
-                     }, {once: true});\
-                     }",
-                );
-            }
         }
         if smoke && !overlay_smoke && !saver_probe {
             window = window.initialization_script(include_str!("smoke.js"));

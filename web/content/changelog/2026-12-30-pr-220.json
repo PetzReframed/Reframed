@@ -11,10 +11,6 @@
     {
       "type": "fix",
       "message": "Restored the always-visible hand mouse cursor across Babyz Reframed rooms (including Petz scruff-pickup grip animations when lifting the rabbit, plus toy grip and petting hand animations on hosted pages) and fixed Oddballz Reframed's hardware hand cursor so it renders reliably across browsers and recovers after releasing outside the playpen."
-    },
-    {
-      "type": "fix",
-      "message": "Fixed Babyz Reframed room alert banners (such as \"There are no Babyz out to photograph\") staying stuck on screen permanently instead of clearing automatically or when you bring a baby out, change rooms, or press Escape."
     }
   ]
 }

@@ -583,7 +583,7 @@ export function bindBunny(scene, _rand15, options = {}) {
     hand = point;
     const [x, y] = point;
     const rabbitZ = Number(canvas.style?.zIndex || 0);
-    const toyLayer = event.target?.closest?.(".movable-toy, #babyz-chest");
+    const toyLayer = event.target?.closest?.(".movable-toy, #babyz-chest, [data-petz-case-layer]");
     if (toyLayer && Number(toyLayer.style?.zIndex || 0) > rabbitZ) return;
     if (frontBabyCovers(x, y, rabbitZ)) return;
     if (!engine.hitTest?.(x, y)) return;
