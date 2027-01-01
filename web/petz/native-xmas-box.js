@@ -1,4 +1,5 @@
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeItemAlias,nativeToyDispenserPath} from './native-breed-load-info.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {NATIVE_XMAS_DECORATION_MODULES} from './native-xmas-decoration.js';
@@ -44,8 +45,8 @@ export function createNativeXmasBox(world,dispatch){
  function properties(actor,first){if(!(Number(first)&255))return;const s=actor.execution,light=meta(actor).light;for(const[k,n]of[[2,light?50:49],[6,light?3:5],[7,12]])v(actor,0x190,k,n);const random=world.nextRandom;if(typeof random!=='function')fail('nextRandom');
   const draw=(k,base,mod)=>{const table=s.field0,r=random.call(world);if(!Number.isInteger(r)||r<0||r>32767)fail('raw CRT rand');dispatch(actor,table,0x190,k,base+(r>>2)%mod);};draw(8,light?65:80,11);draw(9,65,11);draw(10,28,5);v(actor,0x190,11,0);v(actor,0x190,12,0);draw(19,15,11);draw(26,5,11);
  }
- // DLLNew receives the original filename and selector1, then real Toy RTTI.
- function newDecoration(actor){const d=meta(actor),filename=`\\Resource\\Toyz\\Xmas ${d.light?'Light':'Ornament'} Box.toy`,value=use('loadNativeHostToyDownload',(type,path,index)=>createNativeDownloadLoading(world,nativeRuntimeMemoryFor(actor)).load(type,path,index),2,filename,1);return world.castNativeHostToyDownload===undefined&&(value===null||value===0||['xmasornament','xmaslight'].includes(nativeFamilyRoomToyKind(value?.execution?.field0)))?value:call('castNativeHostToyDownload',value,'XDownload','ToySprite');}
+ // DLLNew receives the box's catalog filename and selector1, then real Toy RTTI.
+ function newDecoration(actor){const d=meta(actor),filename=nativeItemAlias(actor.execution.field4?.field10)?nativeToyDispenserPath(actor):`\\Resource\\Toyz\\Xmas ${d.light?'Light':'Ornament'} Box.toy`,value=use('loadNativeHostToyDownload',(type,path,index)=>createNativeDownloadLoading(world,nativeRuntimeMemoryFor(actor)).load(type,path,index),2,filename,1);return world.castNativeHostToyDownload===undefined&&(value===null||value===0||['xmasornament','xmaslight'].includes(nativeFamilyRoomToyKind(value?.execution?.field0)))?value:call('castNativeHostToyDownload',value,'XDownload','ToySprite');}
  function dispense(actor,color){const child=v(actor,0x2f0);child.execution.field3c68=color|0;if(!nil(child)){v(child,0x2d8,1,0);const host=actor.execution.field3430;return world.invokeNativeXmasBoxHostVirtual===undefined?dispatch(actor,host.field0,0x14,child,0):call('invokeNativeXmasBoxHostVirtual',actor,host.field0,0x14,child,0);}}
  function hostStuff(actor){return createNativeHostInitialization(actor,world).init(actor.execution.field3430,1,0,0);}
  function accepts(actor,child){return frame(actor,8,(_heap,_raw,views)=>{

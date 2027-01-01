@@ -295,10 +295,12 @@ test('shared-Rez 3D toys read stock LNZ from Petz 5 Rez.dll and isolate custom, 
  }
  const other=fixture('Toyz/Tennis Ball.toy');
  assert.throws(()=>installNativeItem(other.registry,other.alias,[{type:'LNZ',name:'BONE',language:'1033',bytes:customLnz}]),/invalid item/);
- // Standalone custom clone carries its own LNZ without altering stock Bone.toy.
- installNativeItem(registry,alias,[{type:'LNZ',name:'BONE',language:'1033',bytes:customLnz}]);
+ // Standalone custom 3D clone carries its own LNZ and embedded BMP without altering stock Bone.toy.
+ const toyPattern=pattern(51);
+ installNativeItem(registry,alias,[{type:'LNZ',name:'BONE',language:'1033',bytes:customLnz},toyPattern]);
  const cloned=world.loadLibraryA('.'+path(alias.container));
  assert.deepEqual(readLnz(cloned),customLnz);
+ assert.ok(world.findResource(cloned,toyPattern.name,'BMP'));
  assert.equal(findLnz(stock),null);
  // Replacement installs on stock Bone.toy, yields to Test Pen trials and restores on detach.
  installNativeItem(registry,original,[{type:'LNZ',name:'BONE',language:'1033',bytes:replacedLnz}]);

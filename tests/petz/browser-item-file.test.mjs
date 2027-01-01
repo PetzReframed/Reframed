@@ -1021,3 +1021,165 @@ test('item imports use the original behavior with validated visual resources',{s
   assert.throws(()=>itemResources(stock,edited,original),refusal('appearance'));
  });
 });
+
+test('filmstrip validation tolerates unterminated 16-character stock SPR group names with trailing control bytes',()=>{
+ const edited=toyStrip(['VaseMaskGrabbedA',21],['RestingA',22]);
+ const stock=toyStrip(['VaseMaskGrabbedA\x06',21],['RestingA',22]);
+ assert.deepEqual(filmstripSprite(stock.sprite,edited.header,edited.pixels),edited.sprite);
+ const printableMismatch=toyStrip(['VaseMaskGrabbedAB',21],['RestingA',22]);
+ assert.throws(()=>filmstripSprite(printableMismatch.sprite,edited.header,edited.pixels),/Expected the original filmstrip groups/);
+});
+
+test('shared-Rez 3D toys resolve renamed LNZ prefixes, extended LNZ syntax, and embedded toy BMP textures',t=>{
+ const bytes=emptyItemModule(8192),dir=bytes.subarray(1024);
+ const u16=(at,n)=>dir.writeUInt16LE(n,at),u32=(at,n)=>dir.writeUInt32LE(n,at);
+ const wide=(at,s)=>{u16(at,s.length);return at+2+dir.write(s,at+2,'utf16le');};
+ const template=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Toyz/Milk Bottle.toy');
+ const synthetic={...template,sha256:customBreedSha256(bytes.subarray(512,1024))};
+ NATIVE_ITEM_CODE_EVIDENCE.push(synthetic);
+ t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(synthetic),1));
+ const baseLnz=[
+  '[Num Ballz]','2',
+  '[Default Scales]','130','160',
+  '[Ballz Info]',
+  '12, 244, -1, -1, -1, 0, 8, -1',
+  '102, 244, -1, -1, 1, 0, 8, -1'
+ ].join('\r\n');
+ const modelLnz=[
+  '[Num Ballz]','2',
+  '[Default Scales]','93','123',
+  '[Move]','1, 0, 1000, 0',
+  '[No Texture Rotate]','2',
+  '[Add Ball]',
+  '0, -50, 0, 0, 115, -99, -1, 0, 0, -1, -99, 0, 0, 0',
+  '[Paint Ballz]',
+  '#2',
+  '2, 15, 5, -.5, -10, 201, 11, 0, 3, -1',
+  '#1',
+  '2, 70, 0, 0, 0, 244, 0, -1, 1, 1, 0, 0, 1, 0',
+  '##',
+  '[Ballz Info]',
+  '50, -99, -1, -1, 1, -99, 8, 0',
+  '135, -99, -1, -1, 1, -99, 1, 0',
+  '[Texture List]',
+  '\\art\\textures\\label.bmp 0'
+ ].join('\r\n');
+ const bmp=Buffer.alloc(1082);
+ bmp.write('BM',0);bmp.writeUInt32LE(1082,2);bmp.writeUInt32LE(1078,10);bmp.writeUInt32LE(40,14);
+ bmp.writeInt32LE(2,18);bmp.writeInt32LE(1,22);bmp.writeUInt16LE(1,26);bmp.writeUInt16LE(8,28);
+ bmp.writeUInt32LE(4,34);bmp.writeUInt32LE(256,46);bmp.set([42,43,0,0],1078);
+ const main=toyStrip(['RestingA',21]),away=toyStrip(['AwayA',22]);
+ const end=wide(wide(1418,'Custom Drink'),'Oilk_X1')+10;
+ u32(1500,1);dir.write('Sprite_Oilk_X1',1504);u32(1568,1003);u32(1572,131);
+ u16(12,4);u16(14,2);
+ let label=1100,leaf=400,offset=1700;
+ const named=s=>{const start=label;label=wide(label,s);return 0x80000000+start;};
+ const groups=[
+  ['BMP',[['LABEL',bmp]]],
+  ['FLH',[['OILK_X1',main.header],['OILK_X1_AWAY',away.header]]],
+  ['FLM',[['OILK_X1',main.pixels],['OILK_X1_AWAY',away.pixels]]],
+  ['LNZ',[['OILK',Buffer.from(modelLnz,'latin1')]]],
+  [6,[[63,dir.subarray(1400,end)]]],
+  [10,[[1003,dir.subarray(1500,1576)]]]
+ ];
+ for(const [i,[type,entries]] of groups.entries()){
+  const at=64+i*48,strings=typeof type==='string';
+  u32(16+i*8,strings?named(type):type);u32(20+i*8,0x80000000+at);
+  u16(at+(strings?12:14),entries.length);
+  for(const [j,[resName,data]] of entries.entries()){
+   u32(at+16+j*8,strings?named(resName):resName);u32(at+20+j*8,0x80000000+leaf);
+   u16(leaf+14,1);u32(leaf+16,1033);u32(leaf+20,leaf+24);
+   u32(leaf+24,8192+offset);u32(leaf+28,data.length);
+   dir.set(data,offset);offset+=data.length;leaf+=36;
+  }
+ }
+ const base=[
+  {type:'SPR',name:'MILK_X1',language:'1033',bytes:toyStrip(['RestingA',9]).sprite},
+  {type:'SPR',name:'MILK_X1_AWAY',language:'1033',bytes:toyStrip(['AwayA',9]).sprite},
+  {type:'LNZ',name:'MILK',language:'1033',bytes:Buffer.from(baseLnz,'latin1')}
+ ];
+ const info=inspectItemFile('Custom Drink.toy',bytes);
+ assert.equal(info.templateId,'Toyz/Milk Bottle.toy');
+ const edits=itemResources(info,bytes,base);
+ assert.deepEqual(edits.map(r=>r.type+':'+r.name),['SPR:MILK_X1','SPR:MILK_X1_AWAY','LNZ:MILK','BMP:LABEL']);
+ const decodedLnz=new TextDecoder('latin1').decode(edits.find(r=>r.type==='LNZ').bytes);
+ assert.match(decodedLnz,/\\Toyz\\[0-9a-f]{64}\\label\.bmp 0/);
+});
+
+test('Xmas Light Box clones convert all four numbered child filmstrips and cloner-renamed pillow exports resolve cleanly',t=>{
+ const bytes=emptyItemModule(8192),dir=bytes.subarray(1024);
+ const u16=(at,n)=>dir.writeUInt16LE(n,at),u32=(at,n)=>dir.writeUInt32LE(n,at);
+ const wide=(at,s)=>{u16(at,s.length);return at+2+dir.write(s,at+2,'utf16le');};
+ const lightTemplate=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Toyz/Xmas Light Box.toy');
+ const syntheticLight={...lightTemplate,sha256:customBreedSha256(bytes.subarray(512,1024))};
+ NATIVE_ITEM_CODE_EVIDENCE.push(syntheticLight);
+ t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(syntheticLight),1));
+ const main=toyStrip(['RestingA',21]),away=toyStrip(['AwayA',22]);
+ const ribbons=[23,24,25,26].map(c=>toyStrip(['HangingA',c]));
+ const end=wide(wide(1418,'Show Ribbons'),'Xmas_A7')+10;
+ u32(1500,2);dir.write('Sprite_Xmas_A7',1504);u32(1568,55583);u32(1572,3);
+ dir.write('Sprite_Xmas_C5',1576);u32(1640,55584);u32(1644,0);
+ u16(12,2);u16(14,2);
+ let label=1100,leaf=400,offset=1700;
+ const named=s=>{const start=label;label=wide(label,s);return 0x80000000+start;};
+ const flh=[['XMAS_A7',main.header],['XMAS_A7_AWAY',away.header],...ribbons.map((r,i)=>['XMAS_C'+(5+i),r.header])];
+ const flm=[['XMAS_A7',main.pixels],['XMAS_A7_AWAY',away.pixels],...ribbons.map((r,i)=>['XMAS_C'+(5+i),r.pixels])];
+ for(const [i,[type,entries]] of [['FLH',flh],['FLM',flm],[6,[[63,dir.subarray(1400,end)]]],[10,[[1003,dir.subarray(1500,1648)]]]].entries()){
+  const at=64+i*72,strings=typeof type==='string';
+  u32(16+i*8,strings?named(type):type);u32(20+i*8,0x80000000+at);
+  u16(at+(strings?12:14),entries.length);
+  for(const [j,[resName,data]] of entries.entries()){
+   u32(at+16+j*8,strings?named(resName):resName);u32(at+20+j*8,0x80000000+leaf);
+   u16(leaf+14,1);u32(leaf+16,1033);u32(leaf+20,leaf+24);
+   u32(leaf+24,8192+offset);u32(leaf+28,data.length);
+   dir.set(data,offset);offset+=data.length;leaf+=36;
+  }
+ }
+ const info=inspectItemFile('Show Ribbons.toy',bytes);
+ assert.equal(info.templateId,'Toyz/Xmas Light Box.toy');
+ const base=['XMAS_O2','XMAS_O2_AWAY','XMAS_L1','XMAS_L2','XMAS_L3','XMAS_L4'].map((name,i)=>({
+  type:'SPR',name,language:'1033',bytes:toyStrip([i===1?'AwayA':'HangingA',i===0?1:9]).sprite
+ }));
+ base[0].bytes=toyStrip(['RestingA',9]).sprite;
+ const edits=itemResources(info,bytes,base);
+ assert.deepEqual(edits.map(r=>r.name),['XMAS_O2','XMAS_O2_AWAY','XMAS_L1','XMAS_L2','XMAS_L3','XMAS_L4']);
+ assert.deepEqual(edits.slice(2).map(r=>r.bytes),ribbons.map(r=>r.sprite));
+
+ // Cloner-renamed PE export directory matching <string 1001>.toy disambiguates shared-program closet pillows.
+ const pillowBytes=emptyItemModule(8192),pd=pillowBytes.subarray(1024);
+ pillowBytes[512]=77;
+ const pillowSha=customBreedSha256(pillowBytes.subarray(512,1024));
+ for(const file of ['Blue Pillow.toy','Satin Pillow.toy']){
+  const entry=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Toyz/'+file);
+  const syn={...entry,sha256:pillowSha};
+  NATIVE_ITEM_CODE_EVIDENCE.push(syn);
+  t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(syn),1));
+ }
+ const pw16=(at,n)=>pd.writeUInt16LE(n,at),pw32=(at,n)=>pd.writeUInt32LE(n,at);
+ const pwide=(at,s)=>{pw16(at,s.length);return at+2+pd.write(s,at+2,'utf16le');};
+ const pend=pwide(pwide(1418,'Lounge Chair'),'LCHR_I1')+10;
+ pw32(1500,1);pd.write('Sprite_LCHR_I1',1504);pw32(1568,40239);pw32(1572,3);
+ pw16(12,2);pw16(14,2);
+ label=1100;leaf=400;offset=1700;
+ const pnamed=s=>{const start=label;label=pwide(label,s);return 0x80000000+start;};
+ for(const [i,[type,entries]] of [
+  ['FLH',[['LCHR_I1',main.header],['LCHR_I1_AWAY',away.header]]],
+  ['FLM',[['LCHR_I1',main.pixels],['LCHR_I1_AWAY',away.pixels]]],
+  [6,[[63,pd.subarray(1400,pend)]]],[10,[[1003,pd.subarray(1500,1576)]]]
+ ].entries()){
+  const at=64+i*48,strings=typeof type==='string';
+  pw32(16+i*8,strings?pnamed(type):type);pw32(20+i*8,0x80000000+at);
+  pw16(at+(strings?12:14),entries.length);
+  for(const [j,[resName,data]] of entries.entries()){
+   pw32(at+16+j*8,strings?pnamed(resName):resName);pw32(at+20+j*8,0x80000000+leaf);
+   pw16(leaf+14,1);pw32(leaf+16,1033);pw32(leaf+20,leaf+24);
+   pw32(leaf+24,8192+offset);pw32(leaf+28,data.length);
+   pd.set(data,offset);offset+=data.length;leaf+=36;
+  }
+ }
+ const exp=3200,rva=8192+exp;
+ pillowBytes.writeUInt32LE(rva,248);pillowBytes.writeUInt32LE(40+'Lounge Chair.toy'.length+1,252);
+ pw32(exp+12,rva+40);pd.write('Lounge Chair.toy',exp+40);
+ const pillowInfo=inspectItemFile('Lounge Chair.toy',pillowBytes);
+ assert.equal(pillowInfo.templateId,'Toyz/Blue Pillow.toy');
+});

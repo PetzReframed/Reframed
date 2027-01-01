@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {openBrowserPreparedItemsCache,preparedItemCacheKey,BROWSER_PREPARED_ITEMS_DATABASE} from '../../web/petz/browser-prepared-items-cache.js';
+import {openBrowserPreparedItemsCache,preparedItemCacheKey,BROWSER_PREPARED_ITEMS_DATABASE,PREPARED_ITEMS_CACHE_VERSION} from '../../web/petz/browser-prepared-items-cache.js';
 import {createBrowserLocalFilesRuntime} from '../../web/petz/browser-local-files-runtime.js';
 import {openBrowserLocalFilesStore} from '../../web/petz/browser-local-files-store.js';
 import {loadLocalBreedTools,identifyLocalFile} from '../../web/petz/browser-local-files-types.js';
@@ -167,6 +167,38 @@ test('batched item startup caches prepared deltas across restarts, detects tampe
  const cacheCheck=await openItemCache();
  assert.equal((await cacheCheck.getMany([target])).size,0,'removed item is pruned from prepared cache');
  cacheCheck.close();
+
+ // Older cache-version keys (e.g. 1:<id>:<name> before shared-Rez LNZ extraction) are bypassed and pruned on startup.
+ assert.ok(PREPARED_ITEMS_CACHE_VERSION>=2);
+ const kept=items[1],legacyKey=`1:${kept.id}:${kept.name}`;
+ await new Promise((resolve,reject)=>{
+  const req=origin.indexedDB.open(BROWSER_PREPARED_ITEMS_DATABASE,1);
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction('items','readwrite'),st=tx.objectStore('items');
+   st.delete(preparedItemCacheKey(kept.id,kept.name));
+   st.put({cacheKey:legacyKey,id:kept.id,name:kept.name,size:kept.size,info:{},resources:[],fallback:[],sum:'0'.repeat(64)});
+   tx.oncomplete=()=>{db.close();resolve();};
+  };
+ });
+ batchCalls=0;
+ const upgradedWorld=makeWorld();
+ const upgradedReport=await createBrowserLocalFilesRuntime({
+  filesystem:upgradedWorld.filesystem,registry:upgradedWorld.registry,open:openTracked,openItemCache,
+  readSync:null,keeper:{later(){}},
+ }).start();
+ assert.equal(upgradedReport.mounted.length,11);
+ assert.equal(batchCalls,1,'stale v1 cache key forces fresh preparation from stored PE bytes');
+ const remainingKeys=await new Promise((resolve,reject)=>{
+  const req=origin.indexedDB.open(BROWSER_PREPARED_ITEMS_DATABASE,1);
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction('items','readonly'),st=tx.objectStore('items');
+   const allReq=typeof st.getAllKeys==='function'?st.getAllKeys():st.getAll();
+   allReq.onsuccess=()=>{db.close();resolve((allReq.result??[]).map(item=>typeof item==='string'?item:item?.cacheKey));};
+  };
+ });
+ assert.equal(remainingKeys.includes(legacyKey),false,'stale v1 cache key is pruned after upgrade');
 });
 
 test('desktop Local Files reuses cached directory inventory across batched and single reads while detecting external edits',async()=>{

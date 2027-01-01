@@ -53,10 +53,17 @@ test('Toyz and Clothes offer separate persistent palette choices without pets in
  assert.deepEqual(settings.petSnapshot([]).items,{'toyz/ball.toy':'Blue','clothes/hat.clo':'Gold','addballz/toyz/ball.toy':'Gold','addballz/clothes/hat.clo':''});
  await choose('toyz','Ball.toy','Gold',':same','addballz-palette');
  await choose('clothes','Hat.clo','',':same','addballz-palette');
+ await choose('toyz','Ball.toy',':','true','item-system-colors');
+ await choose('clothes','Hat.clo',':','false','item-system-colors');
+ panel.close();settings=load();await panel.open();
+ assert.deepEqual(settings.petSnapshot([]).items,{'toyz/ball.toy':'Blue','clothes/hat.clo':'Gold','system/toyz/ball.toy':'true','system/clothes/hat.clo':'false'});
+ await choose('toyz','Ball.toy','true',':','item-system-colors');
+ await choose('clothes','Hat.clo','false',':','item-system-colors');
  await choose('toyz','Ball.toy','Blue','');
  assert.deepEqual(load().petSnapshot([]).items,{'clothes/hat.clo':'Gold'});
  assert.throws(()=>settings.itemApply('toyz','Hat.clo','Gold'),/Invalid/);
  assert.throws(()=>settings.itemApply('clothes','Hat.clo','Absent'),/Invalid/);
+ assert.throws(()=>settings.itemApply('toyz','Ball.toy','maybe','system'),/Invalid/);
  panel.close();
 });
 

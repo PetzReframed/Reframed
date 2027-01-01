@@ -59,8 +59,10 @@ export function withNativeTransparentPalette(palette,draw,parts=null){
 // A worn part changes the current pet's colour table, not its transparency setting.
 // Switch the key once per part so the inner pixel loops still compare one table.
 export function selectNativePartPalette(world,parts,table){
- world.global662cd8=table??parts.base;
- if(parts===keyedParts)keyedPalette=world.global662cd8;
+ const next=table??parts.base;
+ world.global662cd8=next;
+ if(parts.gameMap)world.global663388=next===parts.game?parts.gameMap:parts.identityMap;
+ if(parts===keyedParts)keyedPalette=next;
 }
 export const transparentNativeColor=(palette,index)=>palette===keyedPalette&&(index&255)===253;
 export function fillNativePaletteSpan(pixels,palette,at,count,index){
