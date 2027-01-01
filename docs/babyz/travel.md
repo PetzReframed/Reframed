@@ -140,9 +140,9 @@ The house still runs its own navigation and crib checks. A closet discards the o
 
 ### Go To
 
-Choose **Go To** above the room to travel by name, even when the corner bar is outside the view. The list marks the current room and disables its button. Use Tab and Enter to choose another room or Escape to close the list. Put down any baby or toy you're holding and finish moving the bar or view first.
+Choose **Go To** above the room to travel by name. The list marks the current room and disables its button. Use Tab and Enter to choose another room or Escape to close the list. Put down any baby or toy you're holding and finish moving the bar first.
 
-This choice replaces any unfinished selection on the house map. The same group comes along and a baby in the crib stays in the Nursery. In **Original Room Size** the new room opens in the centre. **Move View** stays on until you choose **Play** or **Fit Room**.
+This choice replaces any unfinished selection on the house map. The same group comes along and a baby in the crib stays in the Nursery.
 
 The toolbar placement is a port addition. The original shell builds a popup from menu 122 in `WinMenu::BuildGotoMenu` (VA `0x514a86`). `Sprite_Adpt::RunClicks` calls `Oberon::PickArea` (VA `0x5f47f4`), which disables the current location through `SetGotoMenuEnableState` (VA `0x514f7b`). `WinMenu::SetAreaByMenuText` (VA `0x514e32`) looks up a destination by name. The [house page](../../tools/babyz/house_browser.py) lists the seven playable rooms in map order. The [travel module](../../web/babyz/house-travel.mjs) sends the choice straight to the same room change the map uses after its two updates.
 
@@ -153,7 +153,7 @@ Open **Options > General Options...** above the room ([menus and options windows
 - **Gameplay**: **Game Speed** (`Pause`, `0.5×` to `3×` for this session), **Draw Name Tags On Babyz** (`babyz:name-tags`), and **Turn Off Bubbles** (`babyz:bubbles-off`, synchronized with **Scene > Turn Off Bubbles**). Turning off bubbles stops new bubbles from the [Bubble Machine](toys.md#the-bubble-machine), bathtub and [bubble suit](clothing.md#the-bath-and-the-bubble-suit) while existing bubbles drift and pop as usual.
 - **Help**: **Show On-Screen Tips** (`babyz:tips`) turns off the rotating messages while keeping button labels on hover or focus, and **Show Voice Command Feedback** (`babyz:voice-feedback`) displays recognized voice commands at the top of the room.
 - **Camera**: **Auto Save Photos** sends the next [picture](photos-and-baby-book.md#the-camera-on-the-house-page) straight to the gallery.
-- **Display**: **Original Room Size** (`babyz:original-size`) and **Show FPS / TPS Overlay** (`babyz:petz-port.fps-overlay`).
+- **Display**: **Show FPS / TPS Overlay** (`babyz:petz-port.fps-overlay`).
 - **Intro**: **Skip The Intro** (`babyz:skip-intro`) opens straight into the house on launch while keeping **Help > Welcome...** available.
 - **Backups**: **Backup Reminders** (`babyz:backup-reminders`) enables periodic non-modal household backup reminders.
 - **Choose A ToyChest**: Previews the available chests and moves packed toys only when you press **OK**. A smaller chest leaves extra toys in the room.
@@ -171,9 +171,7 @@ The stock house starts with the selected baby and supports up to three babies to
 
 ### Playing on a small screen
 
-The house opens with the whole room in view. Choose **Options → Original Room Size** to see it at one CSS pixel per room pixel. The view starts in the middle of the scene. Choose **Move View** and drag the room to reach the controls at a corner, find a toy or follow a baby. **Play** lets you handle babies and objects again. **Fit Room** shows everything at once.
-
-This is a display choice for the current visit. Movement, room boundaries and camera coordinates stay in the prepared room. Changing the view needs a free hand. The [house controls](../../web/babyz/house-travel.mjs) keep the play area inert while you pan, so the same drag cannot move a toy.
+The house scales each room proportionally to fit the available viewport while keeping movement, room boundaries and camera coordinates in the prepared room's native coordinates. On touch screens, use **Right tap** on the menu bar for secondary interactions and a second finger on the camera button to take a photo while holding a baby or toy.
 
 ### What the house page leaves out
 
@@ -183,7 +181,7 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 
 ## Checks
 
-- [Go To checks](../../tests/babyz/house-travel.test.mjs) cover a saved start room, a busy hand, a pending choice on the map, a crib visit and panning between rooms. The hosted checks exercise [keyboard travel with three babies](../../tests/babyz/check_playmates.py) and [touch travel on a phone](../../tests/babyz/check_built_house.py).
+- [Go To checks](../../tests/babyz/house-travel.test.mjs) cover a saved start room, a busy hand, a pending choice on the map and a crib visit. The hosted checks exercise [keyboard travel with three babies](../../tests/babyz/check_playmates.py) and [touch travel on a phone](../../tests/babyz/check_built_house.py).
 
 - [Playmate checks](../../tests/babyz/house-playmates.test.mjs) exercise each entry lane, separate actor state, the roster limit, Grandma’s House and blocked storage. The [hosted check](../../tests/babyz/check_playmates.py) adopts twins alongside a third baby and exercises all three pickups, travel and the return to solo play.
 

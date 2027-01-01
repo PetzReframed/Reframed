@@ -462,10 +462,12 @@ class HousePageTests(unittest.TestCase):
         self.assertIn('<p id="house-web-games" hidden><a href="/games/">Choose another game</a></p>', html)
         self.assertIn('href="https://discord.com/invite/6YS8SAqZsV"', html)
         for name, checked in (("house-tips", True), ("house-name-tags", False), ("house-bubbles-off", False),
-                              ("house-options-original-size", False), ("house-fps-overlay", False),
+                              ("house-fps-overlay", False),
                               ("house-skip-intro", False), ("house-backup-reminders", True)):
             (tag, control), = page.having("id", name)
             self.assertEqual((tag, control["type"], "checked" in control), ("input", "checkbox", checked))
+        for removed_id in ("house-original", "house-options-original-size", "house-viewbar", "house-pan", "house-fit"):
+            self.assertFalse(page.having("id", removed_id), removed_id)
         for item_id in ("babyz-sound-options", "babyz-behavior-options", "babyz-keybind-options",
                         "babyz-online-options", "babyz-debug-options", "house-report-bug",
                         "house-about-open", "house-licence-open"):

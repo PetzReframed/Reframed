@@ -38,7 +38,6 @@ export const BABYZ_SOUND_OUTPUT_KEY = BABYZ_STORAGE_PREFIX + "sound-output";
 export const BABYZ_NAME_TAGS_KEY = BABYZ_STORAGE_PREFIX + "name-tags";
 export const BABYZ_VOICE_FEEDBACK_KEY = BABYZ_STORAGE_PREFIX + "voice-feedback";
 export const BABYZ_SKIP_INTRO_KEY = BABYZ_STORAGE_PREFIX + "skip-intro";
-export const BABYZ_ORIGINAL_SIZE_KEY = BABYZ_STORAGE_PREFIX + "original-size";
 export const BABYZ_BACKUP_REMINDERS_KEY = BABYZ_STORAGE_PREFIX + "backup-reminders";
 export const BABYZ_BACKUP_REMINDER_SESSION_KEY = "babyz-backup-reminder:started";
 export const BABYZ_BEHAVIOR_KEY = BABYZ_STORAGE_PREFIX + "behavior-options";

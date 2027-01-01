@@ -247,10 +247,9 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
 
   const settingsMenu = makePopover("house-settings");
   const optionsBtn = reg("button", {id: "house-options-button", textContent: "General Options..."});
-  const originalBtn = reg("button", {id: "house-original", textContent: "Original Room Size", attrs: {role: "menuitemcheckbox"}});
   const settingsSep = reg("hr");
   const cleanupBtn = reg("button", {id: "house-cleanup-button", textContent: "Clean Up Toyz..."});
-  settingsMenu.append(optionsBtn, originalBtn, settingsSep, cleanupBtn);
+  settingsMenu.append(optionsBtn, settingsSep, cleanupBtn);
 
   const gotoMenu = makePopover("house-goto");
   const attic = reg("button", {textContent: "Attic", dataset: {goTo: "Attic"}});
@@ -316,7 +315,7 @@ test("classic menubar organizes File groups, hides empty separators and supports
   assert.equal(page.fileMenu.style.padding, "2px");
   assert.equal(page.fileMenu.style.display, "");
   assert.equal(page.fileMenu.children[0].style.padding, "2px 8px");
-  assert.equal(page.settingsMenu.children[0].style.paddingLeft, "22px");
+  assert.equal(page.settingsMenu.children[0].style.padding, "2px 8px");
   assert.equal(page.gotoMenu.children[0].style.paddingLeft, "22px");
   assert.deepEqual(
     page.fileMenu.children.map(node => node.tagName === "HR" ? (node.hidden ? "hr(hidden)" : "hr") : `${node.id}:${node.textContent}`),

@@ -18,14 +18,13 @@ import {
   createBabyzKeybindSettings,
   validateBabyzKeybinds,
 } from "../../web/babyz/keybind-options.mjs";
-import {bindBabyzMenuBarShortcut, mountBabyzOptionsParity} from "../../web/babyz/options-panels.mjs";
+import {bindBabyzMenuBarShortcut} from "../../web/babyz/options-panels.mjs";
 import {createRecordAudio} from "../../web/babyz/record-audio.mjs";
 import {BABYZ_SCENE_ITEMS, bindBabyzSceneMenu} from "../../web/babyz/scene-options.mjs";
 import {BABYZ_SOUND_CHANNELS, createBabyzSoundController} from "../../web/babyz/sound-options.mjs";
 import {
   BABYZ_AREA_KEY,
   BABYZ_BUBBLES_OFF_KEY,
-  BABYZ_ORIGINAL_SIZE_KEY,
   BABYZ_SOUND_KEY,
   BABYZ_SOUND_OUTPUT_KEY,
   BABYZ_STORAGE_PREFIX,
@@ -496,7 +495,6 @@ test("Options and Help menu groupers order items and hide redundant separators",
 
   const opt = makeMenu([
     makeNode("button", "house-cleanup-button", "Clean Up"),
-    makeNode("button", "house-original", "Original Room Size", false, "menuitemcheckbox"),
     makeNode("button", "babyz-debug-options", "Debug Options..."),
     makeNode("button", "babyz-keybind-options", "Keybind Options..."),
     makeNode("button", "babyz-behavior-options", "Behavior Options..."),
@@ -512,8 +510,6 @@ test("Options and Help menu groupers order items and hide redundant separators",
       "Sound Options...",
       "Behavior Options...",
       "Keybind Options...",
-      "---",
-      "Original Room Size",
       "---",
       "Debug Options...",
       "---",
@@ -678,81 +674,4 @@ test("Help > About and Help > Licence dialogs render classic sections and load l
   dialogs.close();
   assert.equal(container.children.length, 0);
   assert.deepEqual(openedLinks, []);
-});
-
-test("Original Room Size persistence updates on both Options > Original Room Size and Fit Room", async () => {
-  const storage = memoryStorage();
-  let originalAttr = false;
-  const listeners = new Map();
-  const makeControl = (id, onClick) => {
-    const handlers = [];
-    return {
-      id,
-      hidden: false,
-      style: {},
-      addEventListener(type, fn) {
-        if (type === "click") handlers.push(fn);
-      },
-      click() {
-        onClick?.();
-        for (const fn of handlers) fn();
-      },
-    };
-  };
-  const house = {
-    ownerDocument: null,
-    style: {},
-    dataset: {},
-    hasAttribute: name => name === "data-original" && originalAttr,
-    appendChild() {},
-    addEventListener() {},
-  };
-  const originalBtn = makeControl("house-original", () => { originalAttr = !originalAttr; });
-  const fitBtn = makeControl("house-fit", () => { originalAttr = false; });
-  const doc = {
-    body: {dataset: {}},
-    documentElement: {dataset: {}},
-    adoptedStyleSheets: [],
-    defaultView: {
-      CSSStyleSheet: class { replaceSync() {} },
-      addEventListener() {},
-      removeEventListener() {},
-    },
-    getElementById: id => (
-      id === "babyz-house" ? house
-      : id === "house-original" ? originalBtn
-      : id === "house-fit" ? fitBtn
-      : null
-    ),
-    querySelector: () => null,
-    querySelectorAll: () => [],
-    createElement: () => ({
-      style: {},
-      dataset: {},
-      classList: {add() {}, remove() {}},
-      setAttribute() {},
-      appendChild() {},
-      addEventListener() {},
-      remove() {},
-    }),
-    addEventListener(type, fn) { listeners.set(type, fn); },
-    dispatchEvent() {},
-  };
-  house.ownerDocument = doc;
-
-  const mounted = await mountBabyzOptionsParity(doc, {
-    storage,
-    load: name => import(`../../web/shared/${name}`),
-  });
-  assert.equal(originalAttr, false);
-
-  originalBtn.click();
-  assert.equal(originalAttr, true);
-  assert.equal(storage.getItem(BABYZ_ORIGINAL_SIZE_KEY), "true");
-
-  // Fit Room exits Original Room Size and updates storage so a reload stays fitted.
-  fitBtn.click();
-  assert.equal(originalAttr, false);
-  assert.equal(storage.getItem(BABYZ_ORIGINAL_SIZE_KEY), "false");
-  mounted.dispose();
 });

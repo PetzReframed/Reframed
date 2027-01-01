@@ -245,65 +245,6 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     doc.defaultView?.addEventListener("blur", cancel);
     doc.addEventListener("keydown", event => { if (event.key === "Escape") cancel(); });
   }
-  // Scroll the complete scene. Its native coordinates, hit areas and camera stay together.
-  const original = doc.getElementById("house-original"), tools = doc.getElementById("house-viewbar");
-  let panDrag = null;
-  function centerView() {
-    if (!tools || tools.hidden) return;
-    const view = scene(current).parentElement;
-    view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
-    view.scrollTop = (view.scrollHeight - view.clientHeight) / 2;
-  }
-  if (original) {
-    const main = doc.getElementById("babyz-house");
-    const pan = doc.getElementById("house-pan"), fit = doc.getElementById("house-fit");
-    let moving = false;
-    function moveView(value) {
-      moving = value;
-      panDrag = null;
-      main.toggleAttribute("data-panning", moving);
-      // Go To stays accessible while the room itself is inert.
-      for (const room of sections.keys()) scene(room).inert = moving;
-      pan.textContent = moving ? "Play" : "Move View";
-    }
-    function setOriginal(enabled) {
-      if (!handFree()) return;
-      if (!house.hidden) close();
-      main.toggleAttribute("data-original", enabled);
-      tools.hidden = !enabled;
-      original.setAttribute("aria-checked", String(enabled));
-      moveView(false);
-      centerView();
-    }
-    original.addEventListener("click", () => setOriginal(tools.hidden));
-    fit.addEventListener("click", () => setOriginal(false));
-    pan.addEventListener("click", () => {
-      if (!handFree()) return;
-      if (!house.hidden) close();
-      moveView(!moving);
-    });
-    for (const room of sections.keys()) {
-      const view = scene(room).parentElement;
-      view.addEventListener("pointerdown", event => {
-        if (!moving || !event.isPrimary || event.button !== 0 || room !== current) return;
-        view.setPointerCapture(event.pointerId);
-        panDrag = {id: event.pointerId, x: event.clientX + view.scrollLeft, y: event.clientY + view.scrollTop};
-      });
-      view.addEventListener("pointermove", event => {
-        if (panDrag?.id !== event.pointerId || room !== current) return;
-        view.scrollLeft = panDrag.x - event.clientX;
-        view.scrollTop = panDrag.y - event.clientY;
-      });
-      // Chromium can swallow the next toolbar click after a touch drag even
-      // with touch-action:none. The pointer already scrolls this view.
-      view.addEventListener("touchmove", event => {
-        if (panDrag && room === current && event.cancelable) event.preventDefault();
-      }, {passive: false});
-      view.addEventListener("lostpointercapture", event => {
-        if (panDrag?.id === event.pointerId) panDrag = null;
-      });
-    }
-  }
   const banner = doc.getElementById("house-banner"), label = doc.getElementById("house-banner-label");
   const mic = doc.getElementById("babyz-mic-button");
   const gamesLink = doc.getElementById("house-web-games");
@@ -614,7 +555,6 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       if (button.disabled) button.setAttribute("aria-current", "location");
       else button.removeAttribute("aria-current");
     }
-    centerView();
     if (status) status.textContent = "";
     if (storageLine) storageLine.dataset.room = room;
     const arriving = baby(room);
@@ -932,7 +872,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   // A release in another window can leave Camera blocking Nav or a drag blocking Go To.
   function interrupt() {
     drag?.restore();
-    drag = panDrag = null;
+    drag = null;
     releaseButtons();
     for (const {state} of shortcuts) state(0);
     showLabel(null);
@@ -964,7 +904,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   for (const button of destinations) {
     button.addEventListener("click", () => {
       const room = button.dataset.goTo;
-      if (room === current || !sections.has(room) || panDrag || drag || !handFree()) return;
+      if (room === current || !sections.has(room) || drag || !handFree()) return;
       // Restore keyboard focus before the arrival disables the chosen button.
       roomMenu.hidePopover();
       pending = null;

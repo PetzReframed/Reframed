@@ -19,7 +19,6 @@ import {
   BABYZ_BACKUP_REMINDER_SESSION_KEY,
   BABYZ_BUBBLES_OFF_KEY,
   BABYZ_NAME_TAGS_KEY,
-  BABYZ_ORIGINAL_SIZE_KEY,
   BABYZ_SKIP_INTRO_KEY,
   BABYZ_TIPS_KEY,
   BABYZ_VOICE_FEEDBACK_KEY,
@@ -311,32 +310,6 @@ export async function mountBabyzOptionsParity(doc, {
   const behavior = doc.babyzBehaviorSettings ?? createBabyzBehaviorSettings({storage, doc});
   const menuBarSwitch = bindBabyzMenuBarShortcut(doc, {storage, keybinds, closeMenus});
 
-  // Original Room Size persistence & synchronization across Options menu, Fit Room, and General Options.
-  const originalBtn = doc.getElementById("house-original");
-  const fitBtn = doc.getElementById("house-fit");
-  const isOriginalSize = () => house.hasAttribute("data-original");
-  const persistOriginalSize = () => {
-    try {
-      storage?.setItem?.(BABYZ_ORIGINAL_SIZE_KEY, String(isOriginalSize()));
-    } catch {
-      // Ignore storage write failure.
-    }
-  };
-  try {
-    if (storage?.getItem?.(BABYZ_ORIGINAL_SIZE_KEY) === "true" && !isOriginalSize()) {
-      originalBtn?.click();
-    }
-  } catch {
-    // Keep default scaling when storage is inaccessible.
-  }
-  originalBtn?.addEventListener("click", persistOriginalSize);
-  fitBtn?.addEventListener("click", persistOriginalSize);
-  let originalSizeObserver = null;
-  if (typeof view?.MutationObserver === "function") {
-    originalSizeObserver = new view.MutationObserver(persistOriginalSize);
-    originalSizeObserver.observe(house, {attributes: true, attributeFilter: ["data-original"]});
-  }
-
   // Bind the Scene menu synchronously so per-room datasets and menu items exist before first tick.
   let translate = key => key;
   const sceneMenu = bindBabyzSceneMenu(doc, {
@@ -562,7 +535,6 @@ export async function mountBabyzOptionsParity(doc, {
     const bubblesBox = doc.getElementById("house-bubbles-off");
     const voiceFeedbackBox = doc.getElementById("house-voice-feedback");
     const voiceFeedbackRow = doc.getElementById("house-voice-feedback-row");
-    const originalSizeBox = doc.getElementById("house-options-original-size");
     const fpsOverlayBox = doc.getElementById("house-fps-overlay");
     const skipIntroBox = doc.getElementById("house-skip-intro");
     const backupRemindersBox = doc.getElementById("house-backup-reminders");
@@ -585,7 +557,6 @@ export async function mountBabyzOptionsParity(doc, {
       if (bubblesBox) bubblesBox.checked = sceneMenu.get("bubblesOff");
       if (voiceFeedbackRow) voiceFeedbackRow.hidden = !doc.getElementById("babyz-voice-words");
       if (voiceFeedbackBox) voiceFeedbackBox.checked = voiceToast.enabled;
-      if (originalSizeBox) originalSizeBox.checked = isOriginalSize();
       if (fpsOverlayBox) fpsOverlayBox.checked = rateSetting.enabled;
       if (skipIntroBox) skipIntroBox.checked = readSkipIntro();
       if (backupRemindersBox) backupRemindersBox.checked = reminderSetting.enabled;
@@ -597,9 +568,6 @@ export async function mountBabyzOptionsParity(doc, {
       if (nameTagsBox) nameTags.set(nameTagsBox.checked);
       if (bubblesBox) sceneMenu.set("bubblesOff", bubblesBox.checked);
       if (voiceFeedbackBox && !voiceFeedbackRow?.hidden) voiceToast.set(voiceFeedbackBox.checked);
-      if (originalSizeBox && originalSizeBox.checked !== isOriginalSize()) {
-        originalBtn?.click();
-      }
       if (fpsOverlayBox) rateSetting.set(fpsOverlayBox.checked);
       if (skipIntroBox) {
         try {
@@ -629,7 +597,6 @@ export async function mountBabyzOptionsParity(doc, {
     debugController,
     menuBarSwitch,
     dispose() {
-      originalSizeObserver?.disconnect();
       if (reminderTimer) view?.clearInterval?.(reminderTimer);
       syncRateOverlay(false);
       nameTags.dispose();

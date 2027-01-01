@@ -11,7 +11,7 @@ Press `M` (or the key chosen in **Options > Keybind Options...**) while the room
 | Menu | Items |
 | --- | --- |
 | **File** | **File Manager...**, **Picture Gallery...**, **Baby Book...** \| **Back Up...**, **Restore...** \| **Download Adoption...**, **Restore This Baby from ZIP...**, **Download .baby**, **Download with New Picture...**, **Export .baby...** \| **Exit** (desktop app) |
-| **Options** | **General Options...**, **Sound Options...**, **Voice Commands...** (when the voice engine is available), **Behavior Options...**, **Keybind Options...**, **Online Options...** (hosted web and desktop) \| **Original Room Size** \| **Debug Options...** \| **Clean Up Toyz...** |
+| **Options** | **General Options...**, **Sound Options...**, **Voice Commands...** (when the voice engine is available), **Behavior Options...**, **Keybind Options...**, **Online Options...** (hosted web and desktop) \| **Debug Options...** \| **Clean Up Toyz...** |
 | **Go To** | **Attic**, **Clothes Closet**, **Family Room**, **Kitchen**, **Nursery**, **Playroom**, **Back Yard** |
 | **Babyz** | **Manage Babyz...**, **Adoption Center...**, **Play Together...**, **Grandma's House...**, **Adopt with a Code...** \| **Import Baby...** |
 | **Scene** | Room-specific ambient and visitor toggles plus **Turn Off Bubbles** |
@@ -28,7 +28,7 @@ Open **Options > General Options...** (`#house-options`, built by [`nursery_brow
 - **Gameplay**: **Game Speed** (`Pause`, `0.5×` through `3×` for the current session via [`game-speed.mjs`](../../web/babyz/game-speed.mjs)), **Draw Name Tags On Babyz** (`babyz:name-tags`, drawn over the active room with [`browser-name-tags.js`](../../web/shared/browser-name-tags.js)), and **Turn Off Bubbles** (`babyz:bubbles-off`, synchronized with **Scene > Turn Off Bubbles**).
 - **Help**: **Show On-Screen Tips** (`babyz:tips`) and **Show Voice Command Feedback** (`babyz:voice-feedback`, a floating top-center toast showing words heard by the speech engine).
 - **Camera**: **Auto Save Photos** (`babyz:petz-port.photo-auto-save`, shown when Picture Gallery storage is available).
-- **Display**: **Original Room Size** (`babyz:original-size`, synchronized with **Options > Original Room Size**) and **Show FPS / TPS Overlay** (`babyz:petz-port.fps-overlay`, [`browser-rate-overlay.js`](../../web/shared/browser-rate-overlay.js)).
+- **Display**: **Show FPS / TPS Overlay** (`babyz:petz-port.fps-overlay`, [`browser-rate-overlay.js`](../../web/shared/browser-rate-overlay.js)).
 - **Intro**: **Skip The Intro** (`babyz:skip-intro`, defaulting to on in the desktop app and off in the browser). **Help > Welcome...** still opens the Welcome window at any time.
 - **Backups**: **Backup Reminders** (`babyz:backup-reminders`, [`browser-backup-reminder.js`](../../web/shared/browser-backup-reminder.js)). Downloading a backup from **File > Back Up...** or the toolbar icon restarts the reminder timer.
 - **Choose A ToyChest**: Previews the Frog, Hippo and red Chest styles and transfers packed toys on **OK**.

@@ -39,9 +39,6 @@ const OPTIONS_GROUPS = [
     ["babyz-desktop-online", "Online Options..."],
   ],
   [
-    ["house-original", "Original Room Size"],
-  ],
-  [
     ["babyz-debug-options", "Debug Options..."],
   ],
   [

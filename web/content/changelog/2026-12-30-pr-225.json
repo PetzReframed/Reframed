@@ -11,6 +11,10 @@
     {
       "type": "fix",
       "message": "Sending Babyz to Grandma's House now updates the household in place without reloading the game."
+    },
+    {
+      "type": "remove",
+      "message": "Removed the Babyz Original Room Size option and Move View / Fit Room bar so rooms always scale cleanly to fit the window, matching Petz Reframed and Oddballz Reframed."
     }
   ]
 }

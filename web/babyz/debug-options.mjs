@@ -204,9 +204,7 @@ export function createBabyzDebugController({
 
   function diagnosticsText() {
     const snap = simControl?.snapshot?.() ?? {rate: 1, paused: false, tick: 0, pendingTimers: 0};
-    const house = doc?.getElementById?.("babyz-house");
     const room = activeBabyzRoom(doc);
-    const originalSize = house?.hasAttribute?.("data-original") === true;
     const view = doc?.defaultView;
     const viewport = view ? `${view.innerWidth ?? 0}x${view.innerHeight ?? 0}` : "unavailable";
     let atHomeCount = 0;
@@ -226,7 +224,6 @@ export function createBabyzDebugController({
       `State: ${snap.paused ? "Paused" : "Running"} (${snap.rate}x)`,
       `Tick: ${snap.tick}`,
       `Pending simulation timers: ${snap.pendingTimers}`,
-      `Original Room Size: ${originalSize ? "on" : "off"}`,
       `Viewport: ${viewport}`,
       `Household count: ${atHomeCount} at home, ${grandmaCount} at Grandma's`,
       `Geometry overlay: ${geometryShown ? "on" : "off"}`,

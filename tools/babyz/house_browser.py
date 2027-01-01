@@ -116,16 +116,9 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
   background:ButtonFace; border:2px solid ButtonShadow; border-top:0 }
 #babyz-house[data-toolbar-hidden] { --bar-height:0px }
 #babyz-house[data-toolbar-hidden] #house-toolbar { display:none !important }
-#babyz-house:has(#house-car-controls:not([hidden])) { --car-height:2.5rem }
-#babyz-house:not([data-original]):has(#house-car-controls:not([hidden])) { min-width:min(18rem, 100vw) }
-#babyz-house:not([data-original]) .room-viewport { max-width:var(--room-width); margin-inline:auto }
-#babyz-house[data-original] { width:min(calc(var(--native-width) + 4px), 100vw) }
-#babyz-house[data-original] .room-viewport { overflow:auto; overscroll-behavior:contain;
-  max-height:calc(100svh - 2 * var(--bar-height) - var(--car-height, 0px) - 4px) }
-#babyz-house[data-original] .scene { width:var(--native-width) }
+#babyz-house:has(#house-car-controls:not([hidden])) { --car-height:2.5rem; min-width:min(18rem, 100vw) }
+#babyz-house .room-viewport { max-width:var(--room-width); margin-inline:auto }
 #babyz-house .scene[data-toy-hand], #babyz-house .scene[data-toy-hand] * { cursor:var(--toy-hand) !important }
-#babyz-house[data-panning] .room-viewport { cursor:grab; touch-action:none }
-#babyz-house[data-panning] .room-viewport:active { cursor:grabbing }
 #babyz-house > p:has(#babyz-chest-choice) { display:none }
 :where([role=menubar]) button { cursor:pointer; border-radius:8px }
 :where([role=menubar]) button:disabled { opacity:.5; cursor:wait }
@@ -170,17 +163,15 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 .house-menu > button[aria-checked=true]::before { content:"\\2713"; position:absolute; left:7px; top:50%;
   transform:translateY(-50%) }
 .house-menu > hr { align-self:stretch; width:auto; margin:3px 1px }
-#house-viewbar:not([hidden]), #house-car-controls:not([hidden]) { display:flex; align-items:stretch; gap:3px;
-  padding:2px 3px; box-sizing:border-box; background:#d4d0c8; border-bottom:1px solid #808080;
-  font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif }
-#house-viewbar:not([hidden]) { height:var(--bar-height) }
-#house-car-controls:not([hidden]) { height:var(--car-height); border-bottom:0; border-top:1px solid #808080 }
+#house-car-controls:not([hidden]) { display:flex; align-items:stretch; gap:3px;
+  height:var(--car-height); padding:2px 3px; box-sizing:border-box; background:#d4d0c8;
+  border-top:1px solid #808080; font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif }
 #house-car-controls span { align-self:center; padding:0 6px; font-weight:700 }
-#house-viewbar button, #house-car-controls button { flex:1; border:0; border-radius:0; padding:0 6px;
-  font:inherit; background:#d4d0c8; color:#000; cursor:pointer;
+#house-car-controls button { flex:1; border:0; border-radius:0; padding:0 6px;
+  font:inherit; font-size:1.25rem; background:#d4d0c8; color:#000; cursor:pointer;
+  touch-action:none; user-select:none; -webkit-touch-callout:none;
   box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #d4d0c8 }
-#house-car-controls button { font-size:1.25rem; touch-action:none; user-select:none; -webkit-touch-callout:none }
-#babyz-house[data-panning] #house-pan, #house-car-controls [aria-pressed=true] { background:#0a246a; color:#fff;
+#house-car-controls [aria-pressed=true] { background:#0a246a; color:#fff;
   box-shadow:inset 1px 1px #404040, inset -1px -1px #fff }
 .nd-window .house-check:not([hidden]) { display:flex; align-items:center; gap:5px; margin:4px 0 }
 .nd-window .house-field:not([hidden]) { display:grid; grid-template-columns:76px minmax(0,1fr); gap:6px; align-items:center; margin:5px 0 }
@@ -265,10 +256,6 @@ html[data-reframed-desktop=true] body {
 html[data-reframed-desktop=true] #babyz-house {
   --room-width:min(100vw, calc((100dvh - var(--bar-height) - var(--car-height, 0px)) * var(--room-w, 1024) / var(--room-h, 768))) !important;
   width:min(var(--room-width), 100vw); border:0 }
-html[data-reframed-desktop=true] #babyz-house[data-original] {
-  width:min(var(--native-width), 100vw) }
-html[data-reframed-desktop=true] #babyz-house[data-original] .room-viewport {
-  max-height:calc(100dvh - 2 * var(--bar-height) - var(--car-height, 0px)) }
 @media (max-width:540px) {
   #house-toolbar nav button { padding:2px 3px !important; font-size:11px !important; letter-spacing:-.02em }
   #house-toolbar > button[data-port-command] { width:20px; min-width:20px }
@@ -746,8 +733,6 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
 <p>Drag the baby to pick them up. To tickle, press an empty spot in the room and stroke the baby.
 Hold a toy near the baby to offer it.</p>
 <p>{INSTRUCTIONS} A baby resting in the crib stays in the Nursery.</p>
-<p>On a small screen, choose Options → Original Room Size to see more detail. Choose Move View and drag to look
-around. Choose Play to handle toys or Fit Room to see the whole room.</p>
 <p>On a touch screen, choose Right tap before touching a baby to lift it during standing practice or without
 taking off clothes. Use Right tap on a picture frame to choose a photo or on the Record Player to replay a finished song.
 To take a photo while holding a baby or toy, tap the camera with a second finger.</p>
@@ -803,7 +788,7 @@ You can get toys back from the supply closets.</p></div>
     if hosted and stock_house:
         pose_view = hosted_stock_pose_view(pose_view)
     destinations = "".join(f'<button type="button" role="menuitem" data-go-to="{part.room}">{part.room}</button>' for part in order)
-    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-w:{width}; --room-h:{height}; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
+    main = f"""<main id="babyz-house" style="--room-w:{width}; --room-h:{height}; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
 <header id="house-toolbar"><nav aria-label="Game">
 <button type="button" popovertarget="house-files">File</button>
 <button type="button" popovertarget="house-settings">Options</button>
@@ -815,8 +800,6 @@ You can get toys back from the supply closets.</p></div>
 </nav><h1 id="house-room" class="house-sr-only">{FIRST_ROOM}</h1>
 <button type="button" id="house-right-tap" aria-pressed="false" title="Lift a baby, change a picture or replay a record on the next tap">Right tap</button>
 </header>
-<div id="house-viewbar" hidden>
-<button type="button" id="house-pan">Move View</button><button type="button" id="house-fit">Fit Room</button></div>
 <div popover id="house-settings" class="house-menu" role="menu" aria-label="Options">
 <button type="button" id="house-options-button" role="menuitem" aria-haspopup="dialog" aria-controls="house-options">General Options...</button>
 <button type="button" id="babyz-sound-options" role="menuitem">Sound Options...</button>
@@ -824,8 +807,6 @@ You can get toys back from the supply closets.</p></div>
 <button type="button" id="babyz-behavior-options" role="menuitem">Behavior Options...</button>
 <button type="button" id="babyz-keybind-options" role="menuitem">Keybind Options...</button>
 <button type="button" id="babyz-online-options" role="menuitem" hidden>Online Options...</button>
-<hr class="house-menu-sep">
-<button type="button" id="house-original" role="menuitemcheckbox" aria-checked="false">Original Room Size</button>
 <hr class="house-menu-sep">
 <button type="button" id="babyz-debug-options" role="menuitem">Debug Options...</button>
 <hr class="house-menu-sep">

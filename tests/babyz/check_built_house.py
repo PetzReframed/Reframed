@@ -1752,34 +1752,8 @@ def check_touch(browser, house, adoption):
     check_menu_bar(page)
     scene = page.locator('.scene[data-room="Playroom"]')
     initial = scene.bounding_box()
+    assert initial["width"] <= page.viewport_size["width"]
     cdp = page.context.new_cdp_session(page)
-    view = page.locator(".room-viewport:visible")
-
-    def pan_room(room):
-        open_menu(page, "settings")
-        page.locator("#house-original").tap()
-        native_width = int(page.locator("#house-controls").get_attribute("data-size").split(",")[0])
-        assert room.bounding_box()["width"] == native_width
-        left = view.evaluate("node => node.scrollLeft")
-        assert left > 0
-        page.locator("#house-pan").tap()
-        expect(room).to_have_js_property("inert", True)
-        expect(view).to_have_css("touch-action", "none")
-        point = view.bounding_box()
-        top = page.evaluate("visualViewport.pageTop")
-        start = {"x": point["x"] + 100, "y": point["y"] + 100}
-        end = {"x": start["x"] + 100, "y": start["y"]}
-        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [start]})
-        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [end]})
-        expect(view).not_to_have_js_property("scrollLeft", left)
-        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-        assert view.evaluate("node => node.scrollLeft") < left
-        assert page.evaluate("visualViewport.pageTop") == top
-
-    pan_room(scene)
-    page.locator("#house-fit").tap()
-    expect(scene).to_have_js_property("inert", False)
-    assert scene.bounding_box() == initial
     # The independent household already uses the incoming twin's name.
     name_baby(page, "two")
     pose = page.locator("#room-entry-pose")
@@ -1878,18 +1852,13 @@ def check_touch(browser, house, adoption):
     expect(frame).to_have_attribute("transform", place)
     chooser.get_by_role("button", name="Cancel").tap()
     expect(chooser).to_be_hidden()
-    # Releasing a pan must allow Go To immediately, before Fit Room resets the drag.
-    pan_room(page.locator('.scene[data-room="Nursery"]'))
     page.locator('button[popovertarget="house-goto"]').tap()
     expect(page.locator('#house-goto [aria-current="location"]')).to_have_text("Nursery")
     page.locator('[data-go-to="Family Room"]').tap()
     expect(page.locator("#house-goto")).to_be_hidden()
     expect(page.locator("#house-room")).to_have_text("Family Room")
     family = page.locator('.scene[data-room="Family Room"]')
-    expect(family).to_have_js_property("inert", True)
-    assert view.evaluate("node => node.scrollLeft") > 0
-    page.locator("#house-fit").tap()
-    expect(family).to_have_js_property("inert", False)
+    expect(family).to_be_visible()
     assert not errors, errors
     page.close()
 

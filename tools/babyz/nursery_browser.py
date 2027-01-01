@@ -122,7 +122,6 @@ def sound_options(house: bool) -> str:
 </div>
 <div class="house-options-column">
 <fieldset id="house-options-display"><legend>Display</legend>
-<label class="house-check"><input id="house-options-original-size" type="checkbox"> Original Room Size</label>
 <label class="house-check"><input id="house-fps-overlay" type="checkbox"> Show FPS / TPS Overlay</label>
 </fieldset>
 <fieldset id="house-options-intro"><legend>Intro</legend>
@@ -143,7 +142,7 @@ def sound_options(house: bool) -> str:
 <p>Game Speed slows, speeds up or pauses the house for this session. Draw Name Tags On Babyz shows each baby's name above its head. Turn Off Bubbles stops new bubbles from the Bubble Machine, bathtub and bubble suit.</p>
 <p>Turn off tips to hide the rotating messages. Show Voice Command Feedback displays the words the speech engine heard at the top of the room. Sound levels live in Options &gt; Sound Options.</p>
 <p>Auto Save Photos puts each picture in the Picture Gallery without asking.</p>
-<p>Original Room Size shows each room at its native pixels. Show FPS / TPS Overlay adds a live frame and update rate readout to the menu bar.</p>
+<p>Show FPS / TPS Overlay adds a live frame and update rate readout to the menu bar.</p>
 <p>Skip The Intro opens straight into the house on launch; you can still open Welcome from the Help menu. Backup Reminders periodically offers a one-click household ZIP download. If a smaller ToyChest is full, extra toys stay in the room. Turn on Use Petz Reframed Carrying Case to use the Petz Carrying Case with its searchable toy shelves, skins, button colors and Petz door.</p></div></form></dialog>"""
 
 
