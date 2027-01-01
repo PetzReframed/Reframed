@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) | [Oddballz](README.md)
 
-Desktop egg profiles, File Manager (Songs, Egg Profiles, Palettes, Skinz and Toyz), Backup and Restore, files for the original Oddballz, what is kept between visits and how Oddballz keeps its browser data separate from Petz 5 and Babyz. The page frame, menu bar and dialogs are in [Oddballz: the page and its dialogs](page-and-dialogs.md).
+Desktop egg profiles, File Manager (Songs, Egg Profiles, Palettes, Textures, Skinz and Toyz), Backup and Restore, files for the original Oddballz, what is kept between visits and how Oddballz keeps its browser data separate from Petz 5 and Babyz. The page frame, menu bar and dialogs are in [Oddballz: the page and its dialogs](page-and-dialogs.md).
 
 ## Desktop egg profiles
 
@@ -29,8 +29,8 @@ Like every window of the page it does not stop the playpen. It lies in the layer
 (`data-browser-options`): the page's style sheet lets a press beside the window through to the playpen, and the
 playpen's input counts only what is inside the window as the window's. Oddballz has no Reload game: everything
 applies at once. The footer has Close and Help.
-The one exception is a picture of
-[Skinz and Toyz](#skinz-and-toyz), which the next start of the game uses.
+The one exception is an item of
+[Palettes](#palettes), [Textures](#textures) or [Skinz and Toyz](#skinz-and-toyz), which the next start of the game uses.
 
 ### Songs
 
@@ -167,6 +167,37 @@ has no such feature). Whether fan-made eggs ship palette files was not researche
 Tests: `tests/oddballz/oddballz-palettes.test.mjs` (the file rule and Petz 5's refusals,
 the shown colours, the store's round trip, what a start reads, the window's Upload, tick, Rename and Delete with
 their "(after reload)" marks and no change to a running playpen, a backup and a restore).
+
+### Textures
+
+Port addition, modeled on Petz 5's and Babyz's **Textures** folders (`id: 'coats'`, path `\art\textures`).
+
+**What a texture is in Oddballz.** Creatures, 3D food and snowballs (`SNOW.lnz`, `GRUB1.lnz`) and the Flavorizer's 24
+patterned paints draw from 128 × 64 ramp-indexed bitmaps (`10..170`) listed in `[Texture List]` and in the manifest's
+`paintPatterns` (`web/oddballz/texture.js`). In **File > File Manager... → Textures**, every built-in texture in the
+served bundle is listed as a downloadable "Game file" alongside any `.bmp` texture files the player uploads.
+
+- **Decoding (`decodeOddballzPlayerTexture` in `web/oddballz/local-files-runtime.js`).** A native 128 × 64 8-bit
+  Oddballz texture (matching the active palette) or a 128 × 64 8-bit uncompressed BMP whose pixel indices lie directly
+  in Oddballz's 16 shaded ramps (`10..170`, including files saved with a custom 256-colour palette) keeps its ramp
+  indices intact. Any other uncompressed 1, 4, 8, 16, 24 or 32-bit Windows BMP (including `BI_BITFIELDS` masks) from
+  `1 × 1` up to `1024 × 1024` pixels (at most 4 MiB) is tiled onto Oddballz's 128 × 64 surface and quantized to the
+  nearest ramp index (`10..170`).
+- **Actions in the window.** Downloading a built-in game row exports its 128 × 64 8-bit BMP using the active shown
+  palette as a starting template. Uploading a `.bmp` in **Textures** (aside from filmstrip sheet names such as
+  `SHLF.bmp` or `BALL.bmp`, which still route to **Skinz** and **Toyz**) stores it as a JPEG XL package in folder
+  `coats` and ticks it (`oddballz.textures` preference); when the filename matches a built-in texture or an existing
+  upload, the window asks once to **Replace** or **Skip**. Custom textures whose names do not replace a built-in game
+  texture can also be **Renamed**.
+- **When it applies and where it is shared.** Ticked textures are applied at playpen startup by
+  `withOddballzPlayerTextures` (`bundle.playerTexture(stem)` in `web/oddballz/bundle.js`), with no store opened when
+  none are ticked. Stored textures in `oddballz.local-files.v1` are carried in Backup and Restore under
+  `Oddballz/Textures/<name>.bmp` (`manifest.textures`, omitted when empty) and are automatically shared with
+  [Image Maker](../petz/interface/petz-image.md#hex-options) alongside Oddballz **Palettes**.
+
+Tests: `tests/oddballz/oddballz-textures.test.mjs` (1/8/16/24-bit identification and refusals, custom-palette ramp
+preservation and 24-bit tiling, startup `withOddballzPlayerTextures` replacement, window Upload/Replace/Rename/Delete
+and "(after reload)" status, and Backup/Restore round trip).
 
 ### Skinz and Toyz
 
@@ -425,14 +456,14 @@ countdown stamp, which is this browser's own).
 | Make files for: Reframed or Original | File → Backup... | preference `export-target` (`original`, no key for Reframed) | at the choice | `readBrowserExportChoice` (`ODDBALLZ_EXPORT_CHOICE`), when the Backup window opens and when Download is pressed |
 | Background, Toyz, Transparent, Name tags | the Photo window | preferences `petz-port.photo-background`, `-toys`, `-transparent`, `-name-tags` | at the tick | `oddballzPhotoOptions`, when the camera is bound |
 | Repeat | the Pop Box panel | preference `petz-port.jukebox-loop` | at the press | when the panel opens |
-| Ticked palette; ticked Skinz and Toyz pictures | File → Local Files | preferences `palette`, `pictures` | at the tick | `oddballzTickedPalette`, `oddballzTickedPictures`, before the scene is loaded (a change shows from the next start) |
+| Ticked palette; ticked Textures; ticked Skinz and Toyz pictures | File → Local Files | preferences `palette`, `textures`, `pictures` | at the tick | `oddballzTickedPalette`, `oddballzTickedTextures`, `oddballzTickedPictures`, before the scene is loaded (a change shows from the next start) |
 | Sort, download format, details | the Picture Gallery | preferences `petz-port.gallery-sort`, `-download`, `-details` | at the change | when the gallery opens |
 | Allow sending reports; Report server | Options → Online Options | preferences `petz-port.reports-enabled` (on unless `false`), `petz-port.reports-server` (none for the default server) | at the tick; a server when its field is committed (Enter or leaving it) or reset, a refused one not at all | `createBrowserReportSetting`, when the page is mounted (`reports-page.js`) |
 | Background; the Grub, feeding, pop-up text and text tips boxes | Options → General Options | rows `toy/46`, `toy/47`, `toy/48`, `toy/58`, `toy/96` | at the change (the background once its picture has loaded; Cancel writes the opening values back; the original's dialog 613 publishes on OK, the port's has no OK) | `createOddballzWorld`, `restoreOddballzBackground` |
 | Transformer, Seismo-Ball, Gravitron (four), Atomic Ball, Robo Pogo | Options → Toy Options | rows `toy/100` to `toy/106`, `toy/108` | on OK (the dialog previews; Cancel puts the opening values back) | `bindOddballzToySettings` |
 | Song Length | the Pop Box panel | row `toy/107` | at the choice | `bindOddballzToySettings` |
 | Ticked tunes | the Pop Box panel, Local Files → Songs | row `pop-box/excluded` | at each tick | `bindOddballzPopBoxTunes` |
-| Added songs, palettes, pictures | the Pop Box panel, Local Files | the Local Files database `oddballz.local-files.v1` | when the file is added | `bindOddballzLocalSongs`, the ticked ones as above |
+| Added songs, palettes, textures, pictures | the Pop Box panel, Local Files | the Local Files database `oddballz.local-files.v1` | when the file is added | `bindOddballzLocalSongs`, the ticked ones as above |
 | The Flavorizer's colour | the Shelf | row `toy/50` | at the choice | `createOddballzWorld` |
 | An egg's name and notes | Egg Info, the Name prompt | rows `egg-name/<tray>/<slot>`, `egg-notes/<page>` | on OK or a page turn | `readCreatureProfiles` |
 | An egg's sliders, age, visit date, what it learned, its coat | play | rows `slider/<tray>/<slot>`, `brain/<code>`, `paint/<stem>` | when the creature goes back into its egg; on leaving or hiding the page; every 60 seconds while it is out (shown or hidden) | when the egg is taken out |
@@ -680,11 +711,9 @@ storage allowance, eviction under storage pressure, and the browser's own
 
 The files a player adds to Oddballz are kept by the same store as
 Petz 5's [local files](../interface/local-files.md#how-local-files-are-stored), in a database of Oddballz's own,
-`oddballz.local-files.v1`. The store has
-one kind, a song for the Pop Box. A song is added in the Pop Box's panel or in
-[File > File Manager](#file--local-files), the same window as Petz 5's,
-which also renames, downloads and deletes it and has a second folder, Egg Profiles,
-whose rows are the game's own and keep no file here.
+`oddballz.local-files.v1`. The store keeps Pop Box songs (`songs`), playpen palettes (`colours`), creature and pattern
+textures (`coats`), and Shelf and toy filmstrip sheets (`shelf`, `toys`), managed in
+[File > File Manager](#file--local-files) alongside Egg Profiles (whose rows live in `oddballz.game.v1`).
 
 | Part | Where |
 | --- | --- |
@@ -791,6 +820,9 @@ with any ZIP tool):
 | `backup.json` | `{format: "oddballz-player-backup", version: 1, game, songs, photos, settings}`. `game` and `settings` name their member by SHA-256, size and count and are absent when there is nothing; `songs` and `photos` list each file by path, SHA-256, size and file times |
 | `Oddballz/Game/saved.json` | The player's rows of `oddballz.game.v1`, `{format: "oddballz-saved-rows", version: 1, rows}`, one row a line in the order of their names |
 | `Oddballz/Songs/<name>.wav` | Each of the player's Pop Box songs as the file a download gives (the store's `backupEntry`: the WAV, also for a song kept packed); path `songs\<name>` |
+| `Oddballz/Palettes/<name>.bmp` | Each stored playpen palette (`manifest.palettes`, omitted when empty); path `palettes\<name>` |
+| `Oddballz/Textures/<name>.bmp` | Each stored texture (`manifest.textures`, omitted when empty); path `textures\<name>` |
+| `Oddballz/Skinz/<name>.bmp`, `Oddballz/Toyz/<name>.bmp` | Each stored Shelf or toy sheet (`manifest.pictures`, omitted when empty) |
 | `Oddballz/Photos/<name>` | Each photo of the Picture Gallery as its file (the shared photo store's `loadFiles`, as Petz 5's backup); path `Photos\<name>` |
 | `Oddballz/Settings/storage.json` | Every localStorage key that starts with `oddballz.` as `[key, value]` pairs in key order, `{format: "oddballz-browser-settings", version: 1, entries}` |
 

@@ -19,7 +19,7 @@ import {createBrowserBackgroundMute} from '../shared/browser-sound-output.js';
 import {oddballzCatInEgg} from './states.js';
 import {oddballzTouchHoldLifts} from './pointer.js';
 import {removeOddballzInstalledEggPacks,openOddballzStorage,oddballzPreferenceStorage,oddballzOptionsKept,keepOddballzPreference,ODDBALLZ_STORAGE_FORMAT} from './storage.js';
-import {openOddballzLocalFilesStore,bindOddballzLocalSongs,oddballzTickedPalette,loadOddballzTickedPalette,oddballzTickedPictures,withOddballzPlayerPictures,oddballzGamePictures} from './local-files-runtime.js';
+import {openOddballzLocalFilesStore,bindOddballzLocalSongs,oddballzTickedPalette,loadOddballzTickedPalette,oddballzTickedPictures,withOddballzPlayerPictures,oddballzGamePictures,oddballzTickedTextures,withOddballzPlayerTextures,oddballzGameTextures} from './local-files-runtime.js';
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
 import {bindOddballzLocalFiles} from './local-files-page.js';
 import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupRemindersOf,oddballzBackupOf,finishOddballzDesktopVisit} from './backup-page.js';
@@ -1787,8 +1787,12 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   // The pictures the player ticked in File > File Manager... > Skinz and Toyz take the places of the game's own
   // filmstrips (local-files-runtime.js; port addition). With none ticked no store is opened and the bundle is the
   // served one itself.
-  const tickedPictures=oddballzTickedPictures(oddballzPreferenceStorage(win));
-  const {bundle,applied:playerPictures}=tickedPictures.length?await withOddballzPlayerPictures(served,{names:tickedPictures,open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions})}):{bundle:served,applied:[]};
+  const prefStore=oddballzPreferenceStorage(win);
+  const openLocalStore=storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions});
+  const tickedPictures=oddballzTickedPictures(prefStore);
+  const {bundle:picturedBundle,applied:playerPictures}=tickedPictures.length?await withOddballzPlayerPictures(served,{names:tickedPictures,open:openLocalStore}):{bundle:served,applied:[]};
+  const tickedTextures=oddballzTickedTextures(prefStore);
+  const {bundle,applied:playerTextures}=tickedTextures.length?await withOddballzPlayerTextures(picturedBundle,{names:tickedTextures,open:openLocalStore}):{bundle:picturedBundle,applied:[]};
   // The eggs an older build installed from prepared packs all ship now: their database goes, quietly (storage.js).
   removeOddballzInstalledEggPacks((bundle.manifest.hatchable??[]).map(egg=>egg.code),{indexedDB:win?.indexedDB??null}).catch(()=>{});
   const scene=await loadOddballzPlaypen(bundle,{background:requestedBackground});
@@ -2007,7 +2011,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   // File > File Manager...: the window both games share, on this playpen's songs and eggs. A download starts while
   // the press that asked for it still counts (shared/browser-back-up-now.js).
   beforeLocalFiles?.();
-  bindOddballzLocalFiles(doc,playpen.world,t,{win,storage:palettePreferences,palette:scene.shown?tickedPalette:null,signal:lifetime.signal,pictures:{...oddballzGamePictures(served),applied:playerPictures},open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions}),
+  bindOddballzLocalFiles(doc,playpen.world,t,{win,storage:palettePreferences,palette:scene.shown?tickedPalette:null,signal:lifetime.signal,pictures:{...oddballzGamePictures(served),applied:playerPictures},textures:{...oddballzGameTextures(served),applied:playerTextures},open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions}),
    download:win?.File?({name,bytes})=>startBrowserBackupDownload(win,new win.File([bytes],name,{type:'application/octet-stream'})):null});
   syncOddballzMenubar(doc); // the commands bound above are shown: their headings follow
   mouseDisplaced=bindOddballzPlaypenPointer({canvas,playpen,doc,win,signal:lifetime.signal,onPhysicalMove:hand.clear,eggInfoDialog:doc.getElementById('egg-info-dialog'),generalDialog,eggNameDialog:doc.getElementById('egg-name-dialog')});

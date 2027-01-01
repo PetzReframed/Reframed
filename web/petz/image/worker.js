@@ -7,7 +7,7 @@
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { compileReframedPetToBinary, isReframedPetSaveBytes } from "../reframed-pet-save.js";
 import { compileReframedBabyToBinary, isReframedBabySaveBytes } from "../../babyz/reframed-baby-save.mjs";
-import { isReframedOddballzEggBytes, readReframedOddballzEggProfile, writeOddballzEggProfile } from "../../oddballz/egg-profile-import.js";
+import { isReframedOddballzEggBytes } from "../../oddballz/egg-profile-import.js";
 import { HexFileError } from "../player/hex.js";
 import { encodeAnimatedGif } from "../../shared/animated-gif.js";
 import { isBabyzSaveBytes } from "./babyz-actors.js";
@@ -126,6 +126,7 @@ function serializePetReady(id, petId, session) {
     notices: [...(session.notices ?? [])],
     textureNames: [...(session.textureNames ?? [])],
     missingTextures: [...(session.missingTextures ?? [])],
+    textureDetails: [...(session.textureDetails ?? [])],
   };
 }
 
@@ -143,12 +144,8 @@ async function handleLoadPet(id, petId, { file, options }) {
     } else if (isReframedBabySaveBytes(bytes)) {
       bytes = compileReframedBabyToBinary(bytes);
       fileName = fileName.replace(/\.baby\.json$/i, ".baby");
-    } else if (isReframedOddballzEggBytes(bytes)) {
-      const parsedEgg = readReframedOddballzEggProfile(bytes);
-      bytes = writeOddballzEggProfile(parsedEgg);
-      fileName = parsedEgg.creature
-        ? parsedEgg.creature + ".ini"
-        : fileName.replace(/\.egg\.json$/i, ".ini");
+    } else if (isReframedOddballzEggBytes(bytes) && !isOddballzSaveBytes(bytes, fileName)) {
+      throw new TypeError("Invalid Reframed Oddballz egg profile.");
     }
   } catch {
     postMessage({
@@ -157,7 +154,9 @@ async function handleLoadPet(id, petId, { file, options }) {
       petId,
       message: isToyName
         ? "Couldn’t open this toy. Try a .toy file up to 64 MB."
-        : "Couldn’t open this file. Try a .pet, .baby, .ini or .toy file up to 16 MB (or .toy up to 64 MB).",
+        : /\.egg\.json$/i.test(fileName)
+          ? "Couldn’t open this Oddballz profile. Try an Oddballz .ini or .egg.json creature save."
+          : "Couldn’t open this file. Try a .pet, .baby, .ini, .egg.json or .toy file up to 16 MB (or .toy up to 64 MB).",
     });
     return;
   }
@@ -173,8 +172,8 @@ async function handleLoadPet(id, petId, { file, options }) {
       postMessage({ type: "petError", id, petId, message: "Couldn’t open this Babyz save. Try a valid .baby file." });
       return;
     }
-    if (/\.ini$/i.test(fileName)) {
-      postMessage({ type: "petError", id, petId, message: "Couldn’t open this Oddballz profile. Try an Oddballz .ini creature save." });
+    if (/\.(?:ini|egg\.json)$/i.test(fileName)) {
+      postMessage({ type: "petError", id, petId, message: "Couldn’t open this Oddballz profile. Try an Oddballz .ini or .egg.json creature save." });
       return;
     }
     if (/\.toy$/i.test(fileName)) {
@@ -284,13 +283,13 @@ async function handleAddPalette(id, { file, bytes: rawBytes, fileName, source = 
     let name = fileName;
     if (file instanceof File) {
       if (!file.size || file.size > PALETTE_FILE_LIMITS.fileBytes) {
-        throw RangeError("Choose an 8-bit 256-color BMP palette no larger than 8 MB.");
+        throw RangeError("Choose a .palette.json, .bmp, or .act palette file no larger than 8 MB.");
       }
       bytes = new Uint8Array(await file.arrayBuffer());
       name = file.name;
     }
     if (!(bytes instanceof Uint8Array) || !bytes.length) {
-      throw RangeError("Choose an 8-bit 256-color BMP palette.");
+      throw RangeError("Choose a .palette.json, .bmp, or .act palette file.");
     }
     const item = workspace.addCustomPalette(bytes, name, { source });
     postMessage({
@@ -303,8 +302,8 @@ async function handleAddPalette(id, { file, bytes: rawBytes, fileName, source = 
   } catch (error) {
     if (source === "localFiles") return;
     const message = error instanceof PaletteFileError
-      ? "Use an uncompressed 8-bit Windows BMP with all 256 colors."
-      : (error?.message || "Couldn’t open this palette file. Use a 256-color .bmp palette.");
+      ? "Use a Reframed .palette.json file, an uncompressed 8-bit Windows BMP with all 256 colors, or a 256-color .act palette."
+      : (error?.message || "Couldn’t open this palette file. Use a .palette.json, 256-color .bmp, or .act palette.");
     postMessage({ type: "customPaletteError", id, message });
   }
 }
@@ -621,6 +620,7 @@ self.onmessage = async ({ data }) => {
           petId,
           textureNames: [...(pet.textureNames ?? [])],
           missingTextures: [...(pet.missingTextures ?? [])],
+          textureDetails: [...(pet.textureDetails ?? [])],
           stepResults,
         }, transfers);
         return;
@@ -652,6 +652,7 @@ self.onmessage = async ({ data }) => {
         notices: rendered.notices ?? pet.notices ?? [],
         textureNames: [...(pet.textureNames ?? [])],
         missingTextures: [...(pet.missingTextures ?? [])],
+        textureDetails: [...(pet.textureDetails ?? [])],
         shots,
       }, transfers);
       return;

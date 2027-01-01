@@ -2093,6 +2093,7 @@
   "localFiles.folder.songs": "Songz",
   "localFiles.folder.profiles": "Egg Profiles",
   "localFiles.folder.colours": "Palettes",
+  "localFiles.folder.coats": "Textures",
   "localFiles.folder.shelf": "Skinz",
   "localFiles.folder.toys": "Toyz",
   "localFiles.folder.photos": "Photos",
@@ -2115,6 +2116,7 @@
   "localFiles.type.songs": "Song",
   "localFiles.type.profiles": "Egg profile",
   "localFiles.type.colours": "Palette",
+  "localFiles.type.coats": "Texture",
   "localFiles.type.shelf": "Shelf picture",
   "localFiles.type.toys": "Toy picture",
   "localFiles.type.catz": "Cat breed",
@@ -2175,6 +2177,7 @@
   "localFiles.note.songs": "Your own songs for the Pop Box, listed with the box's own tunes. Add .wav files; tick or untick a tune to choose which ones the box plays by itself. Everything here is used at once.",
   "localFiles.note.profiles": "Your eggs, with the values each creature has saved. To put the values of an original Oddballz egg profile into an egg, choose the egg here, then add the file. Download saves an egg's values as such a file.",
   "localFiles.note.colours": "Colour palettes for the playpen. Add a palette and it is ticked: the whole playpen is shown in its colours the next time the game starts. Tick another to change, or untick it for the game's own colours. One palette is used at a time. Changes take effect when you reload the page.",
+  "localFiles.note.coats": "Coat, Flavorizer and toy textures. Download a game texture to paint over it and add yours under the same name to use it the next time the game starts, or add custom BMP textures here so Image Maker finds them automatically.",
   "localFiles.note.shelf": "The pictures the Toy Shelf is drawn from: SHLF.bmp is the shelf with all its parts, FUNL.bmp the funnel. Download one, paint over it and add it under the same name: yours is used in its place the next time the game starts. Untick yours, or delete it, for the game's own.",
   "localFiles.note.toys": "The pictures the toys are drawn from, one file for each toy with all its frames. Download one, paint over it and add it under the same name: yours is used in its place the next time the game starts. Untick yours, or delete it, for the game's own.",
   "localFiles.note.catz":"Cat breeds for the Adoption Center. Add .cat files; untick a breed to stop the Adoption Center offering it. A file named like a built-in breed takes its place.",
@@ -2209,6 +2212,7 @@
   "localFiles.works.songs": "WAV files up to 10 minutes long (about 3 minutes in CD-quality stereo).",
   "localFiles.works.profiles": "An original Oddballz egg profile (.ini) with an [ODDBALLZ] section.",
   "localFiles.works.colours": "A 256-colour BMP (name.bmp). Its 256 colours take the places of the game's palette.",
+  "localFiles.works.coats": "Uncompressed Windows BMP files up to 1024 × 1024 pixels (up to 4 MB each).",
   "localFiles.works.shelf": "A 256-colour BMP named like the game's picture (SHLF.bmp or FUNL.bmp), of the same size, with every frame where the game's has it. Colours are matched to the game's palette.",
   "localFiles.works.toys": "A 256-colour BMP named like the game's picture (for example BALL.bmp), of the same size, with every frame where the game's has it. Colours are matched to the game's palette.",
   "localFiles.works.catz":"Breed files made from one of the game's cat breeds, for Petz 5 or Petz 4, with new looks, sounds or a new name.",
@@ -2654,6 +2658,10 @@
     "one": "{count} palette",
     "other": "{count} palettes"
   },
+  "oddballz.count.texture": {
+    "one": "{count} texture",
+    "other": "{count} textures"
+  },
   "oddballz.count.picture": {
     "one": "{count} picture",
     "other": "{count} pictures"
@@ -2731,6 +2739,11 @@
   "oddballz.localFiles.done.paletteOff": "The game's own colours are back the next time the game starts. {name} is kept.",
   "oddballz.localFiles.done.paletteDeleted": "{name} was deleted. The game's own colours come back when you reload the page.",
   "oddballz.localFiles.note.pictureReady": " It is used the next time the game starts: reload the page.",
+  "oddballz.localFiles.note.textureOwnReady": " It is loaded the next time the game starts and shared with Image Maker.",
+  "oddballz.localFiles.done.textureOn": "{name} is ticked. Matching game textures take effect when you reload the page.",
+  "oddballz.localFiles.done.textureOff": "The game's own texture is back the next time the game starts. {name} is kept.",
+  "oddballz.localFiles.done.textureOffOwn": "{name} is unticked and kept.",
+  "oddballz.localFiles.readonlyTexture": "A game texture cannot be renamed or deleted (download it to paint over it), and a texture replacing a game file keeps that name.",
   "oddballz.localFiles.done.pictureOn": "{name} is used the next time the game starts. Reload the page to see it.",
   "oddballz.localFiles.done.pictureOff": "The game's own picture is back the next time the game starts. {name} is kept.",
   "oddballz.localFiles.readonlyPicture": "A picture keeps the name of the game's picture it replaces, so it cannot be renamed, and the game's own pictures cannot be deleted. Download one to paint over it.",
@@ -2760,6 +2773,7 @@
   "oddballz.localFiles.refused.picture-size": "It is not the size of the game's picture. A picture that takes its place must be {detail} pixels: download the game's from this folder and paint over it.",
   "oddballz.localFiles.refused.picture-name": "No picture of the game has this name. Name yours like the picture it replaces, as the rows of this folder are named.",
   "oddballz.localFiles.refused.picture-unavailable": "This game has no picture of that name to replace.",
+  "oddballz.localFiles.refused.texture-format": "It is not an uncompressed Windows BMP up to 1024 × 1024 pixels (up to 4 MB).",
   "oddballz.localFiles.refused.song-playing": "The Pop Box is playing this song. Stop it, or wait until it has ended, then try again.",
   "oddballz.localFiles.refused.song-last": "This is the only tune the Pop Box plays. Tick another tune first.",
   "oddballz.localFiles.refused.song-unavailable": "The Pop Box cannot take songs in this playpen.",
