@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Fixed Export in the desktop AI Asset Editor so single and multi-selected drafts download reliably as ZIP packages, with options to include required linked files or export only the selected files."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed Install in the desktop AI Asset Editor so installing a pet or item automatically installs all required linked breeds, loose textures, palettes, clothes (with their saved item traits) and custom voices in load order, assigns the pet's custom voice, and turns on Enable Transparency, Textured Irises or Enable Palette Swaps when required."
+    },
+    {
+      "type": "add",
+      "message": "Added a configurable MCP Work Folder to the desktop AI Asset Editor (defaulting to an mcp folder with an exports subfolder inside the game installation directory) so connected AI apps can exchange work files directly and save exported packages into exports automatically."
+    }
+  ]
+}

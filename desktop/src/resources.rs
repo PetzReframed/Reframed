@@ -347,7 +347,7 @@ async fn folder(State(s):State<Shared>,Path(f):Path<String>,req:Request)->Result
 async fn file(State(s):State<Shared>,Path((f,n)):Path<(String,String)>,req:Request)->Result<Response>{run(s,Route::File(f,n),req).await}
 async fn batch(State(s):State<Shared>,req:Request)->Result<Response>{run(s,Route::Restore,req).await}
 
-fn install_base(_app:&AppHandle)->io::Result<PathBuf>{
+pub(crate) fn install_base(_app:&AppHandle)->io::Result<PathBuf>{
  #[cfg(target_os="linux")] {
   let base=_app.path().resource_dir().map_err(io::Error::other)?;
   // Debian removes packaged files on upgrade but retains a writable installation's player files.
