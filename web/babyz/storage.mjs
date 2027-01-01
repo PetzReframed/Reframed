@@ -440,7 +440,10 @@ export function babyzLocalFilesExists(indexedDB) {
 
 // Removes Babyz's photo and Local Files databases and every Babyz name; another game's databases and names stay.
 // A browser without IndexedDB has no database to remove. Answers how many names were removed.
-export async function resetBabyzStorage(storage, {indexedDB = globalThis.indexedDB} = {}) {
+export async function resetBabyzStorage(storage, {
+  indexedDB = globalThis.indexedDB,
+  cacheStorage = (() => { try { return globalThis.caches ?? null; } catch { return null; } })(),
+} = {}) {
   if (indexedDB) {
     await new Promise((resolve, reject) => {
       const request = indexedDB.deleteDatabase(BABYZ_GALLERY_DATABASE);
@@ -456,6 +459,12 @@ export async function resetBabyzStorage(storage, {indexedDB = globalThis.indexed
         request.onblocked = () => reject(new Error("The Babyz local files are in use by another tab."));
       });
     }
+  }
+  try {
+    const cache = typeof cacheStorage?.open === "function" ? await cacheStorage.open("reframed-loading-pictures-v1") : null;
+    await cache?.delete?.("/__reframed-loading-screen/babyz.bmp");
+  } catch {
+    // CacheStorage can be unavailable on file origins or in headless checks.
   }
   const entries = babyzEntries(storage);
   for (const [key] of entries) storage.removeItem(key);

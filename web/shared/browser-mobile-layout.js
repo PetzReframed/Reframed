@@ -319,7 +319,7 @@ function photoDialog(dialog,width,height,menuRow,scale,style){
 // be magnified and whether it is.
 const MAIN_CLIENT='[data-native-window-class] > [role=menubar] + div',EDGE=28,EDGE_STEP=8;
 // onStage (the Petz Playpen): the space the page has for the stage may now ask for another stage than the game's.
-export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null,onRoomView=null,roomView=null,onStage=null,extendedRoom=null}){
+export function createBrowserMobileLayout({page,viewport,workspace,overlay=null,pregameFill=null,touchBar=null,onZoom=null,onRoomView=null,roomView=null,onStage=null,extendedRoom=null}){
  const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let gameTop=BROWSER_GAME_TOP,hostMenuHidden=false,desktopScene=null,disposed=false,scheduled=false,refreshing=false,state,zoom={scale:1,x:0,y:0},geometry=null,reported;
  // The Playpen's stage as the game applied it (the whole logical desktop), and a phone's space for the game as the last
  // phone arrangement measured it (width, and height below the viewport's top).
@@ -493,6 +493,19 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    style(workspace,{width:desktopScene.width+'px',height:desktopScene.height+'px',marginTop:'0',transform:'none'});
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
    state={desktopScene:true,mobile:false,scale:1,width:desktopScene.width,height:desktopScene.height};return state;
+  }
+  if(pregameFill?.()===true){
+   const panelScroll=[...workspace.querySelectorAll('[data-browser-options] .nd-scroll,[data-browser-options] [role=listbox]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]);
+   restore();fillBrowserGamePage(page,viewport,style);
+   style(workspace,{width:'100%',height:`calc(100% + ${BROWSER_GAME_TOP}px)`,marginTop:-BROWSER_GAME_TOP+'px'});
+   if(overlay)style(overlay,{top:'22px'});
+   if(width<1056){
+    const frameHeight=Math.max(80,height-22);
+    for(const node of workspace.querySelectorAll('[data-browser-options]'))browserOptions(node,width,frameHeight,22,1,style);
+    for(const [element,top]of panelScroll)if(element.isConnected&&element.scrollTop!==top)element.scrollTop=top;
+   }
+   geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
+   state={pregameFill:true,mobile:false,scale:1,width,height};return state;
   }
   const roomMenuHidden=workspace.querySelector('[data-room-menu-hidden="true"]')!==null;
   gameTop=BROWSER_GAME_TOP+(roomMenuHidden?22:0);

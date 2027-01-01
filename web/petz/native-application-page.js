@@ -33,7 +33,7 @@ import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNo
 import {createBrowserBackupReminder,createBackupReminderInterval} from '../shared/browser-backup-reminder.js';
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
 import {createBrowserPhoneView} from './browser-phone-view.js';
-import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
+import {BROWSER_GAME_AREA,BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
 import {createBrowserMobileLayout} from '../shared/browser-mobile-layout.js';
 import {createBrowserAudioUnlock} from './browser-audio-unlock.js';
 import {createBrowserHelpViewer} from '../shared/browser-help-viewer.js';
@@ -54,6 +54,8 @@ import {createBrowserModBoot} from './browser-mod-boot.js';
 import {resumeRecycleBin} from './browser-recycle-bin.js';
 import {createBrowserSavedData,BROWSER_SAVED_DATA_CONTROL} from './browser-saved-data.js';
 import {createBrowserGameStatus,createBrowserGameFrame,browserOptionsKept,suppressBrowserContextMenu} from '../shared/browser-game-page.js';
+import {PETZ_LOADING_TIPS} from '../shared/browser-loading-tips.js';
+import {LOADING_SCREEN_FOLDER,PETZ_LOADING_PICTURE_KEY,readSelectedLoadingScreen} from '../shared/browser-loading-picture.js';
 // User activation creates/resumes audio before asynchronous resource preload.
 // skipPregame still skips native Intro screens, but waits for audio activation before constructing the runtime.
 // The Application runs in a dedicated worker when the page is cross-origin
@@ -79,7 +81,7 @@ export {createBrowserGameStatus};
 const INTRO_PICTURES_WAIT_MS=2000;
 import {showcaseOptions} from './desktop-showcase-storage.js';
 import {desktopScreenSaverConfiguration,openDesktopScreenSaver} from './desktop-screen-saver.js';
-export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=null,language=null,locale='en',i18n=createBrowserI18n({locale}),introPictures=null}={}){
+export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=null,language=null,locale='en',i18n=createBrowserI18n({locale}),introPictures=null,autoStart=false}={}){
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
  uiConfiguration={...desktopScreenSaverConfiguration(uiConfiguration,view),desktopBuild:view.__REFRAMED_DESKTOP__===true,desktopAssetEditor:view.__REFRAMED_DESKTOP__===true&&view.__REFRAMED_DESKTOP_ASSET_EDITOR__===true,desktopScene:view.__REFRAMED_PETZ_DESKTOP_SCENE__===true};
  // On desktop the player decides whether to see Welcome at each launch.
@@ -101,7 +103,20 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const launchConfiguration=()=>({...uiConfiguration,caseButtonColors:caseButtonColors.value,maxPets:petLimit.current,...(new URLSearchParams(view.location?.search??'').get('assets')==='all'?{assetDelivery:'all'}:{})});
  // The page's frame (shared/browser-game-page.js): the column, the game view and area, the start button with the game
  // icon and the loading picture with its progress bar (compact ring indicator key toolbar.loading_indicator for travel).
- const {page,viewport,workspace,overlay,start,progress,spinner,label,runFace,setLoading}=createBrowserGameFrame(doc,{t,gameLabel:t('aria.game'),loadingPicture:'/petz/loading.jxl',fill:showcase}),fileInput=doc.createElement('input'),status=doc.createElement('p');
+ const selectedLoadingPicture=showcase?null:readSelectedLoadingScreen(optionStorage,PETZ_LOADING_PICTURE_KEY);
+ const customLoading=selectedLoadingPicture?{
+  game:'petz',
+  name:selectedLoadingPicture,
+  async loadBytes(name){
+   const local=await import('./browser-local-files-store.js');
+   const store=await local.openBrowserLocalFilesStore({configuration:uiConfiguration});
+   try{
+    const file=await store.read(local.localFileKey(LOADING_SCREEN_FOLDER,name));
+    return file?.bytes??null;
+   }finally{store.close();}
+  },
+ }:null;
+ const {page,viewport,workspace,overlay,start,progress,spinner,label,runFace,setLoading}=createBrowserGameFrame(doc,{t,gameLabel:t('aria.game'),loadingPicture:'/petz/loading.jxl',loadingTips:PETZ_LOADING_TIPS,loadingTipStorage:optionStorage,loadingTipKey:'petz-port.splash-tip-index',customLoading,fill:showcase}),fileInput=doc.createElement('input'),status=doc.createElement('p');
  if(showcase){
   page.dataset.petzShowcase='true';
   Object.assign(page.style,{position:'fixed',inset:'0',background:'black',overflow:'hidden',cursor:'none'});
@@ -277,9 +292,19 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   const owned=introShown();
   void localFilesPanel.then(panel=>{if(token!==null&&(phase==='playing'||token!==pregamePanelToken))return;if(token!==null)closePregamePanels('local-files');const opening=panel.open(place),holder=workspace.querySelector('[data-browser-options="local-files"]');if(holder){if(owned)holder.dataset.portOwned='true';else delete holder.dataset.portOwned;}return opening;}).catch(reason=>{localFilesPanel=null;gameStatus.show(t('localFiles.error.open',{message:String(reason?.message??reason)}),'alert');view.console.error(reason);});
  }
+ let gameAudio=null;
+ let phase='idle',application=null,error=null,audio=null,audioUnlock=null,petStorage=null,playsceneStorage=null,photoStorage=null,uploadStorage=null,storagePromise=null,saving=false,importing=false;
+ let optionsPanels=null,lastErrorSnapshot=null,loadingStage=null;
  let mobileLayout=null,wideRooms=null,initialRoomFrame=null;
  const phoneView=createBrowserPhoneView({storage:optionStorage});
- const mobileControls=createBrowserMobileControls({container:workspace,controls:touchControls,i18n,onChange:()=>{if(mobileLayout){mobileLayout.refresh();syncFileIcons();}},onRoomMode:value=>phoneView.set(value),onZoomLevel:value=>mobileLayout?.setZoomLevel(value),onSave:()=>void saveNow(),onBackUp:()=>void backUpNow(),onArrow:(code,held)=>{if(!application||phase!=='playing'||held&&workspace.querySelector('[aria-modal="true"]'))return;void Promise.resolve(application.setTouchArrow?.(code,held)).catch(reason=>recovered(reason,'touch bar arrow'));}});if(!showcase)mobileLayout=createBrowserMobileLayout({page,viewport,workspace,roomView:phoneView,extendedRoom:{active:()=>wideRooms?.active(),arrange:args=>wideRooms?.arrange(args)??null,setPhoneNative:value=>wideRooms?.setPhoneNative(value),phoneDimensions:()=>wideRooms?.phoneDimensions(),phoneViewport:(...args)=>wideRooms?.phoneViewport(...args)},touchBar:{element:touchControls,capable:()=>view.__REFRAMED_DESKTOP_PETZ__===true?mobileControls.visible:mobileControls.capable},onRoomView:value=>{mobileControls.setPhoneView(value);if(mobileLayout)syncFileIcons();},onStage:()=>application?.stageChanged?.()});
+ const isPregameFill=()=>!showcase&&(['idle','closed','loading','awaiting-audio'].includes(phase)||(phase==='initializing'&&workspace.querySelector('[role=menubar]')===null&&!introShown()));
+ let lastPregameFill=null;
+ const syncPregameFill=()=>{
+  if(!mobileLayout)return;
+  const next=isPregameFill();
+  if(next!==lastPregameFill){lastPregameFill=next;mobileLayout.refresh();}
+ };
+ const mobileControls=createBrowserMobileControls({container:workspace,controls:touchControls,i18n,onChange:()=>{if(mobileLayout){mobileLayout.refresh();syncFileIcons();}},onRoomMode:value=>phoneView.set(value),onZoomLevel:value=>mobileLayout?.setZoomLevel(value),onSave:()=>void saveNow(),onBackUp:()=>void backUpNow(),onArrow:(code,held)=>{if(!application||phase!=='playing'||held&&workspace.querySelector('[aria-modal="true"]'))return;void Promise.resolve(application.setTouchArrow?.(code,held)).catch(reason=>recovered(reason,'touch bar arrow'));}});if(!showcase)mobileLayout=createBrowserMobileLayout({page,viewport,workspace,overlay,pregameFill:isPregameFill,roomView:phoneView,extendedRoom:{active:()=>wideRooms?.active(),arrange:args=>wideRooms?.arrange(args)??null,setPhoneNative:value=>wideRooms?.setPhoneNative(value),phoneDimensions:()=>wideRooms?.phoneDimensions(),phoneViewport:(...args)=>wideRooms?.phoneViewport(...args)},touchBar:{element:touchControls,capable:()=>view.__REFRAMED_DESKTOP_PETZ__===true?mobileControls.visible:mobileControls.capable},onRoomView:value=>{mobileControls.setPhoneView(value);if(mobileLayout)syncFileIcons();},onStage:()=>application?.stageChanged?.()});
  // The save and download icons (port additions; browser-back-up-now.js) of the game's menu bar, and in phone mode the touch bar's.
  installBrowserBackUpNowStyle(doc);mobileControls.save.dataset.portCommand=BROWSER_SAVE_NOW.kind;mobileControls.backUp.dataset.portCommand=BROWSER_BACK_UP_NOW.kind;
  // The port's help pages (web/content/help, listed by its contents.json) are topics of the help window, reread at each
@@ -302,9 +327,6 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  rateOverlaySetting.subscribe(syncRateOverlay);
  // Sound Options > Mute when the game is in the background (port setting, off by default; hidden key: never mutes).
  const backgroundMute=createBrowserBackgroundMute({view,doc,storage:optionStorage,active:()=>!availability.hidden(BROWSER_BACKGROUND_MUTE_CONTROL)});
- let gameAudio=null;
- let phase='idle',application=null,error=null,audio=null,audioUnlock=null,petStorage=null,playsceneStorage=null,photoStorage=null,uploadStorage=null,storagePromise=null,saving=false,importing=false;
- let optionsPanels=null,lastErrorSnapshot=null,loadingStage=null;
  const mountedAt=Date.now(),breadcrumbs=[];
  const sampleErrorContext=()=>lastErrorSnapshot=sampleBrowserErrorContext(application,lastErrorSnapshot);
  function breadcrumb(action,fields={}){breadcrumbs.push({action,ms:Date.now()-mountedAt,...fields});if(breadcrumbs.length>24)breadcrumbs.shift();sampleErrorContext();}
@@ -550,6 +572,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  let desktopUpdate=null;
  function syncFileControls(){
+  syncPregameFill();
   for(const node of page.querySelectorAll('[data-port-command]')){
    const kind=node.dataset.portCommand;if(!['save','backup','restore'].includes(kind))continue;
    const text=browserPlayerFileCaption(kind,t);if(node.textContent!==text)node.textContent=text;
@@ -687,7 +710,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    // A press starts the sound; the browser reports it a moment later. Wait that moment (at most 400 ms) before asking for a
    // second press, so the Start game button does not flash after the icon was pressed.
    if(automatic!==true){await Promise.race([activateAudio().catch(()=>false),new Promise(done=>view.setTimeout(done,400))]);if(phase!=='loading')return;}
-   if(view.__REFRAMED_DESKTOP__===true){void activateAudio();}
+   if(view.__REFRAMED_DESKTOP__===true||automatic===true){void activateAudio();}
    else if(audio.state!=='running'){
     phase='awaiting-audio';start.className='run-button';start.removeAttribute?.('aria-label');start.title='';start.textContent=t('audio.start');spinner.style.display='none';showProgress(t('audio.wait'));start.focus({preventScroll:true});
     const running=await audioUnlock.waitUntilRunning();if(phase==='failed')return;if(!running)throw Error('Audio activation ended before startup.');
@@ -711,7 +734,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     runtimeConfiguration.desktopResources=true;
    }
    runtimeConfiguration.customBreedsActive=customBreedsStored();runtimeConfiguration.localFilesOff=localFilesOff();runtimeConfiguration.localFilesActive=localFilesStored()||runtimeConfiguration.localFilesOff!==null;
-   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:gameAudio??=backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,backupReminders,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,catsEatMice:catsEatMiceSetting,catsEatFish:catsEatFishSetting,growWhileAway:growWhileAwaySetting,nameTags:nameTagsSetting,skipIntro:skipIntroSetting,widescreenPlayrooms:widescreenPlayroomsSetting,rehome:rehomeSetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onRecoveredError:recovered,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,onAssetStatus:assetStatus,viewport:mode=>mode==='room'?wideRooms?.viewport()??null:mode==='showcase'?{left:0,top:0,right:view.innerWidth,bottom:view.innerHeight}:mode==='monitor'?{left:0,top:0,right:view.screen.width,bottom:view.screen.height}:(mode==='playpen'||mode==='trial')&&mobileLayout?mobileLayout.playpenStage(mode==='trial'):{left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight}};
+   const owners={container:workspace,language,photoFormat,petAutosave,onAutosaveStatus,helpMenu,onHelpMenuRequest:requestHelpContent,onJukeboxRequest:value=>jukeboxPanel.open(value),onRehomeRequest:kind=>void rehomingPanel.open(kind),onRehomeConfirm:()=>rehomingPanel.confirmVisit(),onVaseSendRequest:value=>vaseSendPanel.open(value),optionStorage:optionStorage,audioContext:gameAudio??=backgroundMute.attach(audio),frameRate,rateOverlay:rateOverlaySetting,gpuDrawing:gpuDrawingSetting,voiceFeedback:voiceFeedbackSetting,backupReminders,pigsBunnies:pigsBunniesSetting,neglectOffline:neglectOfflineSetting,neglectPutAway:neglectPutAwaySetting,catsEatMice:catsEatMiceSetting,catsEatFish:catsEatFishSetting,growWhileAway:growWhileAwaySetting,nameTags:nameTagsSetting,skipIntro:skipIntroSetting,widescreenPlayrooms:widescreenPlayroomsSetting,rehome:rehomeSetting,onCloseRequest:request=>closeGame(request,{nativeExit:true}),onFailure:failed,onRecoveredError:recovered,onImportRequest:requestImport,onPlayerFilesRequest:requestPlayerFiles,onPictureRequest:intent=>picturePicker.open(intent),onOpenFileRequest:intent=>openFilePicker.open(intent),onFileDownload:downloadFile,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,onSceneLoad:sceneLoad,onAssetStatus:assetStatus,viewport:mode=>{syncPregameFill();return mode==='room'?wideRooms?.viewport()??null:mode==='showcase'?{left:0,top:0,right:view.innerWidth,bottom:view.innerHeight}:mode==='monitor'?{left:0,top:0,right:view.screen.width,bottom:view.screen.height}:(mode==='playpen'||mode==='trial')&&mobileLayout?mobileLayout.playpenStage(mode==='trial'):isPregameFill()?{left:0,top:0,right:BROWSER_GAME_AREA.width,bottom:BROWSER_GAME_AREA.height}:{left:0,top:0,right:Math.max(BROWSER_GAME_AREA.width,workspace.clientWidth||0),bottom:Math.max(BROWSER_GAME_AREA.height,workspace.clientHeight||0)};}};
    owners.gameplay=gameplaySettings;
    // General Options saves a preference for the next game. The live Case keeps its original capacity.
    owners.petLimit={cap:petLimit.cap,snapshot:petLimit.snapshot,set(value){
@@ -998,6 +1021,6 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  view.addEventListener('unhandledrejection',event=>{if(phase==='playing')runtimeFailed(event.reason);else recoveredErrors.report(event.reason,'unhandled rejection');});
  mobileLayout?.refresh();
  controls();
- if(view.__REFRAMED_DESKTOP__===true||uiConfiguration.skipPregame===true)void launch(true);
+ if(autoStart===true||view.__REFRAMED_DESKTOP__===true||uiConfiguration.skipPregame===true)void launch(true);
  return Object.freeze({get runtime(){return application;},get backgroundMute(){return backgroundMute.snapshot();},start:automatic=>launch(automatic),restart:restartGame,switchRoomSet,savePets,importPet,close:closeGame,stop:()=>{if(phase==='playing'){application.stop();phase='stopped';controls();}},snapshot:()=>({phase,error,roomSet:activeRoomConfiguration?.roomSet??'classic',restoredFamilyRoom:restoredRoomArt!==null||activeRoomConfiguration?.roomSet==='restored',petLimit:petLimit.snapshot(),loading:progress.hidden?null:label.textContent,application:application?.snapshot()??null})});
 }

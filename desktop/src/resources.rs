@@ -13,11 +13,11 @@ use tauri::{AppHandle,Manager};
 const PETZ:&[(&str,&str,&str)]=&[
  ("petz","Adopted Petz","pet"),("returned","Returned Petz","pet"),("runaway","RunAway Petz","pet"),
  ("invalid","Invalid Petz II Petz","pet"),("missing-breedz","Petz Missing Breedz","pet"),("area","Area","env"),
- ("skinz","Skinz","bmp"),("songz","Songz","wav"),("sounds","Sounds","pzsound"),("catz","Catz","cat"),("dogz","Dogz","dog"),
+ ("skinz","Skinz","bmp"),("splash","Splash","bmp"),("songz","Songz","wav"),("sounds","Sounds","pzsound"),("catz","Catz","cat"),("dogz","Dogz","dog"),
  ("palettes","palettes","bmp"),("textures","Textures","bmp"),("pigz","Pigz","pig"),("bunnyz","Bunnyz","bunny"),
  ("clothes","Clothes","clo"),("toyz","Toyz","toy")];
 const ODD:&[(&str,&str,&str)]=&[("songs","Songs","wav"),("profiles","Profiles","json|ini"),
- ("eggs","Eggz","egg|ini|json"),("colours","Palettes","bmp"),("shelf","Skinz","bmp"),("toys","Toyz","bmp")];
+ ("eggs","Eggz","egg|ini|json"),("colours","Palettes","bmp"),("shelf","Skinz","bmp"),("toys","Toyz","bmp"),("splash","Splash","bmp")];
 const MAX_FILE:u64=64*1024*1024;
 const TIMES:&str=".reframed-times.json";
 const JOURNAL:&str=".reframed-restore.json";

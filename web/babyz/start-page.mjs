@@ -2,6 +2,8 @@
 // File menu pattern as Petz Reframed and Oddballz Reframed (shared/browser-game-page.js).
 import {startBrowserBackupDownload} from "../shared/browser-back-up-now.js";
 import {browserOptionsKept, createBrowserGameFrame, createBrowserGameStatus, suppressBrowserContextMenu} from "../shared/browser-game-page.js";
+import {BABYZ_LOADING_TIPS} from "../shared/browser-loading-tips.js";
+import {BABYZ_LOADING_PICTURE_KEY, LOADING_SCREEN_FOLDER, readSelectedLoadingScreen} from "../shared/browser-loading-picture.js";
 import {openBabyzBundle} from "./bundle.mjs";
 import {babyzCaseSkinStore} from "./case-skins.mjs";
 import {bindClassicMenubar, hideMenu} from "./classic-menubar.mjs";
@@ -103,6 +105,7 @@ function backupSummary(result) {
   if (result.photos) parts.push(result.photos === 1 ? "1 photo" : `${result.photos} photos`);
   if (result.textures) parts.push(result.textures === 1 ? "1 texture" : `${result.textures} textures`);
   if (result.skins) parts.push(result.skins === 1 ? "1 Case skin" : `${result.skins} Case skins`);
+  if (result.splashes) parts.push(result.splashes === 1 ? "1 loading screen" : `${result.splashes} loading screens`);
   return parts.length ? `Backed up ${parts.join(", ")}.` : "Backed up Babyz.";
 }
 
@@ -113,6 +116,7 @@ function restoreSummary(counts) {
   if (counts.photos) parts.push(counts.photos === 1 ? "1 photo" : `${counts.photos} photos`);
   if (counts.textures) parts.push(counts.textures === 1 ? "1 texture" : `${counts.textures} textures`);
   if (counts.skins) parts.push(counts.skins === 1 ? "1 Case skin" : `${counts.skins} Case skins`);
+  if (counts.splashes) parts.push(counts.splashes === 1 ? "1 loading screen" : `${counts.splashes} loading screens`);
   return parts.length ? `Restored ${parts.join(", ")}.` : "Restored Babyz backup.";
 }
 
@@ -239,6 +243,7 @@ export function mountBabyzStartPage(doc, {
   reload = () => view.location.reload(),
   download = file => startBrowserBackupDownload(view, file, true),
   confirm = message => view.confirm(message),
+  autoStart: requestedAutoStart = false,
 } = {}) {
   const marker = doc?.getElementById?.("babyz-start");
   if (!marker) return null;
@@ -283,7 +288,7 @@ export function mountBabyzStartPage(doc, {
   if (desktop && doc.documentElement?.dataset) {
     doc.documentElement.dataset.reframedDesktop = "true";
   }
-  const autoStart = desktop || continuing;
+  const autoStart = Boolean(requestedAutoStart || desktop || continuing);
 
   const protocol = doc.location?.protocol ?? "";
   const hosted = protocol === "http:" || protocol === "https:";
@@ -317,11 +322,34 @@ export function mountBabyzStartPage(doc, {
     startKeeper = null;
   };
 
+  const selectedLoadingPicture = hosted ? readSelectedLoadingScreen(storage, BABYZ_LOADING_PICTURE_KEY) : null;
+  const customLoading = selectedLoadingPicture && indexedDB
+    ? {
+        game: "babyz",
+        name: selectedLoadingPicture,
+        async loadBytes(name) {
+          const store = await babyzTextureStore({indexedDB, ...(loadShared ? {load: loadShared} : {})}).open({create: false});
+          if (!store) return null;
+          try {
+            const file = await store.read(LOADING_SCREEN_FOLDER + "\\" + name.toLowerCase());
+            return file?.bytes ?? null;
+          } finally {
+            store.close();
+          }
+        },
+      }
+    : null;
+
   const frame = createBrowserGameFrame(doc, {
     t: startText,
     gameLabel: "Babyz Reframed",
     icon,
+    fill: true,
     loadingPicture: hosted ? "/babyz/loading.jxl" : null,
+    loadingTips: BABYZ_LOADING_TIPS,
+    loadingTipStorage: storage,
+    loadingTipKey: "babyz:splash-tip-index",
+    customLoading,
     loadPictureKeeper: hosted
       ? async () => {
           if (continuing || phase === "playing") {
@@ -726,5 +754,5 @@ export function mountBabyzStartPage(doc, {
 }
 
 if (typeof document !== "undefined" && document.getElementById("babyz-start")) {
-  mountBabyzStartPage(document);
+  mountBabyzStartPage(document, {autoStart: true});
 }

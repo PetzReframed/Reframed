@@ -22,14 +22,15 @@ import {BABYZ_SKIN_BYTES, BABYZ_SKINZ_FOLDER, BUNDLED_CASE_SKINS, babyzCaseSkinS
   prepareSkinUpload, readBundledCaseSkinBmp, readSelectedCaseSkin, writeSelectedCaseSkin} from "./case-skins.mjs";
 import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, galleryBitmapName, loadShared} from "./photos.mjs";
 import {addRecord, readRecordLibrary, RECORDS_KEY, removeRecord} from "./record-library.mjs";
-import {BABYZ_PALETTES_FOLDER, BABYZ_TEXTURES_FOLDER, babySaveTextureStems, babyzTextureStore, checkTextureBitmap,
-  textureStem} from "./textures.mjs";
+import {BABYZ_PALETTES_FOLDER, BABYZ_SPLASH_BYTES, BABYZ_SPLASH_FOLDER, BABYZ_TEXTURES_FOLDER,
+  babySaveTextureStems, babyzTextureStore, checkTextureBitmap, textureStem} from "./textures.mjs";
 import {compileReframedBabyToBinary, isReframedBabySaveBytes} from "./reframed-baby-save.mjs";
 
 const IDS = Object.freeze({open: "babyz-local-files-open", layer: "babyz-local-files", palette: "babyz-photo-palette",
   book: "babyz-book-open", photos: "babyz-photos-open"});
 const PHOTOS = "photos", BOOKS = "books", BABIES = "babies", GRANDMA = "grandma", RECORDS = "records";
 const TEXTURES = BABYZ_TEXTURES_FOLDER, PALETTES = BABYZ_PALETTES_FOLDER, SKINZ = BABYZ_SKINZ_FOLDER;
+const SPLASH = BABYZ_SPLASH_FOLDER;
 const KIND = "The Picture Gallery takes Windows bitmaps (.bmp), and the Baby Book its .babybook files.";
 const NO_BOOK = "This page has no Baby Book.";
 const FULL = `The Picture Gallery already keeps ${BABYZ_PHOTO_LIMIT} photos, all it can. Delete one there first.`;
@@ -43,7 +44,8 @@ const lower = name => name.toLowerCase();
 // The sentence of a refusal: local-files-plan.mjs's own, the window's for a file too large or gone, or the message.
 function refusal(error, t) {
   if (error instanceof BabyzFileError) return error.message;
-  if (error?.name === "LocalFileError" && (error.code === "too-large" || error.code === "missing")) {
+  if (error?.name === "LocalFileError" &&
+      ["too-large", "missing", "empty", "original-name", "png-unreadable", "splash-size", "splash-format"].includes(error.code)) {
     return t("localFiles.refused." + error.code, {detail: error.detail});
   }
   return String(error?.message ?? error);
@@ -102,7 +104,9 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
   const textureStore = hasTextures ? babyzTextureStore({indexedDB, load}) : null;
   const hasSkins = Boolean(skins && indexedDB);
   const skinStore = hasSkins ? babyzCaseSkinStore({indexedDB, load}) : null;
-  let openColorPicker = null, panelI18n = null;
+  const hasSplash = Boolean((skins || textures || house) && indexedDB);
+  const splashStore = hasSplash ? (textureStore ?? babyzTextureStore({indexedDB, load})) : null;
+  let openColorPicker = null, panelI18n = null, loadingMod = null;
   function notifySkinsChanged() {
     if (!hasSkins) return;
     onSkinsChanged?.(readSelectedCaseSkin(storage));
@@ -172,9 +176,16 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     p.textures = [];
     p.palettes = [];
     p.skins = [];
-    let group, folders, paletteModPromise = null;
+    p.splashes = [];
+    let group, folders, paletteModPromise = null, loadingModPromise = null;
     const getPaletteMod = () => paletteModPromise ??= load("browser-palette-file.js").catch(error => {
       paletteModPromise = null;
+      throw error;
+    });
+    const getLoadingMod = () => loadingModPromise ??= (loadingMod
+      ? Promise.resolve(loadingMod)
+      : load("browser-loading-picture.js").then(mod => (loadingMod = mod))).catch(error => {
+      loadingModPromise = null;
       throw error;
     });
     // In a folder upload a book and its bitmaps, or custom textures and a .baby save, may arrive in separate
@@ -252,16 +263,23 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           return {name, pages: null};
         }
       });
-      if (textureStore) {
+      if (textureStore || splashStore) {
         let store = null;
         try {
-          store = await textureStore.open({create: false});
+          store = await (textureStore ?? splashStore).open({create: false});
           const rows = store ? await store.list() : [];
-          p.textures = rows.filter(row => row.folder === TEXTURES);
-          p.palettes = rows.filter(row => row.folder === PALETTES);
+          if (textureStore) {
+            p.textures = rows.filter(row => row.folder === TEXTURES);
+            p.palettes = rows.filter(row => row.folder === PALETTES);
+          }
+          if (splashStore) {
+            await getLoadingMod();
+            p.splashes = rows.filter(row => row.folder === SPLASH);
+          }
         } catch (error) {
           p.textures = [];
           p.palettes = [];
+          p.splashes = [];
           message("Cannot open Textures. " + error.message);
         } finally {
           store?.close();
@@ -277,6 +295,32 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       }
     }
     function entries(folder) {
+      if (folder === SPLASH) {
+        const selected = (loadingMod?.readSelectedLoadingScreen?.(storage, loadingMod.BABYZ_LOADING_PICTURE_KEY) ?? "").toLowerCase();
+        const own = p.splashes.map(item => ({
+          id: "splash:" + item.key,
+          key: item.key,
+          name: item.name,
+          size: item.size,
+          splash: item,
+          status: "own",
+          waiting: false,
+          current: Boolean(selected) && item.name.toLowerCase() === selected,
+        }));
+        const hasCustomCurrent = own.some(item => item.current);
+        const builtIn = {
+          id: "bundled-splash:default",
+          key: "default:splash",
+          name: loadingMod?.LOADING_SCREEN_DEFAULT_NAME ?? "Default.bmp",
+          size: 0,
+          defaultSplash: true,
+          status: "original",
+          fixed: true,
+          waiting: false,
+          current: !hasCustomCurrent,
+        };
+        return [...own, builtIn];
+      }
       if (folder === SKINZ) {
         const selected = readSelectedCaseSkin(storage).toLowerCase();
         const bundledAvailable = Boolean(doc.getElementById("babyz-petz-case")?.textContent);
@@ -332,7 +376,10 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       return p.photos.map(item => ({id: "photo:" + item.key, key: item.key, name: item.name, size: item.size ?? 0, item,
         status: shown.has(item.key + " " + item.id) ? "book" : "gallery", waiting: false, current: false}));
     }
-    const texts = entry => (entry.skin || entry.bundledSkin)
+    const texts = entry => (entry.splash || entry.defaultSplash)
+      ? [entry.name, t("localFiles.type.splash"), entry.size ? size(entry.size) : "",
+        entry.defaultSplash ? t("localFiles.status.original") : t("localFiles.status.own")]
+      : (entry.skin || entry.bundledSkin)
       ? [entry.name, t("localFiles.type.skinz"), size(entry.size),
         entry.bundledSkin ? t("localFiles.status.original") : t("localFiles.status.own")]
       : entry.palette ? [entry.name, t("localFiles.type.palettes"), size(entry.size), "Babyz"]
@@ -438,6 +485,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           textures: new Map(),
           palettes: new Map(),
           skins: new Map(),
+          splashes: new Map(),
           books: [],
           conflicts,
         });
@@ -481,6 +529,20 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           }
         }
         given.books.push({file: file.name, name, pages, pix, archive, mixed: group.mixed, separateBooks: group.separateBooks});
+        return;
+      }
+      if (hasSplash && targetFolder === SPLASH && !group.hasBooks) {
+        const mod = await getLoadingMod();
+        const prepared = await mod.prepareLoadingScreenUpload(file.name, bytes);
+        photoName(prepared.name);
+        const key = lower(prepared.name);
+        if (given.splashes.has(key)) {
+          const previous = given.splashes.get(key);
+          if (previous && same(previous.bytes, prepared.bytes)) return;
+          given.splashes.set(key, null);
+          throw new BabyzFileError("duplicate", "Two different loading screens have this name. Upload them separately.");
+        }
+        given.splashes.set(key, prepared);
         return;
       }
       if (hasSkins && targetFolder === SKINZ && !group.hasBooks) {
@@ -531,6 +593,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         (house ? "Choose a .baby or .babyz.json file. " : "") + KIND +
         (hasTextures ? " Textures takes .bmp files, and Palettes takes .palette.json, .bmp or .act files." : "") +
         (hasSkins ? " Open Skinz to add an 800 × 600 .bmp or .png Case skin." : "") +
+        (hasSplash ? " Open Loading Screen to add a .bmp, .png or .jxl loading picture." : "") +
         (records ? " Records takes MIDI files (.mid or .midi)." : ""));
       photoName(file.name);
       if (hasTextures && targetFolder === TEXTURES && !group.hasBooks) {
@@ -747,6 +810,66 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       }
       if (changed) notifySkinsChanged();
     }
+    async function addSplashes(splashesMap, conflicts, selectFolder = true) {
+      if (!splashStore || !splashesMap?.size) return;
+      const mod = await getLoadingMod();
+      let store = await splashStore.open({create: false});
+      try {
+        const existingByKey = new Map(
+          (store ? await store.list() : [])
+            .filter(row => row.folder === SPLASH)
+            .map(row => [row.key, row]),
+        );
+        for (const [key, item] of splashesMap) {
+          if (!item) continue;
+          try {
+            const storeKey = SPLASH + "\\" + key;
+            const existing = existingByKey.get(storeKey);
+            if (existing && store) {
+              const current = await store.read(existing.key);
+              if (current && same(current.bytes, item.bytes)) {
+                mod.writeSelectedLoadingScreen(storage, mod.BABYZ_LOADING_PICTURE_KEY, existing.name);
+                await mod.cacheCustomLoadingScreen(doc.defaultView ?? globalThis, "babyz", existing.name, item.bytes);
+                result("kept", item.name, `${item.name}: Loading Screen already keeps this picture.`, {folder: SPLASH});
+                continue;
+              }
+              conflicts.push({
+                found: {kind: "splash", name: item.name, bytes: item.bytes, converted: item.converted, item: existing},
+                key: existing.key,
+                mine: true,
+                game: false,
+              });
+              continue;
+            }
+            if (!store) store = await splashStore.open({create: true});
+            const now = Math.trunc(Date.now() / 1000);
+            const kept = await store.put({
+              folder: SPLASH,
+              name: item.name,
+              bytes: item.bytes,
+              stat: {mtime: now, ctime: now},
+            });
+            existingByKey.set(kept.key, kept);
+            mod.writeSelectedLoadingScreen(storage, mod.BABYZ_LOADING_PICTURE_KEY, kept.name);
+            await mod.cacheCustomLoadingScreen(doc.defaultView ?? globalThis, "babyz", kept.name, item.bytes);
+            const note = (item.converted ? t("localFiles.note.convertedSplash") : "") + t("localFiles.note.splashReady");
+            result("added", kept.name, t("localFiles.result.added", {
+              name: kept.name,
+              folder: t("localFiles.folder." + SPLASH),
+              note,
+            }), {folder: SPLASH, ready: true});
+            if (selectFolder) {
+              p.folder = SPLASH;
+              p.chosen = "splash:" + kept.key;
+            }
+          } catch (error) {
+            refusedLine(item.name, error);
+          }
+        }
+      } finally {
+        store?.close();
+      }
+    }
     const protectedPhoto = item => item.favorite || item.label || snapshotInUse(storage, item);
     // The bitmaps that no book of the upload names are photos of their own; then the books.
     async function addPhotos(bitmaps, named, conflicts, reserved) {
@@ -797,10 +920,11 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     async function addEnd() {
       const {batch, sources, reserved, left, textureStems: groupTextureStems, hasBabies} = group;
       group = null;
-      for (const {textures: directTextures, palettes: directPalettes, skins: directSkins, conflicts} of sources.values()) {
+      for (const {textures: directTextures, palettes: directPalettes, skins: directSkins, splashes: directSplashes, conflicts} of sources.values()) {
         if (directTextures?.size) await addTextures(directTextures, conflicts, !hasBabies);
         if (directPalettes?.size) await addPalettes(directPalettes, conflicts, !hasBabies);
         if (directSkins?.size) await addSkins(directSkins, conflicts, !hasBabies);
+        if (directSplashes?.size) await addSplashes(directSplashes, conflicts, !hasBabies);
       }
       const deferForBabies = Boolean(hasTextures && batch?.babies.length);
       if (deferForBabies) {
@@ -860,6 +984,35 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     // and a texture that of the stored texture bitmap.
     async function keep(found) {
       if (found.kind === "book") return keepUploadedBook(found);
+      if (found.kind === "splash") {
+        const mod = await getLoadingMod();
+        const store = await splashStore.open({create: true});
+        let kept;
+        try {
+          const current = await store.read(found.item.key);
+          if (!current || current.id !== found.item.id) {
+            throw new BabyzFileError("changed", "The loading screen changed in another tab. Upload the file again.");
+          }
+          const now = Math.trunc(Date.now() / 1000);
+          kept = await store.put({
+            folder: SPLASH,
+            name: found.item.name,
+            bytes: found.bytes,
+            stat: {mtime: now, ctime: current.stat.ctime},
+            replace: true,
+          });
+        } finally {
+          store.close();
+        }
+        mod.writeSelectedLoadingScreen(storage, mod.BABYZ_LOADING_PICTURE_KEY, kept.name);
+        await mod.cacheCustomLoadingScreen(doc.defaultView ?? globalThis, "babyz", kept.name, found.bytes);
+        const note = (found.converted ? t("localFiles.note.convertedSplash") : "") + t("localFiles.note.splashReady");
+        result("replaced", found.name, t("localFiles.result.replaced", {name: found.name,
+          folder: t("localFiles.folder." + SPLASH), note}), {folder: SPLASH, ready: true});
+        p.folder = SPLASH;
+        p.chosen = "splash:" + kept.key;
+        return;
+      }
       if (found.kind === "skin") {
         const store = await skinStore.open({create: true});
         let kept;
@@ -957,15 +1110,32 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       const texNames = conflicts.filter(({found}) => found.kind === "texture").map(({found}) => found.name);
       const palNames = conflicts.filter(({found}) => found.kind === "palette").map(({found}) => found.name);
       const skinNames = conflicts.filter(({found}) => found.kind === "skin").map(({found}) => found.name);
+      const splashNames = conflicts.filter(({found}) => found.kind === "splash").map(({found}) => found.name);
       return [
         photos.length ? `The Picture Gallery already keeps another photo named ${i18n.list(photos)}. Replace it with the file?` : "",
         kept.length ? `There is already a Baby Book for ${i18n.list(kept)}. Replace its pages with the file's?` : "",
         texNames.length ? `Textures already keeps another bitmap named ${i18n.list(texNames)}. Replace it with the file?` : "",
         palNames.length ? `Palettes already keeps another palette named ${i18n.list(palNames)}. Replace it with the file?` : "",
         skinNames.length ? `Skinz already keeps another Case skin named ${i18n.list(skinNames)}. Replace it with the file?` : "",
+        splashNames.length ? `Loading Screen already keeps another picture named ${i18n.list(splashNames)}. Replace it with the file?` : "",
       ].filter(Boolean).join("\n");
     }
     async function read(entry) {
+      if (entry.defaultSplash) {
+        const mod = await getLoadingMod();
+        const bytes = await mod.readBundledLoadingScreenBmp("/babyz/loading.jxl", {view: doc.defaultView ?? globalThis});
+        return {name: mod.LOADING_SCREEN_DEFAULT_NAME, bytes};
+      }
+      if (entry.splash) {
+        const store = await splashStore.open({create: false});
+        try {
+          const file = store && await store.read(entry.splash.key);
+          if (!file) throw new BabyzFileError("missing", "That loading screen is no longer kept in this browser.");
+          return {name: file.name, bytes: file.bytes};
+        } finally {
+          store?.close();
+        }
+      }
       if (entry.bundledSkin) {
         const bytes = await readBundledCaseSkinBmp(doc, entry.bundledSkin.id, {load});
         return {name: entry.bundledSkin.name, bytes};
@@ -1032,6 +1202,37 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       render();
       return true;
     }
+    async function selectSplash(entry) {
+      if (!entry || p.folder !== SPLASH || (!entry.splash && !entry.defaultSplash)) return false;
+      if (entry.current) {
+        message(t("localFiles.splashKeep"));
+        return true;
+      }
+      const mod = await getLoadingMod();
+      if (entry.defaultSplash) {
+        mod.writeSelectedLoadingScreen(storage, mod.BABYZ_LOADING_PICTURE_KEY, null);
+        await mod.clearCustomLoadingScreenCache(doc.defaultView ?? globalThis, "babyz");
+        message(t("localFiles.done.splashDefault"));
+        render();
+        return true;
+      }
+      const store = await splashStore.open({create: false});
+      let file = null;
+      try {
+        file = store && await store.read(entry.splash.key);
+      } finally {
+        store?.close();
+      }
+      if (!file) {
+        message(t("localFiles.refused.missing"));
+        return true;
+      }
+      mod.writeSelectedLoadingScreen(storage, mod.BABYZ_LOADING_PICTURE_KEY, file.name);
+      await mod.cacheCustomLoadingScreen(doc.defaultView ?? globalThis, "babyz", file.name, file.bytes);
+      message(t("localFiles.done.splashUsed", {name: file.name}));
+      render();
+      return true;
+    }
     return {entries, texts, addFile, addEnd, keep, replaceQuestion, read, refresh,
       prepareFolders: rows => {
         const pix = books && babyPixFolders(rows);
@@ -1045,21 +1246,29 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       },
       count: folder => folder.id === PHOTOS ? p.photos.length : folder.id === BOOKS ? p.books.length :
         folder.id === TEXTURES ? p.textures.length : folder.id === PALETTES ? p.palettes.length :
-        folder.id === SKINZ ? p.skins.length : entries(folder.id).length,
-      check: entry => p.folder === SKINZ && (entry.skin || entry.bundledSkin) ? entry.current === true : null,
+        folder.id === SKINZ ? p.skins.length : folder.id === SPLASH ? p.splashes.length : entries(folder.id).length,
+      check: entry => p.folder === SKINZ && (entry.skin || entry.bundledSkin) ? entry.current === true
+        : p.folder === SPLASH && (entry.splash || entry.defaultSplash) ? entry.current === true
+        : null,
       pressed: (entry, {boxed, twice}) => {
         if (p.folder === SKINZ && (boxed || twice)) {
           p.clicked = null;
           selectSkin(entry);
+        } else if (p.folder === SPLASH && (boxed || twice)) {
+          p.clicked = null;
+          void selectSplash(entry);
         }
       },
-      space: entry => selectSkin(entry),
+      space: entry => p.folder === SPLASH ? (void selectSplash(entry), true) : selectSkin(entry),
       statusColumn: folder => folder === BOOKS ? "babyz.localFiles.column.pages"
-        : folder === SKINZ ? "localFiles.column.status" : "localFiles.column.where",
+        : (folder === SKINZ || folder === SPLASH) ? "localFiles.column.status" : "localFiles.column.where",
       renames: () => false,
       deletes: folder => folder === RECORDS || (hasTextures && (folder === TEXTURES || folder === PALETTES)) ||
-        (hasSkins && folder === SKINZ),
-      deleteQuestion: ({entry}) => entry.skin
+        (hasSkins && folder === SKINZ) || (hasSplash && folder === SPLASH),
+      deleteQuestion: ({entry}) => entry.splash
+        ? "Delete " + entry.name + " from Loading Screen?" +
+          (entry.current ? " The built-in loading screen will return." : "")
+        : entry.skin
         ? "Delete " + entry.name + " from Skinz?" +
           (entry.current ? " The Carrying Case will return to Default.bmp." : "")
         : entry.palette
@@ -1068,6 +1277,21 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
             ? "Delete " + entry.name + " from Textures? Babies that use this texture will draw without it."
             : "Delete " + entry.name + " and remove its records from the house?",
       async remove({entry}) {
+        if (entry.splash) {
+          const mod = await getLoadingMod();
+          const store = await splashStore.open({create: false});
+          try {
+            if (!store) throw new BabyzFileError("missing", "That loading screen was already removed.");
+            await store.remove(entry.splash.key, entry.splash.id);
+          } finally {
+            store?.close();
+          }
+          if ((mod.readSelectedLoadingScreen(storage, mod.BABYZ_LOADING_PICTURE_KEY) ?? "").toLowerCase() === entry.name.toLowerCase()) {
+            mod.writeSelectedLoadingScreen(storage, mod.BABYZ_LOADING_PICTURE_KEY, null);
+            await mod.clearCustomLoadingScreenCache(doc.defaultView ?? globalThis, "babyz");
+          }
+          return entry.name + " was removed from Loading Screen.";
+        }
         if (entry.skin) {
           const store = await skinStore.open({create: false});
           try {
@@ -1110,7 +1334,15 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       },
       keyRefused(entry, key) {
         if (key === "Enter" && entry.key) return false;
-        if ((entry.record || entry.texture || entry.palette || entry.skin) && key === "Delete") return false;
+        if ((entry.record || entry.texture || entry.palette || entry.skin || entry.splash) && key === "Delete") return false;
+        if (entry.defaultSplash) {
+          message(t("localFiles.readonlySplash"));
+          return true;
+        }
+        if (entry.splash) {
+          message("To rename a loading screen, download it, change the filename and upload it again.");
+          return true;
+        }
         if (entry.bundledSkin) {
           message(key === "Enter"
             ? "Start the house to download a built-in Case skin."
@@ -1199,8 +1431,10 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       load("browser-i18n.js"),
       load("browser-file-manager-folders.js"),
       hasSkins ? load("browser-case-color-picker.js") : Promise.resolve(null),
+      hasSplash ? load("browser-loading-picture.js").catch(() => null) : Promise.resolve(null),
     ]).then(
-      ([{createLocalFilesWindow}, {createBrowserI18n}, {createFileManagerFolders}, colorPickerMod]) => {
+      ([{createLocalFilesWindow}, {createBrowserI18n}, {createFileManagerFolders}, colorPickerMod, loadedPictureMod]) => {
+        if (loadedPictureMod) loadingMod = loadedPictureMod;
         openColorPicker = colorPickerMod?.openCaseTextColorPicker ?? null;
         const baseI18n = createBrowserI18n();
         const i18n = {
@@ -1220,9 +1454,10 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
             {id: PHOTOS, accepts: true}, ...books ? [{id: BOOKS, accepts: true}] : [],
             ...records ? [{id: RECORDS, accepts: true}] : [],
             ...hasTextures ? [{id: TEXTURES, accepts: true}, {id: PALETTES, accepts: true}] : [],
-            ...hasSkins ? [{id: SKINZ, accepts: true}] : []],
+            ...hasSkins ? [{id: SKINZ, accepts: true}] : [],
+            ...hasSplash ? [{id: SPLASH, accepts: true}] : []],
           folderActions,
-          bounds: {fileBytes: hasSkins ? Math.max(PHOTO_BYTES, BABYZ_SKIN_BYTES) : PHOTO_BYTES, nameLength: PHOTO_NAME_LIMIT},
+          bounds: {fileBytes: (hasSkins || hasSplash) ? Math.max(PHOTO_BYTES, BABYZ_SKIN_BYTES, BABYZ_SPLASH_BYTES) : PHOTO_BYTES, nameLength: PHOTO_NAME_LIMIT},
           openStore: async () => ({close() {}}),
           download: ({name, bytes}) => download(new File([bytes], name)), reload: false, refusal, session,
           introKey: house ? "babyz.localFiles.houseIntro" : "babyz.localFiles.intro", i18n});

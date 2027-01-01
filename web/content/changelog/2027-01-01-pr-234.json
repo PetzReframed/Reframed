@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Petz Reframed, Oddballz Reframed, and Babyz Reframed now open in a full-window loading screen and start loading automatically without needing to press the loading logo first."
+    },
+    {
+      "type": "tweak",
+      "message": "Replaced technical startup messages on the splash loading bar with original game tips from Petz 5, Oddballz, and Babyz."
+    },
+    {
+      "type": "add",
+      "message": "Added a Loading Screen folder to File > File Manager across Petz Reframed, Oddballz Reframed, and Babyz Reframed so you can upload and select a custom startup logo (.bmp, .png, or .jxl), download Default.bmp as a template, and carry custom logos in backups."
+    }
+  ]
+}
