@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Fixed custom Petz 4 and Petz 5 .toy loading so starter 3D templates (Milk Bottle, Bone, Stick and Tug Toy) render their custom 3D models instead of the stock shape, custom toys with embedded BMP textures, extended LNZ rules, Marble Vase filmstrips or renamed pillow exports load cleanly, and custom Xmas Light Box and Xmas Ornament Box dispensers spawn their own decorations."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed custom palette drawing so black outlines and pupils at color 244 no longer read Windows system slot 247, and added Keep Original Outline And System Colors On Items in Options > Hex Options (plus Keep Original Outlines per toy or garment in File > File Manager) to preserve outlines, pupils, highlights and system colors on over-colored item palettes."
+    }
+  ]
+}
