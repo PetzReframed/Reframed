@@ -1,6 +1,7 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 mod updates;
 mod asset_editor;
+mod mcp_work_folder;
 mod dialog;
 mod update_settings;
 mod resources;
@@ -73,6 +74,31 @@ fn server_headers_set_json_module_and_flac_content_types() {
         server_headers(&mut response, path);
         assert_eq!(response.headers().get(header::CONTENT_TYPE).unwrap(), expected, "{path}");
     }
+}
+
+fn same_origin_blob_url(uri: &str, origin: &str) -> bool {
+    uri.strip_prefix("blob:")
+        .and_then(|rest| rest.strip_prefix(origin))
+        .is_some_and(|tail| tail.starts_with('/'))
+}
+
+fn allow_webview_download(uri: &str, origin: &str) -> bool {
+    same_origin_blob_url(uri, origin)
+        || uri
+            .strip_prefix(origin)
+            .is_some_and(|tail| tail.starts_with('/'))
+}
+
+#[test]
+fn webview_download_filter_allows_same_origin_http_and_blob_urls_only() {
+    let origin = "http://127.0.0.1:47551";
+    assert!(same_origin_blob_url("blob:http://127.0.0.1:47551/3f2a-99", origin));
+    assert!(!same_origin_blob_url("blob:http://127.0.0.1:475510/3f2a-99", origin));
+    assert!(!same_origin_blob_url("blob:https://example.org/3f2a-99", origin));
+    assert!(allow_webview_download("blob:http://127.0.0.1:47551/3f2a-99", origin));
+    assert!(allow_webview_download("http://127.0.0.1:47551/export.zip", origin));
+    assert!(!allow_webview_download("http://127.0.0.1:47552/export.zip", origin));
+    assert!(!allow_webview_download("https://example.org/export.zip", origin));
 }
 
 fn server_headers(response: &mut Response, path: &str) {
@@ -186,11 +212,11 @@ fn main() {
                 (StatusCode::NO_CONTENT, String::new())
             }));
         }
+        let scratch = if let Some(profile) = &probe_profile { Some(profile.join("test-resources")) }
+            else if smoke { Some(app.path().app_cache_dir()?.join("installer-smoke")) } else { None };
         let routes = if game == "babyz" {
             routes
         } else {
-            let scratch = if let Some(profile) = &probe_profile { Some(profile.join("test-resources")) }
-                else if smoke { Some(app.path().app_cache_dir()?.join("installer-smoke")) } else { None };
             resources::serve(routes, app.handle(), game, &origin, scratch.as_deref())?
         };
         let update_path = app.path().app_config_dir()?.join("update-settings.json");
@@ -198,7 +224,19 @@ fn main() {
         let editor_enabled = game == "petz" && !overlay_smoke && !saver_probe;
         #[cfg(windows)]
         let editor_enabled = editor_enabled && saver.is_none();
-        let routes = if editor_enabled { asset_editor::serve(routes, &origin) } else { routes };
+        let routes = if editor_enabled {
+            let (mcp_settings_path, default_mcp_work) = if let Some(scratch_dir) = &scratch {
+                let default_work = mcp_work_folder::resolve_default_work_folder(scratch_dir, scratch_dir)?;
+                (scratch_dir.join("mcp-settings.json"), default_work)
+            } else {
+                let install_dir = resources::install_base(app.handle())?;
+                let fallback_dir = app.path().app_local_data_dir()?;
+                let default_work = mcp_work_folder::resolve_default_work_folder(&install_dir, &fallback_dir)?;
+                (app.path().app_config_dir()?.join("mcp-settings.json"), default_work)
+            };
+            let routes = asset_editor::serve(routes, &origin);
+            mcp_work_folder::serve(routes, app.handle().clone(), &origin, mcp_settings_path, default_mcp_work)
+        } else { routes };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
         // Send report goes to the server chosen in Online Options in Petz and Oddballz.
         let routes = if !smoke && game != "babyz" { reports::serve(routes, &origin) } else { routes };
@@ -258,11 +296,19 @@ fn main() {
         let previous_fullscreen = std::sync::Arc::new(std::sync::Mutex::new(None));
         #[cfg(target_os = "macos")]
         let mac_overlay = previous_fullscreen.clone();
+        let nav_origin = origin.clone();
+        let download_origin = origin.clone();
         let url = if overlay_smoke { format!("{origin}/__desktop_overlay_smoke") } else { origin.clone() }.parse()?;
         let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
             .initialization_script("window.__REFRAMED_DESKTOP__ = true; window.addEventListener('contextmenu', event => event.preventDefault(), true);")
             .incognito(smoke && probe_profile.is_none())
+            .on_download(move |_webview, event| match event {
+                tauri::webview::DownloadEvent::Requested { url, .. } => {
+                    allow_webview_download(url.as_str(), &download_origin)
+                }
+                _ => true,
+            })
             .on_navigation(move |url| {
                 // External project links shown in the Web menus and Babyz on the Web.
                 if matches!(url.as_str(),
@@ -275,6 +321,9 @@ fn main() {
                         eprintln!("Could not open the Web link in the system browser: {error}");
                     }
                     return false;
+                }
+                if same_origin_blob_url(url.as_str(), &nav_origin) {
+                    return true;
                 }
                 if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.port() != Some(port) {
                     return false;

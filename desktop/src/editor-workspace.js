@@ -6,7 +6,10 @@ import {checkPose,poseFields} from './editor-pose.js';
 import {playClip} from './editor-playback.js';
 import {legacyOriginal,matchLegacyTemplate,verifyLegacyTemplate} from './editor-legacy.js';
 import {checkLocalFile,editorFileCategory,identifyLocalFile,loadLocalBreedTools,localFileFolder,localFileName,localFileNeedsBreedTools,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
-import {CUSTOM_BREED_LIMITS,CustomBreedError,inspectCustomBreedFile,isReframedBreedBytes,readItemModule} from '../../web/petz/custom-breed-file.js';
+import {CUSTOM_BREED_LIMITS,CustomBreedError,inspectCustomBreedFile,isReframedBreedBytes,readBreedModule,readItemModule} from '../../web/petz/custom-breed-file.js';
+import {readSavedPetSections} from '../../web/petz/browser-export-target.js';
+import {inspectLnzFields} from '../../web/petz/editor/lnz-fields.js';
+import {decodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {createSoundTools} from './editor-sounds.js';
@@ -23,7 +26,7 @@ import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {isReframedPetSaveBytes} from '../../web/petz/reframed-pet-save.js';
 import {compileReframedPlaysceneToEnv,isReframedPlaysceneBytes} from '../../web/petz/reframed-playscene-format.js';
 import {isReframedVoiceBytes} from '../../web/petz/reframed-voice-format.js';
-import {isReframedPaletteJsonBytes,readPaletteFile} from '../../web/shared/browser-palette-file.js';
+import {isReframedPaletteJsonBytes,paletteFileName,readPaletteFile} from '../../web/shared/browser-palette-file.js';
 
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
 const assetId={type:'string',pattern:'^draft-[0-9]+$'};
@@ -31,7 +34,7 @@ const recycleId={type:'string',minLength:1,maxLength:64};
 const sessionId={type:'string',minLength:1,maxLength:64};
 const targetSessionId={...sessionId,description:'Optional workbench session ID from editor_target or list_sessions. Targets that session (switching to it if needed) instead of relying on whichever session is open in the UI.'};
 const sessionTitle={type:'string',minLength:1,maxLength:80};
-const globalTools=new Set(['pet_breeds','list_asset_templates']);
+const globalTools=new Set(['pet_breeds','list_asset_templates','list_work_files']);
 const untargetedTools=new Set([...globalTools,'editor_target','list_sessions','create_session','switch_session','rename_session','delete_session']);
 const paletteChoice={anyOf:[assetId,{const:'original'}]};
 const tool=(name,description,properties={},required=[])=>({
@@ -96,7 +99,7 @@ const penTools=[
   newSessionTitle:sessionTitle,
   switchTo:{type:'boolean'}
  }),
- tool('request_install','Select a verified draft for player review. Only the player can click Install. Review linked files separately. No files are written by this call.',{assetId},['assetId'])
+ tool('request_install','Select a verified draft for player review. Only the player can click Install, which installs the draft and any required linked files together. No files are written by this call.',{assetId},['assetId'])
 ];
 const text=value=>({type:'text',text:JSON.stringify(value)});
 const describe=({assetId,kind,name,bytes,templateId,transparentIndex,liveTrial,adjectives})=>({assetId,kind,name,size:bytes.length,templateId,transparentIndex,liveTrial,adjectives});
@@ -197,7 +200,7 @@ function checkTextureNames(files){
   throw Error('Each linked texture revision must have a distinct filename.');
 }
 
-export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle,recycleBin,sessions,onPenAction,fail}){
+export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle,recycleBin,sessions,workFolder=null,onPenAction,fail}){
  const drafts=new Map(),positions=new Map(),transfers=createTransfers(),discarding=new Set();
  const centeredPet={x:320,y:352,size:234};
  let target='reframed';
@@ -259,9 +262,123 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(asset.paletteDraft&&!ids.some(id=>get(id).kind==='palette'))support.add(asset.paletteDraft);
   if(asset.soundDraft&&!ids.some(id=>get(id).kind==='sound'))support.add(asset.soundDraft);
   for(const draft of [asset,toy,...[...support].map(id=>get(id))]){
+   if(draft?.paletteDraft&&!ids.some(id=>get(id).kind==='palette'))support.add(draft.paletteDraft);
    for(const id of Object.values(draft?.textureDrafts??{}))support.add(id);
   }
   const files=[...support].map(id=>get(id));
+  checkTextureNames(files);
+  return files;
+ }
+ function canonicalVoicePath(value){
+  return String(value).trim().replaceAll('/','\\').replace(/^\\?/,'\\').toLowerCase()
+   .replace(/^\\resource\\(cat|dog)z(?=\\|$)/,'\\ptzfiles\\$1');
+ }
+ function findUniqueDraft(predicate){
+  let found=null;
+  for(const candidate of drafts.values()){
+   if(candidate.previewOnly||discarding.has(candidate.assetId)||!predicate(candidate))continue;
+   if(found&&found!==candidate)return null;
+   found=candidate;
+  }
+  return found;
+ }
+ function inferredRefsFor(asset){
+  const extra=[];
+  if(!asset||asset.previewOnly)return extra;
+  if(asset.kind==='pet'){
+   let pet;
+   try{pet=inspectPetAppearance(asset.bytes);}catch{return extra;}
+   if(!asset.breedDraft){
+    const breed=findUniqueDraft(d=>!d.petz4&&breedKinds.includes(d.kind)&&(()=>{
+     try{
+      const info=inspectCustomBreedFile(d.name,d.bytes);
+      return info.species===pet.species&&info.breedName.toLowerCase()===pet.breedName.toLowerCase();
+     }catch{return false;}
+    })());
+    if(breed)extra.push(breed);
+   }
+   let rawPalette=null,rawVoice=null;
+   const texNames=new Set();
+   for(const stage of ['adult','juvenile']){
+    const {offset,byteLength}=pet.appearance[stage];
+    const lnz=inspectLnzFields(asset.bytes.subarray(offset,offset+byteLength));
+    for(const row of lnz.sections.get('texture list')??[]){
+     const file=row.text.split(/\s+/)[0]?.split(/[\\/]/).pop();
+     if(file)texNames.add(file.toLowerCase());
+    }
+    if(stage==='adult')rawPalette=lnz.sections.get('palette')?.[0]?.text?.trim()??null;
+    rawVoice??=lnz.sections.get('sounds')?.[0]?.text?.trim()??null;
+   }
+   if(!asset.paletteDraft&&rawPalette){
+    const pal=findUniqueDraft(d=>d.kind==='palette'&&paletteFileName(d.name).toLowerCase()===rawPalette.toLowerCase());
+    if(pal)extra.push(pal);
+   }
+   if(!asset.soundDraft&&rawVoice){
+    const wanted=canonicalVoicePath(rawVoice);
+    const snd=findUniqueDraft(d=>{
+     if(d.kind!=='sound')return false;
+     try{return readBrowserPetSoundFolder(d.bytes).list?.path===wanted;}catch{return false;}
+    });
+    if(snd)extra.push(snd);
+   }
+   try{
+    const {slots:[start]}=readSavedPetSections(asset.bytes),view=new DataView(asset.bytes.buffer,asset.bytes.byteOffset,asset.bytes.length);
+    const linkedClothes=new Set(Object.values(asset.clothingDrafts??{}).map(id=>drafts.get(id)?.name?.toLowerCase()).filter(Boolean));
+    for(let i=1;i<18;i++){
+     const at=start+196*i,path=asset.bytes.subarray(at+4,at+68),end=path.indexOf(0);
+     if(end<=0||!asset.bytes[at+68]||view.getInt32(at,true)!==i)continue;
+     const file=String.fromCharCode(...path.subarray(0,end)).split(/[\\/]/).pop();
+     if(!file||linkedClothes.has(file.toLowerCase()))continue;
+     const clo=findUniqueDraft(d=>!d.petz4&&d.kind==='clothes'&&d.name.toLowerCase()===file.toLowerCase());
+     if(clo)extra.push(clo);
+    }
+   }catch{}
+   const linkedTexNames=new Set(Object.values(asset.textureDrafts??{}).map(id=>drafts.get(id)?.name?.toLowerCase()).filter(Boolean));
+   for(const lower of texNames){
+    if(linkedTexNames.has(lower))continue;
+    const tex=findUniqueDraft(d=>d.kind==='texture'&&d.name.toLowerCase()===lower);
+    if(tex)extra.push(tex);
+   }
+  }else if(!asset.petz4&&moduleKind(asset.kind)){
+   try{
+    const resources=readBreedModule(asset.bytes).resources;
+    const embedded=new Set(resources.filter(r=>r.type==='BMP').map(r=>r.name.toUpperCase()+'.BMP'));
+    const linkedTexNames=new Set(Object.values(asset.textureDrafts??{}).map(id=>drafts.get(id)?.name?.toLowerCase()).filter(Boolean));
+    for(const row of resources){
+     if(row.type!=='LNZ'&&row.type!=='CLZ')continue;
+     const text=decodeLnzText(asset.bytes.subarray(row.offset,row.offset+row.size));
+     for(const match of text.matchAll(/^\s*(?:[^\s]*[\\/])?([a-z0-9_-]+\.bmp)[ \t]+[-+]?\d+(?=\s|$)/gim)){
+      const file=match[1];
+      if(embedded.has(file.toUpperCase())||linkedTexNames.has(file.toLowerCase()))continue;
+      const tex=findUniqueDraft(d=>d.kind==='texture'&&d.name.toLowerCase()===file.toLowerCase());
+      if(tex)extra.push(tex);
+     }
+     if(breedKinds.includes(asset.kind)){
+      const lnz=inspectLnzFields(asset.bytes.subarray(row.offset,row.offset+row.size));
+      const palName=lnz.sections.get('palette')?.[0]?.text?.trim();
+      if(palName){
+       const pal=findUniqueDraft(d=>d.kind==='palette'&&paletteFileName(d.name).toLowerCase()===palName.toLowerCase());
+       if(pal)extra.push(pal);
+      }
+     }
+    }
+   }catch{}
+  }
+  return extra;
+ }
+ function requiredSupportFor(items){
+  const roots=Array.isArray(items)?items:[items];
+  const rootSet=new Set(roots),collected=new Set(),queue=[...roots];
+  while(queue.length){
+   const current=queue.shift();
+   for(const dep of [...supportFor(current),...inferredRefsFor(current)]){
+    if(!rootSet.has(dep)&&!collected.has(dep)){
+     collected.add(dep);
+     queue.push(dep);
+    }
+   }
+  }
+  const files=[...collected];
   checkTextureNames(files);
   return files;
  }
@@ -571,7 +688,11 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   return {names,ids};
  }
- const context={...templates,application,stage,get,supportFor,usedIdentities,upload:transfers.upload,get target(){return target;}};
+ function readWorkFile(relativePath){
+  if(!workFolder)throw Error('MCP work folder is unavailable.');
+  return workFolder.read(relativePath);
+ }
+ const context={...templates,application,stage,get,supportFor,requiredSupportFor,usedIdentities,workFolder,readWorkFile,upload:transfers.upload,get target(){return target;}};
  const pet=createPetTools(context);
  const groups=[createPetTools,createAssetTools,createSoundTools,createExtraTools,createOutfitTools,createTraitTools].map(create=>({create,tools:create(context).tools}));
  const catalog=[tool('editor_target','Read the selected game and compatibility limits.'),...groups.flatMap(group=>group.tools),...portraitTools,...transferTools,...penTools];
@@ -621,7 +742,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
     checkNewItemIdentity(asset,originalBytes);
    }
   }
-  const file=await targetFile(asset,game),linked=supportFor(asset);
+  const file=await targetFile(asset,game),linked=requiredSupportFor([asset]);
   for(const item of linked){
    try{
     if(item.kind==='sound'&&game!=='reframed')retailVoiceEntries(item);
@@ -720,6 +841,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(prop.enum&&!prop.enum.includes(value))throw Error('Unsupported '+key+' for '+profile(target).game+'.');
    if(prop.type==='integer'&&(!Number.isSafeInteger(value)||value<prop.minimum||value>prop.maximum))throw Error('Out of range: '+key);
    if(prop.type==='string'&&typeof value!=='string')throw Error('Expected text for '+key+'.');
+   if(prop.type==='boolean'&&typeof value!=='boolean')throw Error('Expected a boolean for '+key+'.');
   }
   if(definition.properties.pose)checkPose(args);
   if(name==='editor_target'){
@@ -730,6 +852,16 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
     if(current){
      info.session=current;
      mcpSessionId=current.sessionId;
+    }
+   }
+   if(workFolder){
+    const folderInfo=await workFolder.info();
+    abortIfClosed(signal);
+    if(folderInfo){
+     info.workFolder=folderInfo.workFolder;
+     info.exportFolder=folderInfo.exportFolder;
+     info.defaultWorkFolder=folderInfo.defaultWorkFolder;
+     info.isDefaultWorkFolder=folderInfo.isDefault;
     }
    }
    return {content:[text(info)]};
@@ -994,7 +1126,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   return {content};
  }
- return {tools,invoke,get,drop,dropMany,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,snapshot,exportSession,loadSession,prepareMove,mergeMovedDrafts,completeMove,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
+ return {tools,invoke,get,drop,dropMany,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,requiredSupportFor,snapshot,exportSession,loadSession,prepareMove,mergeMovedDrafts,completeMove,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
   resetMcpSession(){mcpSessionId=null;},
   get accept(){return [...Object.keys(openTypes(target)),'.json','.zip','.act'].join(',');},
   async openFile(name,bytes,folder){
@@ -1072,7 +1204,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(selected!==target||epoch!==sessionEpoch)throw Error('The active session or game target changed. Open the file again.');
    return stage(asset);
   },
-  exportFile:id=>targetFile(get(id),target),exportBundle:id=>bundle({...context,target},[id]),importPet(name,bytes){
+  exportFile:id=>targetFile(get(id),target),exportBundle:(ids,options)=>bundle({...context,target},Array.isArray(ids)?ids:[ids],options),importPet(name,bytes){
   if(!/^[^\\/:*?"<>|\x00-\x1f]+\.pet$/i.test(name)&&!(isReframedPetSaveBytes(bytes)&&/^[^\\/:*?"<>|\x00-\x1f]+\.json$/i.test(name)))throw Error('Choose a Petz save.');
   // A browser download can have a suffix or a different name. Petz uses the
   // name in the save for both its roster and the Test Pen.
