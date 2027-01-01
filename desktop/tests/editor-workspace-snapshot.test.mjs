@@ -2,12 +2,18 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import test from 'node:test';
-import {playsceneWave} from '../../tests/petz/playscene-fixture.mjs';
+import {playsceneWave,fullEditorPlayscene} from '../../tests/petz/playscene-fixture.mjs';
 import {png,wav} from '../../tests/petz/local-files-fixture.mjs';
 import {makeHexedBreed} from '../../tests/petz/custom-breed-fixture.mjs';
-import {gameFile,gameFilesAvailable} from '../../tests/petz/game-files.mjs';
+import {gameFile,gameFiles,gameFilesAvailable} from '../../tests/petz/game-files.mjs';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
+import {compileReframedBreedToPe,decompilePeBreedToReframed,readItemModule} from '../../web/petz/custom-breed-file.js';
+import {compileReframedItemToPe,inspectItemFile,serializeReframedItem} from '../../web/petz/browser-item-file.js';
+import {decompilePetSaveToReframedBytes} from '../../web/petz/reframed-pet-save.js';
+import {writeReframedPaletteJson} from '../../web/shared/browser-palette-file.js';
+import {serializeReframedVoice} from '../../web/petz/reframed-voice-format.js';
+import {decompilePlaysceneToReframed} from '../../web/petz/reframed-playscene-format.js';
 import {createWorkspace} from '../src/editor-workspace.js';
 
 function editor(recycle){
@@ -282,10 +288,39 @@ test('Open File and import_asset normalize short-table BMPs, PNG Case skins, WAV
  await assert.rejects(workspace.openFile('Mint3.bmp',palBytes,'wallpapers'),/opaque indexed|128|256/);
 });
 
+test('Open File accepts modern Reframed pet, palette, voice and playscene files and rejects unsupported JSON',async()=>{
+ const {workspace}=editor();
+ for(const ext of ['.json','.zip','.act'])assert.ok(workspace.accept.split(',').includes(ext),ext);
+ const petJson=decompilePetSaveToReframedBytes(visitor());
+ const openedPet=await workspace.openFile('Guest.pet.json',petJson,'pet');
+ assert.equal(openedPet.kind,'pet');
+ const palJson=writeReframedPaletteJson(Array.from({length:256},(_,i)=>[i,i,i]),{name:'Slate'});
+ const openedPal=await workspace.openFile('Slate.palette.json',palJson,'palette');
+ assert.equal(openedPal.kind,'palette');
+ assert.equal(openedPal.name,'Slate.palette.json');
+ const openedAct=await workspace.openFile('Sunset.act',new Uint8Array(768),'palette');
+ assert.equal(openedAct.kind,'palette');
+ assert.equal(openedAct.name,'Sunset.palette.json');
+ const voiceZip=serializeReframedVoice({clips:[{name:'call.wav',bytes:playsceneWave()}],name:'Chorus',zip:true});
+ const openedVoice=await workspace.openFile('Chorus.voice.zip',voiceZip,'sound');
+ assert.equal(openedVoice.kind,'sound');
+ assert.equal(openedVoice.name,'Chorus.pzsound');
+ const sceneZip=decompilePlaysceneToReframed(fullEditorPlayscene());
+ const openedScene=await workspace.openFile('Garden.playscene.zip',sceneZip,'playscene');
+ assert.equal(openedScene.kind,'playscene');
+ assert.equal(openedScene.name,'Garden.env');
+ const savedSession=workspace.exportSession();
+ await workspace.loadSession(savedSession);
+ assert.equal(workspace.list().length,5);
+ workspace.setTarget('petz4');
+ await assert.rejects(workspace.openFile('Garden.playscene.zip',sceneZip),/supported/);
+ await assert.rejects(workspace.openFile('Other.json',new TextEncoder().encode('{"hello":1}')),/supported/);
+});
+
 test('Open File opens stock, renamed and cross-target breeds for preview when editable reopening does not apply',{skip:!gameFilesAvailable&&'needs imported game files'},async()=>{
  let picture,saved;
  const calico=gameFile('Resource/Catz/Calico.cat');
- const hexed=makeHexedBreed(calico,{parentName:'Calico',name:'PreviewCat',id:21045});
+ const hexed=makeHexedBreed(calico,{parentName:'Calico',name:'PreCat',id:21045});
  const workspace=createWorkspace({
   templates:{palette:async()=>new Uint8Array(1024),templates:async()=>[],template:async()=>{throw Error('unavailable');}},
   application:()=>null,pen:{place(_,image){picture=image;},clear(){}},trial:{stop(){}},
@@ -293,8 +328,8 @@ test('Open File opens stock, renamed and cross-target breeds for preview when ed
  });
  for(const [target,name,bytes,expectedName] of [
   ['reframed','Calico.cat',calico,'Calico.cat'],
-  ['reframed','Renamed.cat',hexed,'PreviewCat.cat'],
-  ['petz4','Renamed.cat',hexed,'PreviewCat.cat']
+  ['reframed','Renamed.cat',hexed,'PreCat.cat'],
+  ['petz4','Renamed.cat',hexed,'PreCat.cat']
  ]){
   workspace.setTarget(target);
   const opened=await workspace.openFile(name,bytes);
@@ -313,4 +348,136 @@ test('Open File opens stock, renamed and cross-target breeds for preview when ed
   assert.equal(workspace.get(recovered).previewOnly,true);
   workspace.drop(recovered);
  }
+});
+
+test('Open File and import_appearance reopen Reframed breed and item JSON, ZIP and compiled PE files',{skip:!gameFilesAvailable&&'needs imported game files'},async()=>{
+ const [persian,pig,sweater]=gameFiles('Resource/Catz/Persian.cat','Resource/Dogz/Pig.dog','Resource/Clothes/Black Sweater.clo');
+ const templates={
+  async templates(kind){
+   if(kind==='cat')return [{id:'Catz/Persian.cat',name:'Persian.cat'}];
+   if(kind==='pig')return [{id:'Dogz/Pig.dog',name:'Pig.pig'}];
+   if(kind==='clothes')return [{id:'Clothes/Black Sweater.clo',name:'Black Sweater.clo'}];
+   return [];
+  },
+  async template(_,id){
+   if(id==='Catz/Persian.cat')return persian.slice();
+   if(id==='Dogz/Pig.dog')return pig.slice();
+   if(id==='Clothes/Black Sweater.clo')return sweater.slice();
+   throw Error('Unknown template: '+id);
+  },
+  async palette(){return new Uint8Array(1024);}
+ };
+ const workspace=createWorkspace({
+  templates,application:()=>null,pen:{place(){},clear(){},image:()=>''},trial:{stop(){}},change(){}
+ });
+ const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ async function upload(bytes){
+  let uploadId;
+  for(let offset=0;offset<bytes.length;offset+=256*1024){
+   const data=Buffer.from(bytes.subarray(offset,offset+256*1024)).toString('base64');
+   ({uploadId}=await call('upload_chunk',{data,offset,...(uploadId?{uploadId}:{size:bytes.length})}));
+  }
+  return uploadId;
+ }
+ const createdBreed=await call('edit_asset',{
+  kind:'cat',templateId:'Catz/Persian.cat',breedName:'StarCat',breedId:25120,breedDisplayName:'Star Cat',
+  changes:[{resource:'PR',section:'ballz info',row:0,field:'color',value:45}]
+ });
+ const breedBytes=workspace.get(createdBreed.assetId).bytes;
+ const breedJson=decompilePeBreedToReframed(createdBreed.name,breedBytes,persian,{zip:false});
+ const breedZip=decompilePeBreedToReframed(createdBreed.name,breedBytes,persian,{zip:true});
+ const compiledBreed=compileReframedBreedToPe(breedJson,persian,{target:'petz5',fileName:'StarCat.cat'});
+ for(const [fileName,data] of [
+  ['StarCat.cat.json',breedJson],
+  ['RenamedCopy.breed.json',breedJson],
+  ['StarCat.cat.zip',breedZip],
+  ['StarCat.cat',compiledBreed]
+ ]){
+  const opened=await workspace.openFile(fileName,data,'cat');
+  const draft=workspace.get(opened.assetId);
+  assert.equal(draft.kind,'cat');
+  assert.equal(draft.name,'StarCat.cat');
+  assert.equal(draft.templateId,'Catz/Persian.cat');
+  assert.equal(draft.previewOnly,undefined);
+  assert.deepEqual(draft.bytes,breedBytes);
+  assert.ok(workspace.snapshot(opened.assetId));
+  await workspace.drop(opened.assetId);
+ }
+ for(const [fileName,data] of [['StarCat.cat.json',breedJson],['StarCat.cat.zip',breedZip],['StarCat.cat',compiledBreed]]){
+  const uploadId=await upload(data);
+  const imported=await call('import_appearance',{name:fileName,uploadId});
+  assert.equal(imported.name,'StarCat.cat');
+  assert.equal(imported.templateId,'Catz/Persian.cat');
+  assert.equal(workspace.get(imported.assetId).previewOnly,undefined);
+  await call('discard_upload',{uploadId});
+  await workspace.drop(imported.assetId);
+ }
+ const tamperedBreed=compiledBreed.slice();
+ tamperedBreed[2]^=1;
+ const badBreedUpload=await upload(tamperedBreed);
+ await assert.rejects(call('import_appearance',{name:'StarCat.cat',uploadId:badBreedUpload}),/Only supported/);
+ await call('discard_upload',{uploadId:badBreedUpload});
+ const previewBreed=await workspace.openFile('StarCat.cat',tamperedBreed,'cat');
+ assert.equal(workspace.get(previewBreed.assetId).previewOnly,true);
+ await workspace.drop(previewBreed.assetId);
+
+ const extraDoc=JSON.parse(new TextDecoder().decode(breedJson));
+ extraDoc.texts={EXTRA_NOTE:'custom text'};
+ const extraBytes=new TextEncoder().encode(JSON.stringify(extraDoc));
+ const extraPreview=await workspace.openFile('StarCat.cat.json',extraBytes,'cat');
+ assert.equal(workspace.get(extraPreview.assetId).previewOnly,true);
+ await workspace.drop(extraPreview.assetId);
+
+ const pigCreated=await call('edit_asset',{kind:'pig',templateId:'Dogz/Pig.dog',breedName:'MiniPig',breedId:25121});
+ const pigJson=decompilePeBreedToReframed(pigCreated.name,workspace.get(pigCreated.assetId).bytes,pig,{zip:false});
+ const openedPig=await workspace.openFile('MiniPig.pig.json',pigJson,'pig');
+ assert.equal(openedPig.kind,'pig');
+ assert.equal(openedPig.name,'MiniPig.pig');
+ assert.equal(workspace.get(openedPig.assetId).previewOnly,undefined);
+ await workspace.drop(openedPig.assetId);
+
+ workspace.setTarget('petz4');
+ const petz4Preview=await workspace.openFile('StarCat.cat.json',breedJson,'cat');
+ assert.equal(workspace.get(petz4Preview.assetId).previewOnly,true);
+ await workspace.drop(petz4Preview.assetId);
+ workspace.setTarget('reframed');
+
+ const createdItem=await call('edit_asset',{
+  kind:'clothes',templateId:'Clothes/Black Sweater.clo',itemName:'Cozy Coat',itemId:22120,
+  colors:[{from:35,to:55}],adjectives:{color:5}
+ });
+ const itemBytes=workspace.get(createdItem.assetId).bytes;
+ const itemInfo=inspectItemFile(createdItem.name,itemBytes,true);
+ const clzRow=readItemModule(itemBytes).resources.find(row=>row.type==='CLZ');
+ const clzBytes=itemBytes.subarray(clzRow.offset,clzRow.offset+clzRow.size);
+ const itemJson=serializeReframedItem({
+  info:itemInfo,resources:[{type:'CLZ',name:clzRow.name,language:clzRow.language,bytes:clzBytes}],
+  adjectives:{color:5},zip:false
+ });
+ const itemZip=serializeReframedItem({
+  info:itemInfo,resources:[{type:'CLZ',name:clzRow.name,language:clzRow.language,bytes:clzBytes}],
+  adjectives:{color:5},zip:true
+ });
+ const compiledItem=compileReframedItemToPe(itemJson,sweater,{target:'petz5',filename:createdItem.name});
+ for(const [fileName,data] of [['Cozy Coat.clo.json',itemJson],['Cozy Coat.clo.zip',itemZip],['Cozy Coat.clo',compiledItem]]){
+  const opened=await workspace.openFile(fileName,data,'clothes');
+  const draft=workspace.get(opened.assetId);
+  assert.equal(draft.kind,'clothes');
+  assert.equal(draft.name,'Cozy Coat.clo');
+  assert.equal(draft.templateId,'Clothes/Black Sweater.clo');
+  assert.equal(draft.previewOnly,undefined);
+  await workspace.drop(opened.assetId);
+ }
+ const itemUpload=await upload(itemJson);
+ const importedItem=await call('import_appearance',{name:'Cozy Coat.clo.json',uploadId:itemUpload});
+ assert.equal(importedItem.name,'Cozy Coat.clo');
+ assert.deepEqual(workspace.get(importedItem.assetId).adjectives,{color:5});
+ await call('discard_upload',{uploadId:itemUpload});
+ await workspace.drop(importedItem.assetId);
+
+ const tamperedItem=compiledItem.slice();
+ tamperedItem[2]^=1;
+ const badItemUpload=await upload(tamperedItem);
+ await assert.rejects(call('import_appearance',{name:'Cozy Coat.clo',uploadId:badItemUpload}),/intact|supported template|fixed-size/);
+ await call('discard_upload',{uploadId:badItemUpload});
 });
