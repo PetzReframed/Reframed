@@ -25,7 +25,7 @@ export function createOddballzPhoneView({doc,win,game,box,canvas,storage,t}){
  const setting=createBrowserPhoneView({storage,key:'phone-room-view'}),bar=doc.createElement('div');
  bar.dataset.phoneControls='true';bar.dataset.touchBar='true';
  Object.assign(bar.style,{flex:'none',display:'none',padding:'8px',boxSizing:'border-box'});bar.hidden=true;game.appendChild(bar);
- let zoom=1,active=false,sideColumn=false,last=null,changed=()=>{},cancel=()=>{};
+ let zoom=1,active=false,sideColumn=false,last=null,changed=()=>{},cancel=()=>{},holding=()=>false;
  const menubar=doc.getElementById?.('oddballz-menubar')??null;
  const backUpCmd=()=>doc.getElementById?.('oddballz-backup')??null;
 
@@ -104,7 +104,7 @@ export function createOddballzPhoneView({doc,win,game,box,canvas,storage,t}){
  };
  const stopEdge=()=>{if(edgeTimer!==null){win.clearInterval?.(edgeTimer);edgeTimer=null;}};
  const updateEdge=()=>{
-  if(!active||zoom<=1||fingers.size!==1||gesture){stopEdge();return;}
+  if(!active||zoom<=1||fingers.size!==1||gesture||!holding()){stopEdge();return;}
   const finger=fingers.values().next().value;
   const r=box.getBoundingClientRect?.();
   if(!r?.width||!r?.height){stopEdge();return;}
@@ -113,7 +113,7 @@ export function createOddballzPhoneView({doc,win,game,box,canvas,storage,t}){
   if(!dx&&!dy){stopEdge();return;}
   if(edgeTimer===null&&typeof win.setInterval==='function'){
    edgeTimer=win.setInterval(()=>{
-    if(!active||zoom<=1||fingers.size!==1||gesture){stopEdge();return;}
+    if(!active||zoom<=1||fingers.size!==1||gesture||!holding()){stopEdge();return;}
     const f=fingers.values().next().value,rect=box.getBoundingClientRect?.();
     if(!f||!rect)return;
     const sx=f.x<rect.left+EDGE?-EDGE_STEP:f.x>rect.right-EDGE?EDGE_STEP:0;
@@ -130,8 +130,10 @@ export function createOddballzPhoneView({doc,win,game,box,canvas,storage,t}){
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(fingers.size===2){
    stopEdge();
+   if(holding()){gesture=null;return;}
    const s=span();
-   gesture={active:false,startDist:s.distance,startX:s.x,startY:s.y,lastX:s.x,lastY:s.y,startZoom:zoom};
+   const origins=new Map([...fingers.entries()].map(([id,pt])=>[id,{x:pt.x,y:pt.y}]));
+   gesture={active:false,startDist:s.distance,startX:s.x,startY:s.y,lastX:s.x,lastY:s.y,startZoom:zoom,origins};
   }
  };
  const onPointerMove=e=>{
@@ -139,10 +141,15 @@ export function createOddballzPhoneView({doc,win,game,box,canvas,storage,t}){
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(fingers.size===1&&!gesture){updateEdge();return;}
   if(fingers.size<2||!gesture)return;
+  if(!gesture.active&&holding()){gesture=null;return;}
   const s=span();
   const pinchDelta=Math.abs(s.distance-gesture.startDist);
   const panDelta=Math.hypot(s.x-gesture.startX,s.y-gesture.startY);
-  if(!gesture.active&&(pinchDelta>PINCH_THRESHOLD||(zoom>1&&panDelta>PAN_THRESHOLD))){
+  const bothMoved=[...gesture.origins.entries()].every(([id,orig])=>{
+   const cur=fingers.get(id);
+   return cur&&Math.hypot(cur.x-orig.x,cur.y-orig.y)>=6;
+  });
+  if(!gesture.active&&bothMoved&&(pinchDelta>PINCH_THRESHOLD||(zoom>1&&panDelta>PAN_THRESHOLD))){
    gesture.active=true;
    cancel();
    for(const id of fingers.keys()){
@@ -196,7 +203,7 @@ export function createOddballzPhoneView({doc,win,game,box,canvas,storage,t}){
  win.addEventListener?.('resize',resized);refresh();
  return{
   mobile,
-  connect(onChange,onCancel){changed=onChange;cancel=onCancel;syncFileIcons();},
+  connect(onChange,onCancel,isHolding=()=>false){changed=onChange;cancel=onCancel;holding=isHolding;syncFileIcons();},
   layout(width,height){refresh();return active?oddballzPhoneLayout(width,height,setting.mode,zoom):null;},
   place(layout,width,height){
    if(!active){box.scrollLeft=0;box.scrollTop=0;return;}

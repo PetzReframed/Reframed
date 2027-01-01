@@ -73,14 +73,35 @@ test('Oddballz shares Petz mobile controls (Lift, room view, zoom, pinch/pan) an
   click(f.mode);assert.deepEqual(f.api.layout(390,700).stage,{width:390,height:700});assert.equal(f.values.get('phone-room-view'),'native');assert.equal(f.values.get('petz-phone-room-view'),'fit');
   click(f.plus);click(f.plus);click(f.plus);assert.equal(f.reset.textContent,'200%');assert.equal(f.api.layout(390,700).zoom,2);
 
-  // Two-finger pan when zoomed cancels pending creature press and scrolls box directly without a Move View mode toggle
+  // Classic Oddballz two-finger creature carry (stationary secondary finger or active world.held) never hijacks into zoom
+  let heldInWorld=false;
+  f.api.connect(()=>changed++,()=>cancelled++,()=>heldInWorld);
+  f.canvas.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerType:'touch',pointerId:20,clientX:120,clientY:220}));
+  f.canvas.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerType:'touch',pointerId:21,clientX:150,clientY:220}));
+  f.canvas.dispatchEvent(Object.assign(new Event('pointermove'),{pointerType:'touch',pointerId:20,clientX:120,clientY:60}));
+  assert.equal(f.api.layout(390,700).zoom,2,'anchored second finger during creature carry does not trigger pinch zoom');
+  f.canvas.dispatchEvent(Object.assign(new Event('pointerup'),{pointerType:'touch',pointerId:21}));
+  f.canvas.dispatchEvent(Object.assign(new Event('pointerup'),{pointerType:'touch',pointerId:20}));
+
+  heldInWorld=true;
+  f.canvas.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerType:'touch',pointerId:30,clientX:100,clientY:100}));
+  f.canvas.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerType:'touch',pointerId:31,clientX:160,clientY:100}));
+  f.canvas.dispatchEvent(Object.assign(new Event('pointermove'),{pointerType:'touch',pointerId:30,clientX:40,clientY:100}));
+  f.canvas.dispatchEvent(Object.assign(new Event('pointermove'),{pointerType:'touch',pointerId:31,clientX:240,clientY:100}));
+  assert.equal(f.api.layout(390,700).zoom,2,'active world.held carry never cancels into pinch zoom');
+  f.canvas.dispatchEvent(Object.assign(new Event('pointerup'),{pointerType:'touch',pointerId:30}));
+  f.canvas.dispatchEvent(Object.assign(new Event('pointerup'),{pointerType:'touch',pointerId:31}));
+  heldInWorld=false;
+
+  // Two-finger pan when zoomed (both fingers moving while nothing is held) cancels pending press and scrolls box directly
   f.box.scrollLeft=120;f.box.scrollTop=80;
   let playpenPresses=0;f.canvas.addEventListener('pointermove',()=>playpenPresses++);
   f.canvas.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerType:'touch',pointerId:10,clientX:100,clientY:100}));
   f.canvas.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerType:'touch',pointerId:11,clientX:160,clientY:100}));
   f.canvas.dispatchEvent(Object.assign(new Event('pointermove'),{pointerType:'touch',pointerId:10,clientX:70,clientY:80}));
   f.canvas.dispatchEvent(Object.assign(new Event('pointermove'),{pointerType:'touch',pointerId:11,clientX:130,clientY:80}));
-  assert.equal(playpenPresses,0,'active two-finger pan stops propagation into creature input');
+  f.canvas.dispatchEvent(Object.assign(new Event('pointermove'),{pointerType:'touch',pointerId:10,clientX:50,clientY:70}));
+  assert.equal(playpenPresses,1,'once both fingers move into an active pan, subsequent pointermoves stop propagating');
   assert.ok(f.box.scrollLeft>120&&f.box.scrollTop>80,'two-finger pan scrolls the magnified playpen');
   f.canvas.dispatchEvent(Object.assign(new Event('pointerup'),{pointerType:'touch',pointerId:10}));
   f.canvas.dispatchEvent(Object.assign(new Event('pointerup'),{pointerType:'touch',pointerId:11}));

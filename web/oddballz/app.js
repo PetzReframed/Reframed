@@ -1961,7 +1961,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   bindOddballzMenubar(doc,t,win);
   // On a page with the bar, the Shelf's button 3 is its gear (bindOddballzMenuBarCommand): the Shelf is made with the
   // gear's pictures (shelf-gear.js).
-  phoneView?.connect(whilePlaying(show),()=>mouseDisplaced?.cancelGesture());
+  phoneView?.connect(whilePlaying(show),()=>mouseDisplaced?.cancelGesture(),()=>Boolean(playpen.world?.held));
   const menuBar=oddballzMenuBarOf(doc);
   if(menuBar)scene.shelf=oddballzShelfWithGear(scene.shelf);
   show();
