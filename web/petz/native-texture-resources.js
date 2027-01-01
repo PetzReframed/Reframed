@@ -506,12 +506,13 @@ export function installNativeItemResources(registry,template,{container,id,origi
     if(state.itemIds.has(id))fail('item ID already in use');
   }
   const changes=new Map(),pictures=new Map();
+  const hasToyLnz=kind==='toy'&&template.container.startsWith('Toyz/')&&container.startsWith('Toyz/')&&
+    ([...owner.resources.keys()].some(k=>k.startsWith('LNZ:'))||Boolean(sharedToyLnzRow(state,template)));
   for(const {type,name,language,bytes} of edits){
     const key=type+':'+nameKey(name),row=owner.resources.get(key);
     if(!itemAppearance.has(type)||!(bytes instanceof Uint8Array)||!bytes.length||changes.has(key)||pictures.has(key))fail('invalid item appearance');
-    if(!row&&type==='BMP'&&((kind==='clothes'&&template.container.startsWith('Clothes/')&&container.startsWith('Clothes/'))||
-       (kind==='toy'&&template.container.startsWith('Toyz/')&&container.startsWith('Toyz/')))){
-      if(typeof language!=='string'||!/^\d{1,5}$/.test(language)||Number(language)>65535||bytes.length>RESOURCE_LIMIT)fail('invalid item bitmap');
+    if(!row&&type==='BMP'&&((kind==='clothes'&&template.container.startsWith('Clothes/')&&container.startsWith('Clothes/'))||hasToyLnz)){
+      if(typeof language!=='string'||!/^\d{1,5}$/.test(language)||Number(language)>65535||bytes.length>RESOURCE_LIMIT)fail('invalid item appearance');
       validateNativeResourceBitmap(bytes);
       const resource=Object.freeze({type,name,language,container,offset:null,sha256:null,size:bytes.length,port:true});
       pictures.set(key,{resource,bytes:new Uint8Array(bytes)});

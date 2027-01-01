@@ -284,15 +284,15 @@ export function prepareReframedItemResources(filename,bytes,resolveTemplate,{sto
  }
  check(Array.isArray(originals),'identity','Missing original item template resources.');
  const visuals=new Set(['LNZ','CLZ','BMP','SPR']);
+ const stockLnzCount=originals.filter(r=>r.type==='LNZ').length;
  const result=[],pictures=new Map();
- if(info.kind==='clothes'||info.kind==='toy'){
+ if(info.kind==='clothes'||info.kind==='toy'&&stockLnzCount>0){
   const stockPictures=new Set(originals.filter(r=>r.type==='BMP').map(r=>r.name.toUpperCase()));
   for(const row of rows.values()){
    if(row.type==='BMP'&&!stockPictures.has(row.name.toUpperCase()))pictures.set(row.name.toUpperCase(),{uploaded:row});
   }
  }
  const childPairs=candidate.childKey?legacyToyChildSprites(info.templateId,candidate.childKey):null;
- const stockLnzCount=originals.filter(r=>r.type==='LNZ').length;
  const candidateLnzRows=stockLnzCount===1?[...rows.values()].filter(r=>r.type==='LNZ'):[];
  const resolve=(type,name)=>{
   if(childPairs){

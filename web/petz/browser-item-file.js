@@ -593,8 +593,9 @@ function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallbac
   originals=Array.from(source.rows.values(),row=>({...row,bytes:slice(originalModuleBytes,row)}));
  }
  const pristine=row=>candidate.parent.visualHashes?.[row.type+':'+row.name.toUpperCase()]===customBreedSha256(slice(bytes,row));
+ const stockLnzCount=originals.filter(row=>row.type==='LNZ').length;
  const result=[],pictures=new Map();
- if(info.kind==='clothes'||info.kind==='toy'){
+ if(info.kind==='clothes'||info.kind==='toy'&&stockLnzCount>0){
   const stockPictures=new Set(originals.filter(row=>row.type==='BMP').map(row=>row.name.toUpperCase()));
   const stockToyModule=info.kind==='toy'?NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container===info.templateId):null;
   for(const row of candidate.rows.values()){
@@ -606,7 +607,6 @@ function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallbac
  }
  let converted=0;
  const childPairs=candidate.childKey?legacyToyChildSprites(info.templateId,candidate.childKey):null;
- const stockLnzCount=originals.filter(row=>row.type==='LNZ').length;
  const candidateLnzRows=stockLnzCount===1?[...candidate.rows.values()].filter(row=>row.type==='LNZ'):[];
  const resolve=(type,name)=>{
   if(childPairs){
