@@ -140,11 +140,11 @@ The house still runs its own navigation and crib checks. A closet discards the o
 
 ### Go To
 
-Choose **Go To** above the room to travel by name. The list marks the current room and disables its button. Use Tab and Enter to choose another room or Escape to close the list. Put down any baby or toy you're holding and finish moving the bar first.
+Like Petz Reframed, the top menu bar does not carry a separate **Go To** menu; players travel between rooms with the corner bar's **House Navigation** map, or by pressing **Go To** on the [Petz Reframed Carrying Case](rooms.md#petz-reframed-carrying-case) ([`petz-case.mjs`](../../web/babyz/petz-case.mjs)) to pick a room by name and thumbnail. Put down any baby or toy you're holding and finish moving the bar first.
 
-This choice replaces any unfinished selection on the house map. The same group comes along and a baby in the crib stays in the Nursery.
+A direct room choice (`babyz-house-go-to`) replaces any unfinished selection on the house map. The same group comes along and a baby in the crib stays in the Nursery.
 
-The toolbar placement is a port addition. The original shell builds a popup from menu 122 in `WinMenu::BuildGotoMenu` (VA `0x514a86`). `Sprite_Adpt::RunClicks` calls `Oberon::PickArea` (VA `0x5f47f4`), which disables the current location through `SetGotoMenuEnableState` (VA `0x514f7b`). `WinMenu::SetAreaByMenuText` (VA `0x514e32`) looks up a destination by name. The [house page](../../tools/babyz/house_browser.py) lists the seven playable rooms in map order. The [travel module](../../web/babyz/house-travel.mjs) sends the choice straight to the same room change the map uses after its two updates.
+The original shell builds a popup from menu 122 in `WinMenu::BuildGotoMenu` (VA `0x514a86`). `Sprite_Adpt::RunClicks` calls `Oberon::PickArea` (VA `0x5f47f4`), which disables the current location through `SetGotoMenuEnableState` (VA `0x514f7b`). `WinMenu::SetAreaByMenuText` (VA `0x514e32`) looks up a destination by name. The [travel module](../../web/babyz/house-travel.mjs) sends the direct room choice straight to the same room change the map uses after its two updates.
 
 ### General Options
 
@@ -181,7 +181,7 @@ The house scales each room proportionally to fit the available viewport while ke
 
 ## Checks
 
-- [Go To checks](../../tests/babyz/house-travel.test.mjs) cover a saved start room, a busy hand, a pending choice on the map and a crib visit. The hosted checks exercise [keyboard travel with three babies](../../tests/babyz/check_playmates.py) and [touch travel on a phone](../../tests/babyz/check_built_house.py).
+- [Travel checks](../../tests/babyz/house-travel.test.mjs) cover a saved start room, a busy hand, a pending choice on the map and a crib visit. The hosted checks exercise [keyboard travel with three babies](../../tests/babyz/check_playmates.py) and [touch travel on a phone](../../tests/babyz/check_built_house.py).
 
 - [Playmate checks](../../tests/babyz/house-playmates.test.mjs) exercise each entry lane, separate actor state, the roster limit, Grandma’s House and blocked storage. The [hosted check](../../tests/babyz/check_playmates.py) adopts twins alongside a third baby and exercises all three pickups, travel and the return to solo play.
 

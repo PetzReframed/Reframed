@@ -14,7 +14,7 @@
     },
     {
       "type": "remove",
-      "message": "Removed the Babyz Original Room Size option and Move View / Fit Room bar so rooms always scale cleanly to fit the window, matching Petz Reframed and Oddballz Reframed."
+      "message": "Removed the top-bar Go To menu and Original Room Size option (and Move View / Fit Room bar) from Babyz Reframed so its menu bar and window-fitted room scaling match Petz Reframed."
     }
   ]
 }

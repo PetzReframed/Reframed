@@ -1842,8 +1842,7 @@ export function bindPetzCase(doc, {
         currentRoom,
         roomIcons: buildRoomIcons(),
         onSelectRoom(room) {
-          const item = doc.querySelector(`#house-goto [data-go-to="${room}"]`);
-          if (item && !item.disabled) item.click();
+          doc.dispatchEvent(new CustomEvent("babyz-house-go-to", {detail: {room}}));
         },
       });
       return;

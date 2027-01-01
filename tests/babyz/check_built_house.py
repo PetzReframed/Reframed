@@ -34,7 +34,7 @@ def check_menu_bar(page):
     bar = page.locator("#house-toolbar")
     room = page.locator('.scene[data-room="Playroom"]')
     expect(room).to_be_visible()
-    expect(bar.locator("nav button")).to_have_text(["File", "Options", "Go To", "Babyz", "Scene", "Voice Rec", "Tools", "Web", "Help"])
+    expect(bar.locator("nav button")).to_have_text(["File", "Options", "Babyz", "Scene", "Voice Rec", "Tools", "Web", "Help"])
     expect(bar.locator("#house-backup-now")).to_be_visible()
     right_tap = bar.locator("#house-right-tap")
     if page.evaluate("matchMedia('(any-pointer:coarse)').matches"):
@@ -47,7 +47,7 @@ def check_menu_bar(page):
     assert before["y"] + before["height"] <= page.viewport_size["height"] + 1
     assert house_box["y"] + house_box["height"] <= before["y"] + before["height"] + 3
     assert bar.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-    for menu in ("files", "settings", "goto", "babies-menu", "scene-menu", "speech-menu", "tools-menu", "web-menu", "help-menu"):
+    for menu in ("files", "settings", "babies-menu", "scene-menu", "speech-menu", "tools-menu", "web-menu", "help-menu"):
         open_menu(page, menu)
         assert room.bounding_box() == before
     open_menu(page, "web-menu")
@@ -1259,9 +1259,8 @@ def check_gallery_restore(browser, house, archive):
         assert len(questions) == 1 and "2 toys in the Attic" in questions[0], questions
         expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("two"))
         expect(ball).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
-        # Go To enters at once, while the house map counts two updates before travel.
-        page.locator('button[popovertarget="house-goto"]').press("Enter")
-        page.locator('[data-go-to="Attic"]').press("Enter")
+        # Direct room travel enters at once while the clock stays paused.
+        page.evaluate('document.dispatchEvent(new CustomEvent("babyz-house-go-to", {detail: {room: "Attic"}}))')
         expect(page.locator("#house-room")).to_have_text("Attic")
         expect(page.locator('section.house-room[data-room="Attic"]')).to_be_visible()
         for suffix, x in (("", 71), ("-closet-1", 419)):
@@ -1852,10 +1851,8 @@ def check_touch(browser, house, adoption):
     expect(frame).to_have_attribute("transform", place)
     chooser.get_by_role("button", name="Cancel").tap()
     expect(chooser).to_be_hidden()
-    page.locator('button[popovertarget="house-goto"]').tap()
-    expect(page.locator('#house-goto [aria-current="location"]')).to_have_text("Nursery")
-    page.locator('[data-go-to="Family Room"]').tap()
-    expect(page.locator("#house-goto")).to_be_hidden()
+    page.locator("#house-nav-button").tap()
+    page.locator('#house-nav button[data-room="Family Room"]').tap()
     expect(page.locator("#house-room")).to_have_text("Family Room")
     family = page.locator('.scene[data-room="Family Room"]')
     expect(family).to_be_visible()

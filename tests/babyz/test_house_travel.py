@@ -317,7 +317,7 @@ class HousePageTests(unittest.TestCase):
             self.assertIn(".lkv", restore["accept"].split(","))
             self.assertEqual(restore["data-house-first"], panel["data-adoption-id"])
             self.assertTrue(panel["data-adoption-name"])
-            for target in ("house-files", "house-settings", "house-goto", "house-babies-menu",
+            for target in ("house-files", "house-settings", "house-babies-menu",
                            "house-scene-menu", "house-web-menu", "house-help-menu"):
                 (button, _), = page.having("popovertarget", target)
                 self.assertEqual(button, "button")
@@ -466,8 +466,9 @@ class HousePageTests(unittest.TestCase):
                               ("house-skip-intro", False), ("house-backup-reminders", True)):
             (tag, control), = page.having("id", name)
             self.assertEqual((tag, control["type"], "checked" in control), ("input", "checkbox", checked))
-        for removed_id in ("house-original", "house-options-original-size", "house-viewbar", "house-pan", "house-fit"):
+        for removed_id in ("house-goto", "house-original", "house-options-original-size", "house-viewbar", "house-pan", "house-fit"):
             self.assertFalse(page.having("id", removed_id), removed_id)
+        self.assertFalse(page.having("data-go-to"))
         for item_id in ("babyz-sound-options", "babyz-behavior-options", "babyz-keybind-options",
                         "babyz-online-options", "babyz-debug-options", "house-report-bug",
                         "house-about-open", "house-licence-open"):
@@ -478,8 +479,6 @@ class HousePageTests(unittest.TestCase):
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags if tag == "section" and
                     attrs.get("class") == "house-room"]
         self.assertEqual(sections, [(room, room != "Playroom") for room in ROOM_NAMES])
-        self.assertEqual([(tag, attrs["type"], attrs["data-go-to"]) for tag, attrs in page.having("data-go-to")],
-                         [("button", "button", room) for room in ROOM_NAMES])
         self.assertEqual([(attrs["data-room"], attrs["data-slide"]) for _, attrs in page.having("data-slide")],
                          [("Back Yard", "150,100,325,225,250,220,-26")])
         self.assertEqual([attrs["data-room"] for _, attrs in page.having("data-couch")], ["Family Room"])

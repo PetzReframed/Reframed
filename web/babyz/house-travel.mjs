@@ -172,8 +172,6 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   const roomImages = Array.from(house.querySelectorAll("img[data-house-state]"));
   const buttons = Array.from(house.querySelectorAll("button[data-room]"),
                              button => ({button, room: button.dataset.room, rect: rectOf(button)}));
-  const roomMenu = doc.getElementById("house-goto");
-  const destinations = roomMenu?.querySelectorAll("button[data-go-to]") ?? [];
   const [width, height] = controls.dataset.size.split(",").map(Number);
   const scene = room => sections.get(room).querySelector(".scene");
   bindToyHands(doc, clock, Array.from(sections.keys(), scene));
@@ -549,12 +547,6 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     }
     scene(room).append(controls);
     heading.textContent = room;
-    // WinMenu::SetGotoMenuEnableState disables the current room (0x514f7b).
-    for (const button of destinations) {
-      button.disabled = button.dataset.goTo === room;
-      if (button.disabled) button.setAttribute("aria-current", "location");
-      else button.removeAttribute("aria-current");
-    }
     if (status) status.textContent = "";
     if (storageLine) storageLine.dataset.room = room;
     const arriving = baby(room);
@@ -899,19 +891,15 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       if (event.detail === 0 && !house.hidden && handFree()) choose(entry);
     });
   }
-  // WinMenu::SetAreaByMenuText (0x514e32) chooses the destination by name.
-  // A new choice supersedes any countdown left on the closed house map.
-  for (const button of destinations) {
-    button.addEventListener("click", () => {
-      const room = button.dataset.goTo;
-      if (room === current || !sections.has(room) || drag || !handFree()) return;
-      // Restore keyboard focus before the arrival disables the chosen button.
-      roomMenu.hidePopover();
-      pending = null;
-      if (!house.hidden) close();
-      go(room);
-    });
-  }
+  // Direct room choice (used by the Petz Reframed Carrying Case Go To popup, petz-case.mjs)
+  // supersedes any countdown left on the closed house map.
+  doc.addEventListener("babyz-house-go-to", event => {
+    const room = event?.detail?.room;
+    if (typeof room !== "string" || room === current || !sections.has(room) || drag || !handFree()) return;
+    pending = null;
+    if (!house.hidden) close();
+    go(room);
+  });
 }
 
 if (typeof document !== "undefined") {

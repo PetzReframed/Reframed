@@ -189,15 +189,8 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     return bar;
   };
   const heading = element(), storageLine = element({dataset: {room: "Playroom"}});
-  const destinations = new Map(BUTTONS.map(([goTo]) => [goTo, element({dataset: {goTo}})]));
-  const menu = element();
-  menu.querySelectorAll = selector => {
-    assert.equal(selector, "button[data-go-to]");
-    return [...destinations.values()];
-  };
-  menu.hidePopover = () => { menu.open = false; };
   const ids = {"house-banner": banner, "house-banner-label": label, "house-controls": controls, "house-room": heading, "babyz-storage": storageLine, "house-nav": house,
-    "house-nav-button": navButton, "house-goto": menu, ...(camera ? {"house-camera-button": cameraButton} : {})};
+    "house-nav-button": navButton, ...(camera ? {"house-camera-button": cameraButton} : {})};
   for (const id of ["babyz-house", "house-right-tap"]) {
     ids[id] = element();
   }
@@ -339,7 +332,8 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
   }
   return {
     storage, rooms, bar, barImages, house, images, buttons, navButton, controls, heading, storageLine, events, timers, delays,
-    doc, pointer, cameraButton, grip, microphone, banner, label, shortcutsByName, destinations, menu,
+    doc, pointer, cameraButton, grip, microphone, banner, label, shortcutsByName,
+    goTo: room => doc.dispatchEvent(new CustomEvent("babyz-house-go-to", {detail: {room}})),
     cameraState: () => cameraImages.find(image => !image.hidden)?.dataset.cameraState ?? "0",
     tick() {
       assert.equal(timers.length, 1);
@@ -366,7 +360,7 @@ test("Right tap applies to one primary finger in the room and clears on a menu o
   assert.equal(press(scene).babyzRightTap, true);
   assert.equal(control.getAttribute("aria-pressed"), "false");
   assert.equal(press(scene).babyzRightTap, undefined);
-  for (const cancel of [toggle, () => press(doc.getElementById("house-goto")),
+  for (const cancel of [toggle, () => press(doc.getElementById("house-nav-button")),
     () => press(scene, {pointerType: "mouse"}), () => doc.fire("pointercancel", {pointerId: 2})]) {
     toggle();
     cancel();
@@ -378,35 +372,30 @@ test("Right tap applies to one primary finger in the room and clears on a menu o
   assert.equal(control.getAttribute("aria-pressed"), "false");
 });
 
-test("Go To travels to the chosen room and waits for a free hand", () => {
-  const {rooms, destinations, menu, shown, types} = housePage();
+test("direct room travel moves to the chosen room and waits for a free hand", () => {
+  const {rooms, goTo, shown, types} = housePage();
   const {scene} = rooms.get("Playroom");
-  const choose = () => destinations.get("Nursery").fire("click");
-  menu.open = true;
   scene.held = element();
-  choose();
+  goTo("Nursery");
   scene.held = null;
   scene.dataset.heldToy = "milk-bottle";
-  choose();
-  assert.deepEqual(types(), []);
-  assert.equal(menu.open, true);
+  goTo("Nursery");
+  assert.deepEqual(types().filter(t => t !== "babyz-house-go-to"), []);
   delete scene.dataset.heldToy;
-  choose();
-  assert.equal(menu.open, false);
+  goTo("Nursery");
   assert.deepEqual(shown(), ["Nursery"]);
-  assert.deepEqual(types(), ["babyz-baby-leave", "babyz-room-enter", "babyz-baby-arrive"]);
+  assert.deepEqual(types().filter(t => t !== "babyz-house-go-to"), ["babyz-baby-leave", "babyz-room-enter", "babyz-baby-arrive"]);
 });
 
-test("Go To supersedes a pending map choice and visits without a baby who stays in the crib", () => {
+test("direct room travel supersedes a pending map choice and visits without a baby who stays in the crib", () => {
   const page = housePage([[BABYZ_AREA_KEY, "Nursery"]]);
-  const {doc, destinations, navButton, buttons, timers, rooms, storage} = page;
+  const {doc, goTo, navButton, buttons, timers, rooms, storage} = page;
   const dispatch = doc.dispatchEvent;
   doc.dispatchEvent = event => event.type === "babyz-baby-leave" ? false : dispatch(event);
   navButton.fire("click", {detail: 0});
   buttons.get("Attic").fire("click", {detail: 0});
   page.tick();
-  page.pointer("pointerdown", page.menu, [50, 30]);
-  destinations.get("Kitchen").fire("click");
+  goTo("Kitchen");
   assert.deepEqual(page.events.at(-1), ["babyz-house-visit", {room: "Kitchen", babyRoom: "Nursery"}]);
   assert.equal(rooms.get("Kitchen").baby.dataset.babyAbsent, "true");
   assert.equal(storage.getItem(BABYZ_AREA_KEY), "Kitchen");
@@ -416,8 +405,6 @@ test("Go To supersedes a pending map choice and visits without a baby who stays 
   page.tick();
   page.tick();
   assert.deepEqual(page.events.at(-1), ["babyz-baby-return", {baby: rooms.get("Nursery").baby}]);
-  assert.equal(destinations.get("Nursery").getAttribute("aria-current"), "location");
-  assert.equal(destinations.get("Kitchen").disabled, false);
 });
 
 test("the bar only opens a panel with a free hand and gives help for the room just entered", () => {
@@ -626,7 +613,7 @@ test("a toy tip keeps its own duration under the button label and leaves the cyc
 });
 
 test("a song label stays under bar controls, lasts 28 more updates on exit and clears on travel", () => {
-  const {doc, timers, delays, tick, banner, label, navButton, controls, destinations} = housePage([], {tips: []});
+  const {doc, timers, delays, tick, banner, label, navButton, controls, goTo} = housePage([], {tips: []});
   const name = text => doc.fire("babyz-record-label", {detail: text});
   doc.fire("babyz-banner", {detail: {text: "Pick up the record", ticks: 70}});
   name('Song: "One"');
@@ -643,7 +630,7 @@ test("a song label stays under bar controls, lasts 28 more updates on exit and c
   tick();
   assert.equal(banner.hidden, true);
   name('Song: "One"');
-  destinations.get("Nursery").fire("click");
+  goTo("Nursery");
   name("");
   assert.equal(banner.hidden, true);
   assert.equal(timers.length, 0);
@@ -716,9 +703,9 @@ test("dragging the grip moves the same bar, camera, meter controls and all house
   assert.equal(controls.dataset.corner, "TR");
 });
 
-test("an interrupted bar drag leaves Go To available and keeps the saved corner", () => {
+test("an interrupted bar drag leaves direct room travel available and keeps the saved corner", () => {
   const page = housePage([["babyz:bar-corner", "TR"]], {movable: true});
-  const {doc, grip, pointer, destinations, controls} = page;
+  const {doc, grip, pointer, goTo, controls} = page;
   pointer("pointerdown", grip, [900, 10]);
   pointer("pointermove", grip, [20, 720]);
   assert.equal(controls.dataset.corner, "LL");
@@ -726,7 +713,7 @@ test("an interrupted bar drag leaves Go To available and keeps the saved corner"
   pointer("pointerup", grip, [20, 720]);
   assert.equal(controls.dataset.corner, "TR");
   assert.equal(page.storage.getItem("babyz:bar-corner"), "TR");
-  destinations.get("Nursery").fire("click");
+  goTo("Nursery");
   assert.deepEqual(page.shown(), ["Nursery"]);
 });
 
@@ -831,10 +818,9 @@ test("the selected house baby's saved room takes priority over the last room vis
   entries.push([HOUSE_BABY_KEY, other]);
   const selected = housePage(entries, {first});
   assert.deepEqual(selected.shown(), ["Nursery"]);
-  assert.equal(selected.destinations.get("Nursery").disabled, true);
-  selected.destinations.get("Nursery").fire("click");
-  assert.deepEqual(selected.types(), []);
-  selected.destinations.get("Back Yard").fire("click");
+  selected.goTo("Nursery");
+  assert.deepEqual(selected.types().filter(t => t !== "babyz-house-go-to"), []);
+  selected.goTo("Back Yard");
   assert.deepEqual(selected.shown(), ["Back Yard"]);
   assert.equal(selected.storage.getItem(HOUSE_BABY_KEY), other);
   assert.deepEqual(housePage(entries).shown(), ["Back Yard"]);
@@ -855,7 +841,7 @@ test("an empty house with all babies at Grandma's keeps every room's baby hidden
   const nurseryBaby = empty.rooms.get("Nursery").baby;
   assert.equal(nurseryBaby.getAttribute("display"), "none");
   assert.equal(nurseryBaby.dataset.babyAbsent, "true");
-  empty.destinations.get("Attic").fire("click");
+  empty.goTo("Attic");
   assert.deepEqual(empty.shown(), ["Attic"]);
   assert.equal(empty.rooms.get("Attic").baby.getAttribute("display"), "none");
   assert.equal(empty.rooms.get("Attic").baby.dataset.babyAbsent, "true");

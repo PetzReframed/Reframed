@@ -12,7 +12,6 @@ Press `M` (or the key chosen in **Options > Keybind Options...**) while the room
 | --- | --- |
 | **File** | **File Manager...**, **Picture Gallery...**, **Baby Book...** \| **Back Up...**, **Restore...** \| **Download Adoption...**, **Restore This Baby from ZIP...**, **Download .baby**, **Download with New Picture...**, **Export .baby...** \| **Exit** (desktop app) |
 | **Options** | **General Options...**, **Sound Options...**, **Voice Commands...** (when the voice engine is available), **Behavior Options...**, **Keybind Options...**, **Online Options...** (hosted web and desktop) \| **Debug Options...** \| **Clean Up Toyz...** |
-| **Go To** | **Attic**, **Clothes Closet**, **Family Room**, **Kitchen**, **Nursery**, **Playroom**, **Back Yard** |
 | **Babyz** | **Manage Babyz...**, **Adoption Center...**, **Play Together...**, **Grandma's House...**, **Adopt with a Code...** \| **Import Baby...** |
 | **Scene** | Room-specific ambient and visitor toggles plus **Turn Off Bubbles** |
 | **Voice Rec** | **Speak to Baby...**, **Voice Commands...**, **Voice Recognition Practice...** |

@@ -570,8 +570,6 @@ function makeDomNode(tagName, doc, attrs = {}) {
       if (selector === '[data-held="true"]') return node.dataset.held === "true";
       if (selector === '[role="menuitem"]') return node.getAttribute("role") === "menuitem";
       if (selector === '[role^="menuitem"]') return String(node.getAttribute("role") ?? "").startsWith("menuitem");
-      const goToMatch = /^#house-goto \[data-go-to="([^"]+)"\]$/.exec(selector);
-      if (goToMatch) return node.dataset.goTo === goToMatch[1];
       const toyKindMatch = /^\[data-toy-kind="([^"]+)"\]$/.exec(selector);
       if (toyKindMatch) return node.dataset.toyKind === toyKindMatch[1];
       return false;
@@ -749,14 +747,10 @@ function createCaseHarness({storage = memoryStorage(), indexedDB = browserDataba
 
   const house = makeDomNode("main", doc, {id: "babyz-house"});
   const toolbar = makeDomNode("header", doc, {id: "house-toolbar"});
-  const gotoMenu = makeDomNode("nav", doc, {id: "house-goto"});
   const travelledRooms = [];
-  for (const room of ["Attic", "Clothes Closet", "Family Room", "Kitchen", "Nursery", "Playroom", "Back Yard"]) {
-    const btn = makeDomNode("button", doc, {"data-go-to": room});
-    btn.textContent = room;
-    btn.addEventListener("click", () => travelledRooms.push(room));
-    gotoMenu.append(btn);
-  }
+  doc.addEventListener("babyz-house-go-to", event => {
+    if (event?.detail?.room) travelledRooms.push(event.detail.room);
+  });
   const scene = makeDomNode("div", doc, {class: "scene", "data-room": "Playroom"});
   const chestSvg = makeDomNode("svg", doc, {id: "babyz-chest", viewBox: "0 0 1024 768"});
   const frog = makeDomNode("g", doc, {
@@ -831,7 +825,7 @@ function createCaseHarness({storage = memoryStorage(), indexedDB = browserDataba
   const bundleScript = makeDomNode("script", doc, {id: "babyz-petz-case"});
   bundleScript.textContent = JSON.stringify(bundlePayload);
 
-  house.append(toolbar, gotoMenu, scene, optionsForm, optionsBlock, toyCaseDialog, bundleScript);
+  house.append(toolbar, scene, optionsForm, optionsBlock, toyCaseDialog, bundleScript);
   doc.body.append(house);
 
   bindToyChest(doc, view);

@@ -155,11 +155,10 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 .house-menu > button { margin:0; padding:2px 8px;
   background:ButtonFace; color:inherit; border:0; border-radius:8px; font:inherit;
   text-align:left; white-space:nowrap; cursor:pointer }
-#house-goto > button, .house-menu:has(> [role=menuitemcheckbox]) > button { position:relative; padding-left:22px }
+.house-menu:has(> [role=menuitemcheckbox]) > button { position:relative; padding-left:22px }
 .house-menu > button[hidden], .house-menu > hr[hidden] { display:none }
 #house-toolbar nav > button:disabled, .house-menu > button:disabled { opacity:.5; cursor:wait }
 #house-toolbar nav > button:focus-visible, .house-menu > button:focus-visible { outline:3px solid #c99257; outline-offset:3px }
-.house-menu > button[aria-current=location]::before,
 .house-menu > button[aria-checked=true]::before { content:"\\2713"; position:absolute; left:7px; top:50%;
   transform:translateY(-50%) }
 .house-menu > hr { align-self:stretch; width:auto; margin:3px 1px }
@@ -285,7 +284,7 @@ VOICE_LINE = ('<div id="babyz-say" hidden><span>Say to <span id="babyz-say-one">
               '<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
               '<button type="button" id="babyz-voice-options">Voice Commands...</button> '
               '<output id="babyz-voice-heard" aria-live="polite"></output></p>')
-INSTRUCTIONS = ("Choose a room from Go To or press House Navigation on the corner bar and pick a room in the house. "
+INSTRUCTIONS = ("Press House Navigation on the corner bar and pick a room in the house. "
                 "The baby comes along. Drag the bar by its end to move it to another corner.")
 
 
@@ -787,12 +786,10 @@ You can get toys back from the supply closets.</p></div>
 </div>""" if petz_case else "")
     if hosted and stock_house:
         pose_view = hosted_stock_pose_view(pose_view)
-    destinations = "".join(f'<button type="button" role="menuitem" data-go-to="{part.room}">{part.room}</button>' for part in order)
     main = f"""<main id="babyz-house" style="--room-w:{width}; --room-h:{height}; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
 <header id="house-toolbar"><nav aria-label="Game">
 <button type="button" popovertarget="house-files">File</button>
 <button type="button" popovertarget="house-settings">Options</button>
-<button type="button" popovertarget="house-goto">Go To</button>
 {babies}<button type="button" popovertarget="house-scene-menu">Scene</button>
 {speak}{tools}
 <button type="button" popovertarget="house-web-menu">Web</button>
@@ -812,7 +809,6 @@ You can get toys back from the supply closets.</p></div>
 <hr class="house-menu-sep">
 <button type="button" id="house-cleanup-button" role="menuitem" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz...</button>
 </div>
-<nav popover id="house-goto" class="house-menu" role="menu" aria-label="Go To">{destinations}</nav>
 {babies_menu}<div popover id="house-scene-menu" class="house-menu" role="menu" aria-label="Scene"></div>
 {speech_menu}{tools_menu}
 <div popover id="house-web-menu" class="house-menu" role="menu" aria-label="Web"></div>

@@ -106,7 +106,6 @@ function styleMenuPanel(menu) {
 
 function menuUsesCheckGutter(menu) {
   if (!menu) return false;
-  if (menu.id === "house-goto") return true;
   return Array.from(menu.children).some(child =>
     child.tagName === "BUTTON" && !child.hidden &&
     (child.getAttribute("role") === "menuitemcheckbox" || child.getAttribute("role") === "menuitemradio"));
@@ -502,7 +501,6 @@ export function bindClassicMenubar(doc, {
     });
 
     menu.addEventListener("click", event => {
-      if (menu.id === "house-goto") return;
       const button = event.target.closest?.("button");
       if (button && !button.disabled) hideMenu(menu);
     });

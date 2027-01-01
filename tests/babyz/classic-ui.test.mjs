@@ -225,7 +225,7 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   const toolbar = reg("header", {id: "house-toolbar"});
   const nav = reg("nav");
   const headings = {};
-  for (const [label, target] of [["File", "house-files"], ["Options", "house-settings"], ["Go To", "house-goto"],
+  for (const [label, target] of [["File", "house-files"], ["Options", "house-settings"],
       ["Babyz", "house-babies-menu"], ["Scene", "house-scene-menu"], ["Voice Rec", "house-speech-menu"], ["Web", "house-web-menu"], ["Help", "house-help-menu"]]) {
     const btn = reg("button", {textContent: label, attrs: {popovertarget: target}});
     nav.append(btn);
@@ -251,11 +251,6 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   const cleanupBtn = reg("button", {id: "house-cleanup-button", textContent: "Clean Up Toyz..."});
   settingsMenu.append(optionsBtn, settingsSep, cleanupBtn);
 
-  const gotoMenu = makePopover("house-goto");
-  const attic = reg("button", {textContent: "Attic", dataset: {goTo: "Attic"}});
-  const playroom = reg("button", {textContent: "Playroom", disabled: true, dataset: {goTo: "Playroom"}});
-  gotoMenu.append(attic, playroom);
-
   const babiesMenu = makePopover("house-babies-menu");
   const manageOpen = reg("button", {id: "house-manage-babies-open", textContent: "Manage Babyz..."});
   const playmatesOpen = reg("button", {id: "house-playmates-open", textContent: "Play Together...", disabled: true});
@@ -269,7 +264,9 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   const voiceCmdOpen = reg("button", {id: "house-voice-commands-open", textContent: "Voice Commands...", hidden: true});
   speechMenu.append(speechOpen, voiceCmdOpen);
 
-  makePopover("house-scene-menu");
+  const sceneMenu = makePopover("house-scene-menu");
+  const sceneToggle = reg("button", {textContent: "Turn Off Bubbles", attrs: {role: "menuitemcheckbox"}});
+  sceneMenu.append(sceneToggle);
   const webMenu = makePopover("house-web-menu");
   const helpMenu = makePopover("house-help-menu");
   const helpOpen = reg("button", {id: "house-help-open", textContent: "Babyz Help..."});
@@ -293,7 +290,7 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   const cleanupStatus = reg("output", {id: "house-cleanup-status"});
 
   return {
-    doc, view, house, toolbar, headings, fileMenu, settingsMenu, gotoMenu, babiesMenu, speechMenu, webMenu, helpMenu,
+    doc, view, house, toolbar, headings, fileMenu, settingsMenu, sceneMenu, babiesMenu, speechMenu, webMenu, helpMenu,
     backUp, downloadBaby, babiesDialog, playmatesDialog, playmatesList, grandmaDialog, codeDialog, speechDialog,
     stockForm, stockName, stockImport, voiceLine, voiceOptions, storageStatus, cleanupStatus,
     openedUrls, assignedUrls, timers, setObservedText,
@@ -316,7 +313,7 @@ test("classic menubar organizes File groups, hides empty separators and supports
   assert.equal(page.fileMenu.style.display, "");
   assert.equal(page.fileMenu.children[0].style.padding, "2px 8px");
   assert.equal(page.settingsMenu.children[0].style.padding, "2px 8px");
-  assert.equal(page.gotoMenu.children[0].style.paddingLeft, "22px");
+  assert.equal(page.sceneMenu.children[0].style.paddingLeft, "22px");
   assert.deepEqual(
     page.fileMenu.children.map(node => node.tagName === "HR" ? (node.hidden ? "hr(hidden)" : "hr") : `${node.id}:${node.textContent}`),
     [
@@ -352,13 +349,13 @@ test("classic menubar organizes File groups, hides empty separators and supports
                        preventDefault() { this.defaultPrevented = true; }};
   page.headings["house-settings"].dispatchEvent(secondClick);
   assert.equal(secondClick.defaultPrevented, false);
-  // ArrowRight switches to Go To and focuses its first enabled item; Escape restores focus to Go To.
+  // ArrowRight switches to Babyz and focuses its first enabled item; Escape restores focus to Babyz.
   page.settingsMenu.dispatchEvent({type: "keydown", key: "ArrowRight"});
-  assert.equal(page.gotoMenu.matches(":popover-open"), true);
-  assert.equal(page.doc.activeElement.textContent, "Attic");
-  page.gotoMenu.dispatchEvent({type: "keydown", key: "Escape"});
-  assert.equal(page.gotoMenu.matches(":popover-open"), false);
-  assert.equal(page.doc.activeElement, page.headings["house-goto"]);
+  assert.equal(page.babiesMenu.matches(":popover-open"), true);
+  assert.equal(page.doc.activeElement.textContent, "Manage Babyz...");
+  page.babiesMenu.dispatchEvent({type: "keydown", key: "Escape"});
+  assert.equal(page.babiesMenu.matches(":popover-open"), false);
+  assert.equal(page.doc.activeElement, page.headings["house-babies-menu"]);
 });
 
 test("Web menu matches Petz Reframed links and adapts to hosted browser vs desktop builds", () => {

@@ -276,13 +276,8 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         for name in (active, first):
             expect(hints).not_to_contain_text(name + " —")
         page.keyboard.press("Escape")
-        # The list and the pictured house send the same group to the next room.
-        go_to = page.locator('button[popovertarget="house-goto"]')
-        go_to.press("Enter")
-        expect(page.locator('[data-go-to="Playroom"]')).to_be_disabled()
-        page.locator('[data-go-to="Nursery"]').press("Enter")
-        expect(page.locator("#house-goto")).to_be_hidden()
-        expect(go_to).to_be_focused()
+        # The pictured house sends the whole group to the next room.
+        visit(page, "Nursery")
         see_group(page, guests, "Nursery")
         expect(scene.locator('use[data-playmate][display="none"]')).to_have_count(2)
         for room in ("Attic", "Back Yard", "Family Room", "Clothes Closet", "Kitchen", "Playroom"):
