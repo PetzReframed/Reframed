@@ -2,7 +2,7 @@ import { CUSTOM_BREED_LIMITS, readBreedModule, matchBreedProgram, lnzSections } 
 import { inspectReframedBreed, isReframedBreedBytes } from "../reframed-breed-format.js";
 import { isZipBytes, readReframedZip } from "../../shared/reframed-package-zip.js";
 import { PETZ_SPECIES } from "../species.js";
-import { PALETTE_FILE_LIMITS, readActPalette, readPaletteFile } from "../../shared/browser-palette-file.js";
+import { PALETTE_FILE_LIMITS, isReframedPaletteJsonBytes, readActPalette, readPaletteFile } from "../../shared/browser-palette-file.js";
 import { previewDefinition, previewTextureList, validateTextureBitmap } from "../editor/preview-model.js";
 
 const MiB = 1024 * 1024;
@@ -72,7 +72,11 @@ function breedPictures(file, bytes, species) {
   return { bytes, parent: parent.name.slice(0, -4), pictures, palette: adult.get("palette")?.[0] };
 }
 
-export async function playerHex({ adult, species, furSeed }, { breed, palette, textures = [], texturedIrises, enableTransparency }) {
+export async function playerHex(
+  { adult, species, furSeed },
+  { breed, palette, textures = [], texturedIrises, enableTransparency },
+  { keepAllTextures = false, suppressPaletteNotice = false } = {},
+) {
   const files = [breed, palette, ...textures].filter(Boolean);
   if (files.length > 64 || files.reduce((size, file) => size + file.size, 0) > 32 * MiB) {
     throw new HexFileError("Choose up to 64 hex files, with a combined size of 32 MB or less.");
@@ -82,7 +86,7 @@ export async function playerHex({ adult, species, furSeed }, { breed, palette, t
   const custom = breed && await read(breed, CUSTOM_BREED_LIMITS.fileBytes,
     bytes => breedPictures(breed, bytes, species), "Use a Petz breed file no larger than 4 MB.");
   const paletteOverride = palette && await read(palette, PALETTE_FILE_LIMITS.fileBytes, bytes => {
-    if (/\.(?:bmp|palette\.json)$/i.test(palette.name)) return paletteColors(bytes);
+    if (/\.(?:bmp|palette\.json)$/i.test(palette.name) || isReframedPaletteJsonBytes(bytes)) return paletteColors(bytes);
     if (/\.act$/i.test(palette.name)) {
       const table = readActPalette(bytes);
       return Array.from({ length: 256 }, (_, i) => "#" + [2, 1, 0]
@@ -93,26 +97,42 @@ export async function playerHex({ adult, species, furSeed }, { breed, palette, t
 
   const notices = [];
   const requested = definition.get("palette")?.[0] || custom?.palette;
-  if (requested && !paletteOverride) {
+  if (requested && !paletteOverride && !suppressPaletteNotice) {
     notices.push("Add " + requested.replace(/\.bmp$/i, "") + ".bmp under Hex options to use your pet’s own colors.");
   }
 
   // Explicit choices override embedded and shared bitmaps by basename.
-  const pictures = custom?.pictures ?? new Map();
+  const pictures = custom?.pictures ? new Map(custom.pictures) : new Map();
+  const uploadedByStem = new Map();
   const selected = new Set(), unused = [];
   for (const file of textures) {
     if (!/\.bmp$/i.test(file.name)) throw new HexFileError("Choose .bmp files for textures.");
     const key = file.name.slice(0, -4).toUpperCase();
     if (selected.has(key)) throw new HexFileError("Two textures have the name " + file.name + ". Choose just one.");
     selected.add(key);
-    if (!names.has(key)) {
+    if (!names.has(key) && !keepAllTextures) {
       unused.push(file.name);
       continue;
     }
-    pictures.set(key, await read(file, 4 * MiB,
+    const validated = await read(file, 4 * MiB,
       bytes => validateTextureBitmap(bytes),
-      "Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels."));
+      "Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels.");
+    pictures.set(key, validated);
+    uploadedByStem.set(key, file.name);
+    if (!names.has(key)) unused.push(file.name);
   }
-  if (unused.length) notices.push("This pet doesn’t use " + unused.join(", ") + ".");
-  return { names, custom, pictures, notices, paletteOverride, texturedIrises, enableTransparency };
+  if (unused.length && !keepAllTextures) {
+    notices.push("This pet doesn’t use " + unused.join(", ") + ".");
+  }
+  return {
+    names,
+    custom,
+    pictures,
+    uploadedByStem,
+    requestedPalette: requested || "",
+    notices,
+    paletteOverride,
+    texturedIrises,
+    enableTransparency,
+  };
 }

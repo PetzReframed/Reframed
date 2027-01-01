@@ -50,6 +50,7 @@ export const ODDBALLZ_LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'songs',path:'\\songs',accepts:'music',switch:true},
  {id:'profiles',accepts:'profile',external:true},
  {id:'colours',accepts:'palette',switch:true},
+ {id:'coats',path:'\\art\\textures',accepts:'texture',switch:true},
  {id:'shelf',accepts:'shelf',switch:true},
  {id:'toys',accepts:'toy',switch:true},
  {id:LOADING_SCREEN_FOLDER,accepts:'splash',switch:true},
@@ -57,12 +58,14 @@ export const ODDBALLZ_LOCAL_FILE_FOLDERS=Object.freeze([
 export const ODDBALLZ_LOCAL_FILE_KINDS=Object.freeze({
  music:Object.freeze({folder:'songs',extension:'.wav'}),
  palette:Object.freeze({folder:'colours',extension:'.bmp'}),
+ texture:Object.freeze({folder:'coats',extension:'.bmp'}),
  shelf:Object.freeze({folder:'shelf',extension:'.bmp'}),
  toy:Object.freeze({folder:'toys',extension:'.bmp'}),
  splash:Object.freeze({folder:LOADING_SCREEN_FOLDER,extension:'.bmp'}),
 });
 export const oddballzLocalFileFolder=id=>ODDBALLZ_LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)??null;
-const SONGS=oddballzLocalFileFolder('songs'),PALETTES=oddballzLocalFileFolder('colours');
+const SONGS=oddballzLocalFileFolder('songs'),PALETTES=oddballzLocalFileFolder('colours'),TEXTURES=oddballzLocalFileFolder('coats');
+export const ODDBALLZ_TEXTURE_BYTES=4*1024*1024,ODDBALLZ_TEXTURE_MAX_SIDE=1024;
 // The filmstrips a player's picture can replace, by folder: the Toy Shelf's own two (the shelf with all its
 // parts, and the funnel) and the toys' (physical-owner.js, raygun.js and quark.js ask for each by its path).
 export const ODDBALLZ_PICTURE_STEMS=Object.freeze({shelf:Object.freeze(['SHLF','FUNL']),toys:Object.freeze(['BALL','DROP','FIRE','FOOD','JACK','MAGN','MOLE','QURK','RBUL','RGUN','VIEW','WIND'])});
@@ -86,6 +89,31 @@ function picture(target,bytes){
  if(bytes.length>ODDBALLZ_PICTURE_BYTES)reject('too-large',String(ODDBALLZ_PICTURE_BYTES/1024/1024));
  const size=pictureSize(bytes,bytes.length);if(!size)reject('picture-format');
  return{kind:target.kind,folder:target.folder,name:target.name,bytes,info:{stem:target.stem,...size},converted:false};
+}
+export function oddballzTextureFileName(name){
+ const fileName=localFileNameWith(name,ODDBALLZ_LOCAL_FILE_KINDS.texture.extension);
+ const stem=fileName.slice(0,-ODDBALLZ_LOCAL_FILE_KINDS.texture.extension.length);
+ if(!stem||stem.length>64||!/^[\x20-\x7e]+$/.test(stem)||/[\\/:*?"<>|]/.test(stem)||/^ | $|\.$/.test(stem))reject('name','characters');
+ return fileName;
+}
+function textureBitmapSize(head,size){
+ if(head.length<54||head[0]!==66||head[1]!==77)return null;
+ const d=new DataView(head.buffer,head.byteOffset,head.byteLength),dib=d.getUint32(14,true);
+ if(dib<40||14+dib>size)return null;
+ const width=d.getInt32(18,true),rawHeight=d.getInt32(22,true),height=Math.abs(rawHeight),planes=d.getUint16(26,true),bits=d.getUint16(28,true),comp=d.getUint32(30,true),data=d.getUint32(10,true);
+ if(planes!==1||![1,4,8,16,24,32].includes(bits)||!(comp===0||comp===3&&(bits===16||bits===32)))return null;
+ if(width<1||width>ODDBALLZ_TEXTURE_MAX_SIDE||height<1||height>ODDBALLZ_TEXTURE_MAX_SIDE)return null;
+ const minData=14+dib+(comp===3&&dib===40?12:0);
+ const stride=Math.floor((width*bits+31)/32)*4;
+ if(data<minData||size<data+stride*height)return null;
+ return{width,height};
+}
+function texture(name,bytes){
+ const fileName=oddballzTextureFileName(name);
+ if(bytes.length>ODDBALLZ_TEXTURE_BYTES)reject('too-large',String(ODDBALLZ_TEXTURE_BYTES/1024/1024));
+ const size=textureBitmapSize(bytes,bytes.length);if(!size)reject('texture-format');
+ const stem=fileName.slice(0,-ODDBALLZ_LOCAL_FILE_KINDS.texture.extension.length).toUpperCase();
+ return{kind:'texture',folder:TEXTURES.id,name:fileName,bytes,info:{stem,...size},converted:false};
 }
 // The name a palette keeps: the given name with ".bmp", which must be a palette file's name (Petz 5's rule). The
 // reader's refusals are passed on under their own codes (palette-...: Petz 5's sentences, customBreeds.refused.<code>).
@@ -111,8 +139,13 @@ const listed=name=>{try{popBoxSongPath(name);return true;}catch{return false;}};
 const same=(a,b)=>a===b||a.length===b.length&&a.every((value,index)=>value===b[index]);
 // What the bytes are, for a file a player adds. Answers {kind, folder, name, bytes, info, converted}: bytes are what
 // is stored (the rewritten WAVE file) and converted says whether they differ from the file as given.
-export function identifyOddballzLocalFile(name,bytes){
+export function identifyOddballzLocalFile(name,bytes,{folder=null}={}){
  checkLocalFileBytes(bytes);
+ if(folder===TEXTURES.id){
+  if(bytes[0]!==66||bytes[1]!==77)reject('texture-format');
+  const target=oddballzPictureTarget(name);
+  return target?picture(target,bytes):texture(name,bytes);
+ }
  if(bytes[0]===66&&bytes[1]===77){const target=oddballzPictureTarget(name);return target?picture(target,bytes):palette(name,bytes);} //"BM": a bitmap named like a filmstrip is its picture; any other is a palette or is refused as one
  if(isReframedPaletteJsonBytes(bytes)){
   const hasExt=/\.palette\.json$/i.test(String(name));
@@ -153,6 +186,11 @@ export function checkOddballzLocalFile(folder,name,bytes){
   if(fileName!==name)reject('stored','name');
   try{return{kind:'splash',folder,name,bytes,info:checkLoadingScreenBmp(bytes),converted:false};}catch{reject('stored','kind');}
  }
+ if(folder===TEXTURES.id){
+  let found;try{found=texture(name,bytes);}catch(error){reject('stored',error?.code==='name'?'name':'kind');}
+  if(found.name!==name)reject('stored','name');
+  return found;
+ }
  if(Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder)){
   const target=oddballzPictureTarget(name);if(target?.folder!==folder||target.name!==name)reject('stored','name');
   try{return picture(target,bytes);}catch{reject('stored','kind');}
@@ -187,6 +225,12 @@ export function checkOddballzLocalFileHead(folder,name,head,size){
   try{checkLoadingScreenBmpHead(head,size);}catch{reject('stored','head');}
   return;
  }
+ if(folder===TEXTURES.id){
+  let named=null;try{named=oddballzTextureFileName(name);}catch{}
+  if(named!==name)reject('stored','name');
+  if(size>ODDBALLZ_TEXTURE_BYTES||!textureBitmapSize(head,size))reject('stored','head');
+  return;
+ }
  if(Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder)){
   const target=oddballzPictureTarget(name);if(target?.folder!==folder||target.name!==name)reject('stored','name');
   if(size>ODDBALLZ_PICTURE_BYTES||!pictureSize(head,size))reject('stored','head');
@@ -200,7 +244,7 @@ export function checkOddballzLocalFileHead(folder,name,head,size){
 // player's together), checked by the store inside the transaction that adds a song, so two pages cannot pass them
 // together. Without it (the move of the songs a player already has) the folder has none.
 export const oddballzLocalFileKinds=({stockSongs=null,totalSongBytes=popBoxImportBytes}={})=>Object.freeze({kept,check:checkOddballzLocalFile,checkStored:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
- pictured:(folder,name)=>['palette','shelf','toy','splash'].includes(oddballzLocalFileFolder(folder)?.accepts)&&!/\.json$/i.test(String(name??'')),sounded:folder=>oddballzLocalFileFolder(folder)?.accepts==='music',whole:()=>true,
+ pictured:(folder,name)=>['palette','texture','shelf','toy','splash'].includes(oddballzLocalFileFolder(folder)?.accepts)&&!/\.json$/i.test(String(name??'')),sounded:folder=>oddballzLocalFileFolder(folder)?.accepts==='music',whole:()=>true,
  folderLimits:folder=>Number.isInteger(stockSongs)&&folder===SONGS.id?{files:Math.max(0,popBoxCapacity-stockSongs),totalBytes:totalSongBytes}:null});
 // The sentence for a refusal (Petz 5's own, content/ui-en.json localFiles.refused.<code>); a code without a sentence
 // reads as "could not be stored".

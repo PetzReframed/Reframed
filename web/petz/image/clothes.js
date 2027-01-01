@@ -10,6 +10,7 @@ import { normalizedDirection } from "../paintball-direction.js";
 import { createNativeBitmapPaletteTables } from "../native-texture-codec.js";
 import { indexedBitmap, looseColorTableIndex, textureRemaps } from "../editor/preview-model.js";
 import { NativeRandom } from "../../shared/native-random.js";
+import { sanitizeAuthoredTexturePath } from "./texture-notices.js";
 
 export const CLOTHING_CATEGORIES = CLOTHES_CLOSET_CATEGORIES;
 export const CLOTHING_CATEGORY_LABELS = Object.freeze({
@@ -156,11 +157,20 @@ function isTextureEnd(line) {
 function parseTextureRow(line) {
   const parts = line.trim().split(/[\s,]+/).filter(Boolean);
   if (!parts.length) return null;
-  const stem = parts[0].split(/[\\/]/).pop().replace(/\.bmp$/i, "").toUpperCase();
+  const info = sanitizeAuthoredTexturePath(parts[0]);
+  if (!info.stem) return null;
   const mode = parts[1] !== undefined ? clampInt32(Number.parseInt(parts[1], 10)) : 0;
   const width = parts[2] !== undefined ? Math.max(1, Math.min(1024, Math.trunc(Number(parts[2]) || 256))) : 256;
   const height = parts[3] !== undefined ? Math.max(1, Math.min(1024, Math.trunc(Number(parts[3]) || 256))) : 256;
-  return { name: stem, mode, width, height };
+  return {
+    name: info.stem,
+    rawPath: parts[0],
+    fileName: info.fileName,
+    hintPath: info.hintPath,
+    mode,
+    width,
+    height,
+  };
 }
 
 function parseLineEntry(line) {
@@ -636,7 +646,7 @@ export function applyClothingToBody(base, {
   const loadTextureSlice = (garment, defs, boundPalette = null) => {
     const map = [];
     for (const def of defs) {
-      const bmpBytes = resolveBitmap(garment, def.name);
+      const bmpBytes = resolveBitmap(garment, def.name, def);
       if (!bmpBytes) {
         map.push(-1);
         continue;
