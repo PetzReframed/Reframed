@@ -83,7 +83,7 @@ test('File > File Manager... is Petz 5’s own window on Oddballz’s folders, i
   ['BUTTON','New Folder'],['BUTTON','Move To'],['BUTTON','Copy Egg']
  ]);
  assert.deepEqual(v.all('select').map(node=>[node.getAttribute('aria-label'),node.hidden]),[['Move To',true]]);
- assert.deepEqual(v.all('[data-local-files-folder]').map(node=>[node.dataset.localFilesFolder,node.textContent]),[['songs','Songz'],['profiles','Egg Profiles'],['colours','Palettes'],['shelf','Skinz'],['toys','Toyz']]);
+ assert.deepEqual(v.all('[data-local-files-folder]').map(node=>[node.dataset.localFilesFolder,node.textContent]),[['songs','Songz'],['profiles','Egg Profiles'],['colours','Palettes'],['coats','Textures'],['shelf','Skinz'],['toys','Toyz']]);
  assert.match(v.dialog().querySelectorAll('p')[0].textContent,/Pop Box songs, your eggs/);
  assert.match(v.note(),/Your own songs for the Pop Box/);assert.match(v.note(),/What files work\?/);
  // Oddballz has no Reload game button: palettes and pictures wait for a reload of the page, the rest applies at once.

@@ -663,8 +663,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   // The report server's answer brings the attachment choices, the frozen game's picture and Send (browser-report-server.js).
   reports.lookup(target=>{crashTarget=target;crashAttachments=createBrowserCrashAttachments({document:doc,t,configuration:target.configuration??{}});crashDialog.offer(target.configuration);crashUpload.refresh();if(target.configuration?.enabled===true&&target.configuration.screenshotEnabled===true)crashAttachments.capture(workspace);},said=>{copyStatus.textContent=said;});
   view.console.error(reason);controls();}
- // Petz Profile Copy: the pet file's exact bytes as a browser download.
- function downloadFile({name,bytes}){const url=view.URL.createObjectURL(new view.Blob([bytes],{type:'application/octet-stream'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);}
+ // Petz Profile Copy and editor exports: trigger a browser/desktop file download.
+ function downloadFile({name,bytes}){const type=/\.zip$/i.test(name)?'application/zip':'application/octet-stream';const url=view.URL.createObjectURL(new view.Blob([bytes],{type})),link=doc.createElement('a');link.href=url;link.download=name;const attach=Boolean(doc.body?.appendChild&&typeof link.remove==='function');if(attach)doc.body.appendChild(link);link.click();if(attach)link.remove();view.setTimeout(()=>view.URL.revokeObjectURL(url),60000);}
  function activateAudio(){const attempt=audioUnlock.resume();void attempt.then(running=>{if(!running&&phase==='awaiting-audio'){label.textContent=t('audio.retry');}});return attempt;}
  async function launch(automatic=false,restarting=false,roomSwitch=false){
   if(desktopUpdate.pending)return;

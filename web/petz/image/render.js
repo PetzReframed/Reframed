@@ -49,6 +49,12 @@ import {
   parsePaletteBmpFile,
   serializePetzBodyPaintKey,
 } from "./paint-palettes.js";
+import {
+  buildTextureDetailsList,
+  extractLnzAuthoredTexturePaths,
+  formatMissingPaletteNotice,
+  formatMissingTexturesNotice,
+} from "./texture-notices.js";
 import { composeRoomProps, roomPropSpecs } from "./room-props.js";
 import {
   CURATED_CLIPS,
@@ -1089,7 +1095,7 @@ export function createImageWorkspace({ fetch } = {}) {
       } else if (pal && typeof pal.arrayBuffer === "function") {
         palName = pal.name || palName;
         if (!pal.size || pal.size > PALETTE_FILE_LIMITS.fileBytes) {
-          throw new HexFileError("Choose an 8-bit 256-color BMP palette no larger than 8 MB.");
+          throw new HexFileError("Choose a .palette.json, .bmp, or .act palette file no larger than 8 MB.");
         }
         bytes = new Uint8Array(await pal.arrayBuffer());
       }
@@ -1099,7 +1105,7 @@ export function createImageWorkspace({ fetch } = {}) {
           paletteHex = parsed.hex;
           paletteRgb = parsed.oddballzRgb;
         } catch (error) {
-          throw new HexFileError(error?.message || "Couldn’t open this palette file. Use a 256-color .bmp palette.");
+          throw new HexFileError(error?.message || "Couldn’t open this palette file. Use a .palette.json, 256-color .bmp, or .act palette.");
         }
       }
     }
@@ -1351,12 +1357,28 @@ export function createImageWorkspace({ fetch } = {}) {
     return resolved;
   }
 
-  const resolveGarmentBitmap = (garment, upperName, petPictures = null, excludedStems = null) =>
-    garment.bitmaps?.get(upperName) ??
-    petPictures?.get(upperName) ??
-    resolveCustomTexture(upperName, excludedStems)?.bytes ??
-    commonClothBitmaps?.get(upperName) ??
-    null;
+  const resolveGarmentBitmapRecord = (garment, upperName, explicitPictures = null, uploadedByStem = null, excludedStems = null) => {
+    if (garment.bitmaps?.has(upperName)) {
+      return { bytes: garment.bitmaps.get(upperName), status: "bundled" };
+    }
+    if (explicitPictures?.has(upperName)) {
+      return {
+        bytes: explicitPictures.get(upperName),
+        status: uploadedByStem?.has(upperName) ? "uploaded" : "bundled",
+      };
+    }
+    const shared = resolveCustomTexture(upperName, excludedStems);
+    if (shared?.bytes instanceof Uint8Array) {
+      return {
+        bytes: shared.bytes,
+        status: shared.source === "localFiles" ? "localFiles" : "uploaded",
+      };
+    }
+    if (commonClothBitmaps?.has(upperName)) {
+      return { bytes: commonClothBitmaps.get(upperName), status: "bundled" };
+    }
+    return null;
+  };
 
   async function ensureSpeciesLibrary(species, packet) {
     if (speciesLibraries.has(species)) return speciesLibraries.get(species);
@@ -1392,20 +1414,31 @@ export function createImageWorkspace({ fetch } = {}) {
     const excludedStems = new Set(
       (hexOptions?.excludedTextures ?? []).map(normalizeTextureStem).filter(Boolean),
     );
-    const hex = await playerHex(appearance, hexOptions ?? {});
-    const { names, pictures, custom, notices, paletteOverride, texturedIrises, enableTransparency } = hex;
-    for (const name of names) {
-      if (!pictures.has(name)) {
-        const shared = resolveCustomTexture(name, excludedStems);
-        if (shared) pictures.set(name, shared.bytes);
-      }
-    }
+    const hex = await playerHex(appearance, hexOptions ?? {}, {
+      keepAllTextures: true,
+      suppressPaletteNotice: true,
+    });
+    const {
+      names,
+      pictures: explicitPictures,
+      uploadedByStem,
+      requestedPalette,
+      custom,
+      notices: staticNotices,
+      paletteOverride,
+      texturedIrises,
+      enableTransparency,
+    } = hex;
+    const adultSectionsForHints = looseLnzSections(encodeLnzText(appearance.adult), appearance.furSeed);
+    const authoredCoatPaths = extractLnzAuthoredTexturePaths(adultSectionsForHints.get("texture list"));
+
     const { payload: data } = await ensureBundle();
     const breeds = data.breeds.filter(packet => packet.species === species);
     const matches = name => name && breeds.find(packet =>
       packet.modules[0].container.split("/").pop().split(".")[0].toLowerCase() === name.toLowerCase());
     const pathStem = appearance.definitionPath?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "");
     const own = matches(custom?.parent) ?? matches(appearance.breedName) ?? matches(pathStem);
+    const needsCustomBreed = !own && !custom;
     const packet = nativeBunnyLooksPacket(own ?? matches(species === "cat" ? "Calico" : "Scottie"), data.bunnyLooks);
 
     const stock = new Map();
@@ -1413,12 +1446,12 @@ export function createImageWorkspace({ fetch } = {}) {
       for (const row of source?.resources ?? []) {
         if (row.type !== "BMP") continue;
         const name = row.name.toUpperCase();
-        if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
+        if (names.has(name) && !explicitPictures.has(name) && !stock.has(name)) stock.set(name, row);
       }
     };
     const needsMoreStock = () => {
       for (const name of names) {
-        if (!pictures.has(name) && !stock.has(name)) return true;
+        if (!explicitPictures.has(name) && !stock.has(name)) return true;
       }
       return false;
     };
@@ -1441,7 +1474,7 @@ export function createImageWorkspace({ fetch } = {}) {
       for (const fileRow of data.files ?? []) {
         if (!/\/(?:Downloaded_Textures|Textures)\/[^/]+\.bmp$/i.test(fileRow.path ?? "")) continue;
         const stem = fileRow.path.split("/").pop().slice(0, -4).toUpperCase();
-        if (names.has(stem) && !pictures.has(stem) && !stock.has(stem)) stock.set(stem, fileRow);
+        if (names.has(stem) && !explicitPictures.has(stem) && !stock.has(stem)) stock.set(stem, fileRow);
       }
       for (const mod of data.garments?.modules ?? []) collectStock(mod);
     }
@@ -1452,16 +1485,44 @@ export function createImageWorkspace({ fetch } = {}) {
     if (!custom) rowsToAttach.push(packet.breedModule);
     await attachRows(rowsToAttach);
 
-    for (const [name, row] of stock) pictures.set(name, row.encoded);
+    const stockPictures = new Map();
+    for (const [name, row] of stock) {
+      if (row?.encoded instanceof Uint8Array) stockPictures.set(name, row.encoded);
+    }
     const moduleBytes = custom?.bytes ?? packet.breedModule.encoded;
     const breed = { id: packet.breedId, species, container: packet.modules[0].container };
     if (!own) {
-      notices.push("Using " + breed.container.split("/").pop() + " until you add the breed file for " + appearance.breedName + ".");
+      staticNotices.push("Using " + breed.container.split("/").pop() + " until you add the breed file for " + appearance.breedName + ".");
     }
     onLoading();
 
+    function resolveCoatBitmapRecord(stem) {
+      if (uploadedByStem.has(stem) && explicitPictures.has(stem)) {
+        return { bytes: explicitPictures.get(stem), status: "uploaded" };
+      }
+      const shared = resolveCustomTexture(stem, excludedStems);
+      if (shared?.bytes instanceof Uint8Array) {
+        return {
+          bytes: shared.bytes,
+          status: shared.source === "localFiles" ? "localFiles" : "uploaded",
+        };
+      }
+      if (explicitPictures.has(stem)) {
+        return { bytes: explicitPictures.get(stem), status: "bundled" };
+      }
+      if (stockPictures.has(stem)) {
+        return { bytes: stockPictures.get(stem), status: "bundled" };
+      }
+      return null;
+    }
+
     const modelsByPalette = new Map();
+    let modelsTextureVersion = customTextureVersion;
     function getModelsForPalette(palKey, overrideHex) {
+      if (modelsTextureVersion !== customTextureVersion) {
+        modelsByPalette.clear();
+        modelsTextureVersion = customTextureVersion;
+      }
       if (modelsByPalette.has(palKey)) return modelsByPalette.get(palKey);
       const instance = createPreviewModels(request => ({
         ready: true,
@@ -1470,7 +1531,7 @@ export function createImageWorkspace({ fetch } = {}) {
           type,
           name,
           bytes: type === "BMP"
-            ? [pictures.get(name)]
+            ? [resolveCoatBitmapRecord(name)?.bytes]
             : [null, speciesLib.libraryMap.get(type.toUpperCase() + ":" + name.toUpperCase())],
         })),
       }), {
@@ -1618,7 +1679,9 @@ export function createImageWorkspace({ fetch } = {}) {
       };
     }
 
-    const activePetPalette = paletteOverride ?? palette;
+    const activePetPalette = paletteOverride ??
+      (requestedPalette ? resolvePaletteRecord(requestedPalette)?.hex : null) ??
+      palette;
     const paintConfig = inspectPetzPaintConfig(
       appearance.adult,
       species,
@@ -1631,10 +1694,82 @@ export function createImageWorkspace({ fetch } = {}) {
     let cachedLoadedClip = null;
     let cachedLoadedPaintKey = null;
     let cachedLoadedCoatPalKey = null;
+    let cachedLoadedTexVer = -1;
     let cachedLoadedModel = null;
     let cachedCustomPaint = null;
-    let missingTextureReported = false;
-    let lastMissingTextures = [];
+    let lastCoatMissingSet = new Set();
+    let lastGarmentTextureRows = [];
+    let lastConnectedToySession = null;
+    let lastCoatPaletteSatisfied = false;
+
+    function computeTextureDetails() {
+      const rows = [];
+      for (const stem of names) {
+        const authored = authoredCoatPaths.get(stem);
+        const rec = resolveCoatBitmapRecord(stem);
+        const isMissing = !rec || lastCoatMissingSet.has(stem);
+        rows.push({
+          stem,
+          fileName: authored?.fileName,
+          hintPath: authored?.hintPath,
+          status: isMissing ? "missing" : rec.status,
+          source: "coat",
+        });
+      }
+      for (const gRow of lastGarmentTextureRows) {
+        rows.push(gRow);
+      }
+      if (lastConnectedToySession?.textureDetails) {
+        const connLabel = `connected item: ${lastConnectedToySession.name}`;
+        for (const detail of lastConnectedToySession.textureDetails) {
+          rows.push({
+            stem: detail.stem,
+            fileName: detail.fileName,
+            hintPath: detail.hintPath,
+            status: detail.status,
+            source: connLabel,
+          });
+        }
+      }
+      return buildTextureDetailsList(rows);
+    }
+
+    function computeNotices(sessionKind = "pet") {
+      const out = [...staticNotices];
+      const details = computeTextureDetails();
+      const usedStems = new Set(details.map(d => d.stem));
+      const unusedUploaded = [];
+      for (const [stem, fileName] of uploadedByStem) {
+        if (!usedStems.has(stem)) unusedUploaded.push(fileName);
+      }
+      if (unusedUploaded.length) {
+        out.push("This pet doesn’t use " + unusedUploaded.join(", ") + ".");
+      }
+      if (requestedPalette) {
+        const palSatisfied = Boolean(
+          paletteOverride ||
+          lastCoatPaletteSatisfied ||
+          resolvePaletteRecord(requestedPalette),
+        );
+        if (!palSatisfied) {
+          const palMsg = formatMissingPaletteNotice({
+            game: "petz",
+            paletteName: requestedPalette,
+            kind: sessionKind,
+          });
+          if (palMsg && !out.includes(palMsg)) out.push(palMsg);
+        }
+      }
+      const texMsg = formatMissingTexturesNotice({
+        game: "petz",
+        kind: sessionKind,
+        breedName: appearance.breedName,
+        needsCustomBreed,
+        details,
+      });
+      if (texMsg && !out.includes(texMsg)) out.push(texMsg);
+      return out;
+    }
 
     function serializeClothPalettesKey(clothesIds, rawClothPalettes) {
       if (!clothesIds.length || !rawClothPalettes || typeof rawClothPalettes !== "object") return "";
@@ -1686,36 +1821,40 @@ export function createImageWorkspace({ fetch } = {}) {
     ) {
       const look = normalizeBodyLook(rawBody);
       const bodyKey = `${look.age},${look.fatness},${look.bodyScale},${look.ballScale},${look.headSize},${look.earLength},${look.pawSize},${look.bodyLength},${look.faceLength},${look.legLength},${look.fuzzDelta}`;
-      const coatPalRec = rawCoatPalette ? resolvePaletteRecord(rawCoatPalette) : null;
-      const coatPalKey = coatPalRec?.id ?? "";
-      const effectivePetPalette = coatPalRec?.hex ?? activePetPalette;
+      const explicitCoatPalRec = rawCoatPalette ? resolvePaletteRecord(rawCoatPalette) : null;
+      lastCoatPaletteSatisfied = Boolean(explicitCoatPalRec);
+      const autoRequestedPalRec = !explicitCoatPalRec && !paletteOverride && requestedPalette
+        ? resolvePaletteRecord(requestedPalette)
+        : null;
+      const effectiveCoatPalRec = explicitCoatPalRec ?? autoRequestedPalRec ?? null;
+      const coatPalKey = effectiveCoatPalRec?.id ?? "";
+      const effectivePetPalette = effectiveCoatPalRec?.hex ?? paletteOverride ?? palette;
       const paintKey = serializePetzBodyPaintKey(rawBodyPaint);
       const clothPalKey = serializeClothPalettesKey(clothesIds, rawClothPalettes);
-      const texVer = clothesIds.length ? customTextureVersion : 0;
+      const texVer = customTextureVersion;
       const key = `${clip}|${coatPalKey}|${clothesIds.join(",")}|${clothPalKey}|${texVer}|${bodyKey}|${paintKey}`;
       if (cachedClipKey === key && cachedClipData) return cachedClipData;
       if (
         cachedLoadedClip !== clip ||
         cachedLoadedPaintKey !== paintKey ||
         cachedLoadedCoatPalKey !== coatPalKey ||
+        cachedLoadedTexVer !== texVer ||
         !cachedLoadedModel
       ) {
         const painted = paintKey
           ? applyPetzPaintToAppearance(appearance, rawBodyPaint, effectivePetPalette)
           : { appearance, customPaint: null };
-        const activeModels = getModelsForPalette(coatPalKey, coatPalRec?.hex ?? null);
+        const activeModels = getModelsForPalette(coatPalKey, effectiveCoatPalRec?.hex ?? null);
         cachedLoadedModel = await activeModels.load({ ...painted.appearance, breed, animation: clip });
         cachedCustomPaint = painted.customPaint;
         cachedLoadedClip = clip;
         cachedLoadedPaintKey = paintKey;
         cachedLoadedCoatPalKey = coatPalKey;
+        cachedLoadedTexVer = texVer;
       }
       const loaded = cachedLoadedModel;
-      if (!missingTextureReported && loaded.missingTextures.length) {
-        missingTextureReported = true;
-        notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
-      }
-      const missingGarmentTextures = new Set();
+      lastCoatMissingSet = new Set(loaded.missingTextures ?? []);
+      const garmentRows = [];
       const textureSources = new Map();
       for (const [index, tile] of loaded.textureSources) {
         textureSources.set(index, {
@@ -1766,10 +1905,24 @@ export function createImageWorkspace({ fetch } = {}) {
                 clothingTexturePalettes,
                 adjustments,
                 textureSources,
-                resolveBitmap: (garment, upperName) => {
-                  const found = resolveGarmentBitmap(garment, upperName, pictures, excludedStems);
-                  if (!found && upperName) missingGarmentTextures.add(upperName);
-                  return found;
+                resolveBitmap: (garment, upperName, def) => {
+                  const found = resolveGarmentBitmapRecord(
+                    garment,
+                    upperName,
+                    explicitPictures,
+                    uploadedByStem,
+                    excludedStems,
+                  );
+                  if (upperName) {
+                    garmentRows.push({
+                      stem: upperName,
+                      fileName: def?.fileName,
+                      hintPath: def?.hintPath,
+                      status: found ? found.status : "missing",
+                      source: `clothes: ${garment.name}`,
+                    });
+                  }
+                  return found?.bytes ?? null;
                 },
                 originalPalette: palette,
                 enableTransparency,
@@ -1779,7 +1932,7 @@ export function createImageWorkspace({ fetch } = {}) {
           }
           : null,
       });
-      lastMissingTextures = [...new Set([...loaded.missingTextures, ...missingGarmentTextures])];
+      lastGarmentTextureRows = garmentRows;
       const clothingRouting = garments.length && garmentPalettes
         ? extractClothingPaletteRouting(rawPrepared, clothingTexturePalettes)
         : null;
@@ -1816,13 +1969,16 @@ export function createImageWorkspace({ fetch } = {}) {
       clips: speciesLib.clips,
       lastRender: null,
       get notices() {
-        return [...notices];
+        return computeNotices(session.kind ?? "pet");
       },
       get textureNames() {
-        return [...names].sort();
+        return computeTextureDetails().map(d => d.stem).sort();
       },
       get missingTextures() {
-        return [...lastMissingTextures];
+        return computeTextureDetails().filter(d => d.status === "missing").map(d => d.stem);
+      },
+      get textureDetails() {
+        return computeTextureDetails();
       },
       standingLoops() {
         if (!speciesLib.standingCache) {
@@ -1849,8 +2005,12 @@ export function createImageWorkspace({ fetch } = {}) {
         const connSpec = options?.connectedToy
           ? normalizeConnectedToySpec(options.connectedToy, "petz")
           : null;
+        if (!connSpec) {
+          lastConnectedToySession = null;
+        }
         if (connSpec) {
           const toySession = await resolvePetzConnectedToySession(connSpec.toyId);
+          lastConnectedToySession = toySession && toySession.is3d ? toySession : null;
           if (toySession && typeof toySession.renderConnectedFrame === "function") {
             const resolvedSocket = connSpec.socket === "auto"
               ? resolveAutoToySocket({
@@ -1946,7 +2106,7 @@ export function createImageWorkspace({ fetch } = {}) {
           options: options ?? {},
         });
         if (options?.raw) session.lastRender = rendered;
-        return { ...rendered, notices: [...notices] };
+        return { ...rendered, notices: computeNotices(session.kind ?? "pet") };
       },
       dispose() {
         cachedClipData = null;
@@ -1954,11 +2114,13 @@ export function createImageWorkspace({ fetch } = {}) {
         cachedLoadedClip = null;
         cachedLoadedPaintKey = null;
         cachedLoadedCoatPalKey = null;
+        cachedLoadedTexVer = -1;
         cachedLoadedModel = null;
         cachedCustomPaint = null;
         session.lastRender = null;
         modelsByPalette.clear();
-        pictures.clear();
+        explicitPictures.clear();
+        stockPictures.clear();
       },
     };
     petSessions.get(petId)?.dispose?.();
@@ -1983,6 +2145,8 @@ export function createImageWorkspace({ fetch } = {}) {
         ensureSpeciesLibrary,
         addPetSession: addPet,
         getCustomTexture: stem => resolveCustomTexture(stem)?.bytes ?? null,
+        resolveCustomTexture,
+        getCustomTextureVersion: () => customTextureVersion,
       });
     }
     return petzCatalog;
@@ -1995,6 +2159,7 @@ export function createImageWorkspace({ fetch } = {}) {
         unpack: (packed, opts) => ensureKeeper().unpack(packed, opts),
         resolveCustomTexture,
         getCustomTextureVersion: () => customTextureVersion,
+        resolvePaletteRecord,
       });
     }
     return oddballz;
@@ -2007,6 +2172,7 @@ export function createImageWorkspace({ fetch } = {}) {
         unpack: (packed, opts) => ensureKeeper().unpack(packed, opts),
         resolveCustomTexture,
         getCustomTextureVersion: () => customTextureVersion,
+        resolvePaletteRecord,
       });
     }
     return babyz;

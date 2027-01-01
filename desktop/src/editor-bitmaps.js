@@ -153,12 +153,13 @@ function grid({rows,colors={},transparent},display){
 }
 
 export async function makeTexture(context,args,source){
- const {x=0,y=0,paletteId,colorTable:table,rows,uploadId,alphaThreshold}=args;
+ const {x=0,y=0,paletteId,colorTable:table,rows,uploadId,workFile,alphaThreshold}=args;
  let image;
- if(uploadId!==undefined){
-  check(typeof uploadId==='string'&&uploadId&&[rows,args.colors,args.transparent,args.width,args.height,args.format,args.pixels,table].every(v=>v===undefined),
-   'Supply a PNG uploadId without other pixel sources or dimensions.');
-  image=browserPngToRgba(context.upload(uploadId),256);
+ if(uploadId!==undefined||workFile!==undefined){
+  check((uploadId===undefined)!==(workFile===undefined)&&[rows,args.colors,args.transparent,args.width,args.height,args.format,args.pixels,table].every(v=>v===undefined),
+   'Supply one PNG uploadId or workFile without other pixel sources or dimensions.');
+  const pngBytes=workFile!==undefined?await context.readWorkFile(workFile):context.upload(uploadId);
+  image=browserPngToRgba(pngBytes,256);
   args={...args,width:image.width,height:image.height,format:'rgba'};
  }
  check(alphaThreshold===undefined||index(alphaThreshold)&&alphaThreshold>0&&['indexAlpha','rgba'].includes(args.format),

@@ -16,19 +16,43 @@ import {savedPetFilename} from './editor-pets.js';
 
 const max=16*1024*1024,chunk=384*1024;
 const id={type:'string',pattern:'^draft-[0-9]+$'},uploadId={type:'string',pattern:'^upload-[0-9]+$'};
+const workPath={type:'string',minLength:1,maxLength:240,description:'Relative file path inside the MCP work folder.'};
+const exportFileName={type:'string',minLength:1,maxLength:128,description:'Optional output filename inside the MCP exports folder.'};
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
 const data={type:'string',minLength:4,maxLength:chunk*4/3,description:'Base64 without a data URL. Each chunk is encoded separately.'};
 const read={offset:integer(0,40*1024*1024),length:integer(1,chunk)};
-const tool=(name,description,properties,required)=>({name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}});
+const exportOptions={
+ fileName:exportFileName,
+ saveToExportFolder:{type:'boolean',description:'Write a copy into the MCP work folder exports directory when offset is 0 (default true when available).'},
+ includeData:{type:'boolean',description:'Include base64 data in the reply (default true; set false when exporting only to exportFolder).'}
+};
+const tool=(name,description,properties={},required)=>({name,description,inputSchema:{type:'object',properties,...(required?{required}:{}),additionalProperties:false}});
 export const transferTools=[
+ tool('list_work_files','List files in the configured MCP work folder and its exports subfolder. Returns workFolder, exportFolder and file metadata.',{
+  exportsOnly:{type:'boolean',description:'Only list files inside the exports subfolder.'}
+ }),
+ tool('stage_work_file','Read a file from the MCP work folder by relative path into an uploadId without base64 transfer. Use the returned uploadId with import_asset, import_appearance, create_texture, create_skin, create_playscene or create_sound_pack.',{
+  path:workPath
+ },['path']),
+ tool('write_work_file','Write a file into the MCP work folder by relative path. Supply exactly one of data (base64), uploadId or assetId.',{
+  path:workPath,data,uploadId,assetId:id,overwrite:{type:'boolean'}
+ },['path']),
  tool('upload_chunk','Stage input bytes in memory only. First call includes size in bytes. Continue with the returned uploadId and next offset. Use import_asset or an authoring tool when complete, then discard_upload.',{uploadId,size:integer(1,max),offset:integer(0,max),data},['data']),
  tool('discard_upload','Release a temporary upload. Completed drafts stay available.',{uploadId},['uploadId']),
- tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig, .bunny, .breed.json/.zip or .toy/.clo .json/.zip file by its filename and uploadId. Custom names and IDs are preserved, and Pig.dog and Bunny.cat are accepted too. Only appearance and identity differences against the installed template are allowed. Supply any loose textures separately.',{name:{type:'string',minLength:1,maxLength:128},uploadId},['name','uploadId']),
- tool('import_asset','Stage a checked Petz 4 or 5 pet, palette, texture, voice, Case skin, custom playscene or song. Supply one of data or uploadId. Pet names come from the file. Other files require a filename including extension. For a .toy use kind toy to stage a read-only copy for pen_run. Use import_appearance for editable appearance files.',{
-  kind:{type:'string',enum:['pet','toy','palette','texture','sound','skin','music','playscene']},name:{type:'string',maxLength:128},data,uploadId
+ tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig, .bunny, .breed.json/.zip or .toy/.clo .json/.zip file by uploadId (with name) or by workFile from the MCP work folder. Custom names and IDs are preserved, and Pig.dog and Bunny.cat are accepted too. Only appearance and identity differences against the installed template are allowed. Supply any loose textures separately.',{
+  name:{type:'string',minLength:1,maxLength:128},uploadId,workFile:workPath
+ }),
+ tool('import_asset','Stage a checked Petz 4 or 5 pet, palette, texture, voice, Case skin, custom playscene or song. Supply one of data, uploadId or workFile. Pet names come from the file. Other files require a filename including extension (derived automatically from workFile when omitted). For a .toy use kind toy to stage a read-only copy for pen_run. Use import_appearance for editable appearance files.',{
+  kind:{type:'string',enum:['pet','toy','palette','texture','sound','skin','music','playscene']},name:{type:'string',maxLength:128},data,uploadId,workFile:workPath
  },['kind']),
- tool('export_asset','Read a shared draft in the selected game format. Returns base64, total byte size and SHA-256. Continue at nextOffset until null. No file paths or installed library access.',{assetId:id,...read},['assetId']),
- tool('export_bundle','Read a ZIP of selected drafts in the target formats. Linked breeds, textures, garments, palettes and voices are included. Add other dependencies by ID. Retail bundles use game-relative paths. Pass the same ordered assetIds with nextOffset for each chunk.',{assetIds:{type:'array',minItems:1,maxItems:32,uniqueItems:true,items:id},...read},['assetIds'])
+ tool('export_asset','Export a shared draft in the selected game format. Automatically writes the file into the MCP work folder exports directory when available (returning exportedPath), and returns base64, total byte size and SHA-256 unless includeData is false. Continue at nextOffset until null.',{
+  assetId:id,...read,...exportOptions
+ },['assetId']),
+ tool('export_bundle','Export a ZIP of selected drafts and their required linked assets (breeds, textures, garments, palettes and voices) in the target formats. Automatically writes the ZIP into the MCP work folder exports directory when available (returning exportedPath), and returns base64 chunks unless includeData is false. Retail bundles use game-relative paths. Pass the same ordered assetIds with nextOffset for each chunk.',{
+  assetIds:{type:'array',minItems:1,maxItems:32,uniqueItems:true,items:id},
+  includeLinked:{type:'boolean',description:'Include required linked drafts in the ZIP (default true).'},
+  ...read,...exportOptions
+ },['assetIds'])
 ];
 
 function decode(value){
@@ -42,6 +66,12 @@ function encode(bytes){
  return btoa(text);
 }
 
+function checkExportName(value){
+ if(typeof value!=='string'||!value.length||value.length>128||/[\\/:*?"<>|\x00-\x1f]|^[. ]|[. ]$/.test(value))
+  throw Error('Choose a safe export filename without directories.');
+ return value;
+}
+
 export function createTransfers(){
  const uploads=new Map();
  let serial=0;
@@ -49,6 +79,14 @@ export function createTransfers(){
   const row=uploads.get(id);
   if(!row||row.used!==row.bytes.length)throw Error('Choose a complete upload from this session.');
   return row.bytes.slice();
+ }
+ function stageBytes(bytes){
+  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>max)throw Error('Choose a file from 1 byte up to 16 MiB.');
+  const total=[...uploads.values()].reduce((sum,row)=>sum+row.bytes.length,0);
+  if(uploads.size>=32||bytes.length+total>max)throw Error('Temporary storage is full. Use discard_upload.');
+  const nextId='upload-'+(++serial);
+  uploads.set(nextId,{bytes:bytes.slice(),used:bytes.length});
+  return {uploadId:nextId,size:bytes.length,nextOffset:bytes.length,complete:true};
  }
  function write({uploadId,size,offset=0,data}){
   const part=decode(data);
@@ -65,17 +103,48 @@ export function createTransfers(){
   return {uploadId,size:row.bytes.length,nextOffset:row.used,complete:row.used===row.bytes.length};
  }
  async function call(tool,args,context){
+  if(tool==='list_work_files'){
+   if(!context.workFolder)throw Error('MCP work folder is unavailable.');
+   const listed=await context.workFolder.list();
+   const files=args.exportsOnly===true?(listed.files??[]).filter(item=>item.inExports):listed.files??[];
+   return {workFolder:listed.workFolder,exportFolder:listed.exportFolder,isDefault:listed.isDefault,files};
+  }
+  if(tool==='stage_work_file'){
+   const bytes=await context.readWorkFile(args.path);
+   const staged=stageBytes(bytes);
+   return {...staged,path:args.path,sha256:await assetHash(bytes)};
+  }
+  if(tool==='write_work_file'){
+   if(!context.workFolder)throw Error('MCP work folder is unavailable.');
+   const sources=[args.data,args.uploadId,args.assetId].filter(v=>v!==undefined);
+   if(sources.length!==1)throw Error('Supply exactly one of data, uploadId or assetId.');
+   const bytes=args.data!==undefined
+    ?decode(args.data)
+    :args.uploadId!==undefined
+     ?upload(args.uploadId)
+     :(await targetFile(context.get(args.assetId),context.target)).bytes;
+   return context.workFolder.write(args.path,bytes,{overwrite:args.overwrite!==false});
+  }
   if(tool==='upload_chunk')return write(args);
   if(tool==='discard_upload'){
    if(!uploads.delete(args.uploadId))throw Error('Unknown upload.');
    return {discarded:true};
   }
-  if(tool==='import_appearance')return context.stage(await appearanceDraft(context,args.name,upload(args.uploadId)));
+  if(tool==='import_appearance'){
+   const hasUpload=args.uploadId!==undefined,hasWork=args.workFile!==undefined;
+   if(hasUpload===hasWork)throw Error('Choose either uploadId or workFile.');
+   const resolvedName=args.name??(hasWork?args.workFile.split(/[\\/]/).pop():undefined);
+   if(typeof resolvedName!=='string'||!resolvedName.length||resolvedName.length>128)
+    throw Error('Supply the appearance filename including extension.');
+   const bytes=hasWork?await context.readWorkFile(args.workFile):upload(args.uploadId);
+   return context.stage(await appearanceDraft(context,resolvedName,bytes));
+  }
   if(tool==='import_asset'){
-   const {kind,name,data,uploadId}=args;
+   const {kind,data,uploadId,workFile}=args;
+   const name=args.name??(workFile!==undefined?workFile.split(/[\\/]/).pop():undefined);
    checkKind(context.target,kind);
-   if((data===undefined)===(uploadId===undefined))throw Error('Choose either data or uploadId.');
-   const bytes=data===undefined?upload(uploadId):decode(data);
+   if([data,uploadId,workFile].filter(v=>v!==undefined).length!==1)throw Error('Choose one of data, uploadId or workFile.');
+   const bytes=workFile!==undefined?await context.readWorkFile(workFile):data===undefined?upload(uploadId):decode(data);
    if(kind==='pet')return context.stage(petDraft(bytes));
    if(kind==='toy')return context.stage(openItemPreview('toy',name,bytes));
    if(!['palette','texture','sound','skin','music','playscene'].includes(kind)||!name)throw Error('Choose a supported data file and give its filename.');
@@ -98,15 +167,42 @@ export function createTransfers(){
    }
    return context.stage(asset);
   }
-  const file=tool==='export_bundle'?await bundle(context,args.assetIds):await targetFile(context.get(args.assetId),context.target);
-  const {offset=0,length=chunk}=args;
+  const file=tool==='export_bundle'
+   ?await bundle(context,args.assetIds,{includeSupport:args.includeLinked!==false})
+   :await targetFile(context.get(args.assetId),context.target);
+  const outName=args.fileName!==undefined?checkExportName(args.fileName):file.name;
+  if(tool==='export_bundle'&&!/\.zip$/i.test(outName))throw Error('Bundle export fileName must end with .zip.');
+  const {offset=0,length=chunk,includeData=true,saveToExportFolder}=args;
+  if(!includeData&&offset!==0)throw Error('Omit offset when includeData is false.');
   if(offset>=file.bytes.length)throw Error('Offset is outside this file.');
   const end=Math.min(offset+length,file.bytes.length);
-  return {target:context.target,name:file.name,size:file.bytes.length,sha256:await assetHash(file.bytes),lost:file.lost,
+  let saved=null;
+  if(offset===0&&saveToExportFolder!==false){
+   if(context.workFolder){
+    if(saveToExportFolder===true){
+     saved=await context.workFolder.writeExport(outName,file.bytes);
+    }else if(await context.workFolder.info()){
+     saved=await context.workFolder.writeExport(outName,file.bytes);
+    }
+   }else if(saveToExportFolder===true){
+    throw Error('MCP work folder is unavailable.');
+   }
+  }
+  if(!includeData&&!saved)throw Error('MCP work folder is unavailable; keep includeData true to read bytes.');
+  return {
+   target:context.target,
+   name:outName,
+   size:file.bytes.length,
+   sha256:await assetHash(file.bytes),
+   lost:file.lost,
+   ...(saved?{exportedPath:saved.fullPath,exportFolder:saved.exportFolder}:{}),
    hexOptions:offset===0?(tool==='export_bundle'?file.hexOptions:hexSetup(context.target,[context.get(args.assetId)])):undefined,
-   offset,nextOffset:end===file.bytes.length?null:end,data:encode(file.bytes.subarray(offset,end))};
+   offset,
+   nextOffset:!includeData||end===file.bytes.length?null:end,
+   ...(includeData?{data:encode(file.bytes.subarray(offset,end))}:{})
+  };
  }
- return {call,upload,clear:()=>uploads.clear()};
+ return {call,upload,stageBytes,clear:()=>uploads.clear()};
 }
 
 const blankPalette=new Uint8Array(1024);
@@ -283,11 +379,25 @@ const retailFolders={
  wallpaper:'Resource/Wallpaper',toy:'Resource/Toyz',clothes:'Resource/Clothes',palette:'Resource/Palettes',texture:'Art/Textures'
 };
 
-export async function bundle(context,ids){
+function zipBaseStem(name,fallback){
+ const stripped=String(name??'')
+  .replace(/\.(?:breed|toy|clo|pet|palette|voice|playscene)\.(?:json|zip)$/i,'')
+  .replace(/\.[^.]+$/,'')
+  .replace(/[\\/:*?"<>|\x00-\x1f]+/g,'-')
+  .trim();
+ return stripped||fallback;
+}
+
+export async function bundle(context,ids,{includeSupport=true}={}){
  if(!Array.isArray(ids)||!ids.length||ids.length>32||new Set(ids).size!==ids.length)throw Error('Choose distinct draft IDs.');
  const writer=createBackupArchiveWriter(),seen=new Set(),lost=[];
  const drafts=ids.map(id=>context.get(id)),selected=new Set(drafts);
- for(const draft of drafts)for(const file of context.supportFor(draft))selected.add(file);
+ if(includeSupport!==false){
+  const support=typeof context.requiredSupportFor==='function'
+   ?context.requiredSupportFor(drafts)
+   :drafts.flatMap(draft=>context.supportFor(draft));
+  for(const file of support)selected.add(file);
+ }
  function add(path,bytes){
   if(path.split('/').some(name=>!name||/[\\:*?"<>|\x00-\x1f]|[. ]$/.test(name))||seen.has(path.toLowerCase()))
    throw Error('Choose distinct, safe filenames for the bundle.');
@@ -303,8 +413,18 @@ export async function bundle(context,ids){
   for(const code of omitted)lost.push({code,name});
   if(name.includes('/'))throw Error('Choose a filename without directories.');
   // File Manager identifies loose textures by folder. Retail games follow the LNZ path.
-  const folder=context.target==='reframed'?(asset.kind==='texture'?'Resource/Textures/':''):retailFolders[asset.kind]+'/';
+  let folder='';
+  if(context.target!=='reframed'){
+   folder=retailFolders[asset.kind]+'/';
+  }else if(asset.kind==='texture'){
+   folder='Resource/Textures/';
+  }else if(seen.has(name.toLowerCase())&&retailFolders[asset.kind]){
+   folder=retailFolders[asset.kind]+'/';
+  }
   add(folder+name,bytes);
  }
- return {name:context.target+'-assets.zip',lost,hexOptions:hexSetup(context.target,[...selected]),bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};
+ const zipName=ids.length===1
+  ?zipBaseStem(drafts[0].name,context.target)+'-'+context.target+'.zip'
+  :context.target+'-assets.zip';
+ return {name:zipName,lost,hexOptions:hexSetup(context.target,[...selected]),bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};
 }

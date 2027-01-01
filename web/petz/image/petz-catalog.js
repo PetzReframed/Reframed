@@ -40,6 +40,11 @@ import {
   applyPartPalettesToShadedModel,
   build3dToyAddballzRouting,
 } from "./paint-palettes.js";
+import {
+  buildTextureDetailsList,
+  extractLnzAuthoredTexturePaths,
+  formatMissingTexturesNotice,
+} from "./texture-notices.js";
 
 const PET_HEADER_BYTES = 0x330;
 const PET_FORMAT_V5 = 0x0acb0003;
@@ -2193,11 +2198,16 @@ function create3dToySession({
   directory,
   bdtByClip,
   bitmapsMap,
+  perToyTextures = new Map(),
+  excludedStems = new Set(),
+  lookupCustomTexture = () => null,
+  getCustomTextureVersion = () => 0,
   palette,
   notices,
 }) {
   const ownHeadShot = sections.has("head shot") ? parseHeadShot(sections, "dog") : null;
   const headShot = ownHeadShot?.source === "definition" ? ownHeadShot : DEFAULT_TOY_HEAD_SHOT;
+  const authoredPaths = extractLnzAuthoredTexturePaths(sections.get("texture list"));
 
   const toyTextureNames = [...new Set(
     previewTextureList(sections, { looseTextures: true, loose: true })
@@ -2222,33 +2232,77 @@ function create3dToySession({
 
   let cachedClipKey = null;
   let cachedPrepared = null;
-  let missingReported = false;
   let lastMissingTextures = [];
+  let lastTextureDetails = [];
+
+  function buildActiveBitmapsAndStatus() {
+    const activeMap = new Map(bitmapsMap);
+    const statusByStem = new Map();
+    for (const stem of bitmapsMap.keys()) {
+      statusByStem.set(stem, "bundled");
+    }
+    for (const texName of toyTextureNames) {
+      const explicit = perToyTextures.get(texName);
+      if (explicit instanceof Uint8Array) {
+        activeMap.set(texName, explicit);
+        statusByStem.set(texName, "uploaded");
+        continue;
+      }
+      const customRec = lookupCustomTexture(texName, excludedStems);
+      if (customRec?.bytes instanceof Uint8Array) {
+        activeMap.set(texName, customRec.bytes);
+        statusByStem.set(texName, customRec.source);
+      }
+    }
+    return { activeMap, statusByStem };
+  }
+
+  function computeNotices() {
+    const out = [...notices];
+    const texMsg = formatMissingTexturesNotice({
+      game: "petz",
+      kind: "toy",
+      details: lastTextureDetails,
+    });
+    if (texMsg && !out.includes(texMsg)) out.push(texMsg);
+    return out;
+  }
 
   function ensurePreparedClip(clipIndex, paletteHex = null, addballzHex = undefined, palKey = "") {
     const activeBasePal = Array.isArray(paletteHex) && paletteHex.length >= 256 ? paletteHex : palette;
     const activeAddPal = addballzHex === undefined
       ? null
       : (Array.isArray(addballzHex) && addballzHex.length >= 256 ? addballzHex : palette);
-    const fullKey = `${clipIndex}|${palKey}`;
+    const texVer = getCustomTextureVersion();
+    const fullKey = `${clipIndex}|${palKey}|${texVer}`;
     if (cachedClipKey === fullKey && cachedPrepared) return cachedPrepared;
     const bdtBytes = bdtByClip.get(clipIndex);
     if (!(bdtBytes instanceof Uint8Array)) {
       throw RangeError(`Toy ${name} has no BDT data for clip ${clipIndex}.`);
     }
+    const { activeMap, statusByStem } = buildActiveBitmapsAndStatus();
     const rawClipFrames = readToyClipFrames(bdtBytes, directory, clipIndex);
     const built = build3dToyPreparedClip({
       sections,
       directory,
       rawClipFrames,
-      bitmapsMap,
+      bitmapsMap: activeMap,
       palette: activeBasePal,
     });
+    const missingSet = new Set(built.missingTextureNames);
     lastMissingTextures = [...built.missingTextureNames];
-    if (!missingReported && built.missingTextureNames.length) {
-      missingReported = true;
-      notices.push(`Missing toy textures: ${built.missingTextureNames.map(n => `${n}.bmp`).join(", ")}.`);
-    }
+    lastTextureDetails = buildTextureDetailsList(
+      toyTextureNames.map(stem => {
+        const authored = authoredPaths.get(stem);
+        return {
+          stem,
+          fileName: authored?.fileName,
+          hintPath: authored?.hintPath,
+          status: missingSet.has(stem) ? "missing" : (statusByStem.get(stem) ?? "bundled"),
+          source: "toy",
+        };
+      }),
+    );
     let finalClip = built.preparedClip;
     let partPalettes = null;
     if (activeAddPal && activeAddPal !== activeBasePal) {
@@ -2304,13 +2358,16 @@ function create3dToySession({
     clips,
     lastRender: null,
     get notices() {
-      return [...notices];
+      return computeNotices();
     },
     get textureNames() {
       return [...toyTextureNames];
     },
     get missingTextures() {
       return [...lastMissingTextures];
+    },
+    get textureDetails() {
+      return [...lastTextureDetails];
     },
     standingLoops() {
       return new Set();
@@ -2334,9 +2391,10 @@ function create3dToySession({
         headShot,
         options: options ?? {},
       });
-      const enrichedRaw = { ...rawResult, notices: [...notices] };
+      const currentNotices = computeNotices();
+      const enrichedRaw = { ...rawResult, notices: currentNotices };
       session.lastRender = enrichedRaw;
-      return options?.raw === false ? { ...output, notices: [...notices] } : enrichedRaw;
+      return options?.raw === false ? { ...output, notices: currentNotices } : enrichedRaw;
     },
     renderConnectedFrame({
       stepIndex = 0,
@@ -2502,10 +2560,32 @@ export function createPetzCatalogAdapter({
   ensureSpeciesLibrary,
   addPetSession,
   getCustomTexture = null,
+  resolveCustomTexture = null,
+  getCustomTextureVersion = () => 0,
 }) {
   if (typeof ensureBundle !== "function" || typeof attachRows !== "function" ||
       typeof ensurePalette !== "function" || typeof addPetSession !== "function") {
     throw TypeError("Petz catalog adapter requires bundle, row attachment, palette, and pet session hooks.");
+  }
+
+  function lookupCustomTexture(stem, excludedStems = null) {
+    if (typeof resolveCustomTexture === "function") {
+      const rec = resolveCustomTexture(stem, excludedStems);
+      if (rec?.bytes instanceof Uint8Array) {
+        return {
+          bytes: rec.bytes,
+          source: rec.source === "localFiles" ? "localFiles" : "uploaded",
+        };
+      }
+      return null;
+    }
+    if (!excludedStems?.has(stem) && typeof getCustomTexture === "function") {
+      const bytes = getCustomTexture(stem);
+      if (bytes instanceof Uint8Array) {
+        return { bytes, source: "uploaded" };
+      }
+    }
+    return null;
   }
 
   function collectBundledToys(payload) {
@@ -2969,18 +3049,8 @@ export function createPetzCatalogAdapter({
           .filter(Boolean);
         const missingBmpRows = [];
         for (const texName of wantedTextures) {
-          const explicit = perToyTextures.get(texName);
-          if (explicit instanceof Uint8Array) {
-            bmpMap.set(texName, explicit);
-            continue;
-          }
           if (bmpMap.has(texName)) continue;
-          const customBytes = !excludedStems.has(texName) && typeof getCustomTexture === "function"
-            ? getCustomTexture(texName)
-            : null;
-          if (customBytes instanceof Uint8Array) {
-            bmpMap.set(texName, customBytes);
-          } else if (sharedRows.has(`BMP:${texName}`)) {
+          if (sharedRows.has(`BMP:${texName}`)) {
             missingBmpRows.push({ texName, row: sharedRows.get(`BMP:${texName}`) });
           }
         }
@@ -2996,7 +3066,12 @@ export function createPetzCatalogAdapter({
         const directory = readToyBhdDirectory(bhdBytes);
         const bdtByClip = matchBdtMapForBhd(modelStem, bdtMap, directory);
         if (bdtByClip.size > 0) {
-          const palette = await resolveActivePalette([...bmpMap.values()]);
+          const paletteSources = [
+            ...bmpMap.values(),
+            ...perToyTextures.values(),
+            ...wantedTextures.map(stem => lookupCustomTexture(stem, excludedStems)?.bytes).filter(Boolean),
+          ];
+          const palette = await resolveActivePalette(paletteSources);
           onLoading();
           return create3dToySession({
             petId,
@@ -3007,6 +3082,10 @@ export function createPetzCatalogAdapter({
             directory,
             bdtByClip,
             bitmapsMap: bmpMap,
+            perToyTextures,
+            excludedStems,
+            lookupCustomTexture,
+            getCustomTextureVersion,
             palette,
             notices,
           });
@@ -3128,10 +3207,8 @@ export function createPetzCatalogAdapter({
         const secs = looseLnzSections(stripNulPadding(bytesSlice), 1);
         for (const tex of previewTextureList(secs, { looseTextures: true, loose: true })) {
           if (!tex.name || ownBmpNames.has(tex.name) || perToyTextures.has(tex.name)) continue;
-          const customBytes = !excludedStems.has(tex.name) && typeof getCustomTexture === "function"
-            ? getCustomTexture(tex.name)
-            : null;
-          if (!(customBytes instanceof Uint8Array)) {
+          const customRec = lookupCustomTexture(tex.name, excludedStems);
+          if (!(customRec?.bytes instanceof Uint8Array)) {
             needsExternalBmps = true;
             break;
           }
