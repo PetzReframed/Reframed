@@ -1,6 +1,6 @@
 # Hex Options
 
-Some custom breeds and petz use special colors or textures. Open Options > Hex Options for shared palette and breeding settings. To change one pet, click its name in File > File Manager > Petz. Only Enable Palette Swaps starts on.
+Some custom breeds and petz use special colors or textures. Open Options > Hex Options for shared palette and breeding settings. To change one pet, click its name in File > File Manager > Petz. Enable Palette Swaps and Keep Original Outline And System Colors On Items start on.
 
 ## Import a Pet With Sounds and Textures
 
@@ -21,6 +21,8 @@ Use uncompressed, bottom-up Windows BMPs up to 1024 × 1024 pixels, with 8-bit i
 Game Palette keeps the usual colors. If a palette is unavailable, check that the file name matches the name the pet uses, including capital letters.
 
 Unlock Palette uses a file called petz.bmp for the default pet colors. It works even with palette swaps off. It can change how ordinary petz look.
+
+Keep Original Outline And System Colors On Items (on by default) uses only coat and eye shades 10 through 228 from a toy or clothing palette and keeps black outlines, pupils, white highlights and system colors from the Game Palette. Turn it off, or override Keep Original Outlines for one toy or garment in File > File Manager > Toyz or Clothes, when an item palette is meant to recolor outlines too.
 
 ## Settings for one pet
 

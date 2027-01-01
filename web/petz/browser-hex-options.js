@@ -2,14 +2,18 @@
 import {browserHexActorKey,browserHexPetKey} from './browser-hex-pets.js';
 import {paletteFileName} from '../shared/browser-palette-file.js';
 export const BROWSER_HEX_OPTIONS_KEY='petz-port.hex-options';
-const defaults={enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,tweakEyelidColors:false};
+const defaults={enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,keepItemSystemColors:true,tweakEyelidColors:false};
 const legacy={...defaults,texturedIrises:false,enableTransparency:false};
 function valid(value,shape=defaults){
  if(!value||Object.keys(value).length!==Object.keys(shape).length||Object.keys(shape).some(key=>typeof value[key]!==typeof shape[key]))return false;
  try{return !value.defaultPalette||paletteFileName(value.defaultPalette+'.bmp')===value.defaultPalette;}catch{return false;}
 }
+function validStored(value,shape=defaults){
+ return Boolean(value)&&typeof value==='object'&&!Array.isArray(value)&&
+  Object.keys(value).every(key=>Object.hasOwn(shape,key))&&valid({keepItemSystemColors:true,...value},shape);
+}
 function appearance(value){
- return value&&typeof value==='object'&&!Array.isArray(value)&&!Object.hasOwn(value,'tweakEyelidColors')&&valid({...legacy,...value},legacy);
+ return value&&typeof value==='object'&&!Array.isArray(value)&&!Object.hasOwn(value,'tweakEyelidColors')&&!Object.hasOwn(value,'keepItemSystemColors')&&valid({...legacy,...value},legacy);
 }
 function itemKey(folder,file){
  if(typeof file!=='string'||/[\\/\0]/.test(file)||file.length>255)return null;
@@ -21,13 +25,18 @@ export function createBrowserHexSettings({storage,palettes}){
  const options={...defaults},resolved=new Map();let overrides=new Map(),items=new Map(),previous=null;
  try{
   const record=JSON.parse(storage?.getItem(BROWSER_HEX_OPTIONS_KEY)??'null');
-  const old=record?.version===1&&valid(record.options,legacy);
-  if(old||record?.version===2&&valid(record.options)){
-   for(const key of Object.keys(defaults))options[key]=record.options[key];
+  const old=record?.version===1&&validStored(record.options,legacy);
+  if(old||record?.version===2&&validStored(record.options)){
+   for(const key of Object.keys(defaults))if(Object.hasOwn(record.options,key))options[key]=record.options[key];
    if(old&&(record.options.texturedIrises||record.options.enableTransparency)){
     previous={texturedIrises:record.options.texturedIrises,enableTransparency:record.options.enableTransparency};
    }
    for(const [id,name] of Object.entries(record.items??{})){
+    if(id.startsWith('system/')){
+     const key=id.slice('system/'.length);
+     if(itemKey(...key.split('/'))===key&&(name==='true'||name==='false'))items.set(id,name);
+     continue;
+    }
     const added=id.startsWith('addballz/'),key=added?id.slice('addballz/'.length):id;
     if(itemKey(...key.split('/'))===key&&(added||name)&&valid({...defaults,defaultPalette:name}))items.set(id,name);
    }
@@ -62,8 +71,18 @@ export function createBrowserHexSettings({storage,palettes}){
   return {...snapshot(),pets,items:Object.fromEntries(items)};
  }
  function itemApply(folder,file,name,added=false){
-  const fileKey=itemKey(folder,file),inherit=added&&name===null;
-  if(!fileKey||typeof added!=='boolean')throw TypeError('Invalid item palette');
+  const fileKey=itemKey(folder,file);
+  if(!fileKey)throw TypeError('Invalid item palette');
+  if(added==='system'){
+   if(name!==null&&name!=='true'&&name!=='false'&&typeof name!=='boolean')throw TypeError('Invalid item palette');
+   const next=new Map(items),key='system/'+fileKey;
+   if(name===null)next.delete(key);else next.set(key,String(name));
+   save(options,overrides,next);
+   items=next;
+   return;
+  }
+  const inherit=added&&name===null;
+  if(typeof added!=='boolean')throw TypeError('Invalid item palette');
   if(!inherit&&(!valid({...defaults,defaultPalette:name})||name&&!palettes().includes(name)))throw TypeError('Invalid item palette');
   const next=new Map(items),key=added?'addballz/'+fileKey:fileKey;
   if(inherit||!added&&!name)next.delete(key);else next.set(key,name);

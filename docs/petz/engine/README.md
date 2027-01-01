@@ -71,6 +71,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A frame for a released canvas stopped the game](bugs/port/a-frame-for-a-released-canvas-stopped-the-game.md) | A canvas's handle release overtook its last frame on the way to the page. |
 | [Taking patterned clothing from the closet could stop the game](bugs/port/partial-texture-tiles.md) | The last repeat of a pattern could extend past the texture row. |
 | [Worn clothes lost transparency after a palette change](bugs/port/worn-palette-transparency.md) | Colour 253 became opaque on worn parts that used a different colour table. |
+| [Custom palettes remapped outline colors through the stock color map](bugs/port/custom-palettes-remapped-outline-colors.md) | Custom palette draws left the stock 244-to-247 color map active and read slot 247 for outlines and pupils. |
 | [A colour outside the colour table stopped the game](bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md) | A colour outside 0 to 255 threw where the original reads the bytes beside its colour table. |
 | [A pet that failed to load could stop startup](bugs/port/failed-breed-admission.md) | Roster admission tried to delete a partially constructed actor when a saved pet failed to initialise. |
 | [Markings and whiskers could change in a pet preview](bugs/port/preview-markings-and-whiskers.md) | A pet preview could lose markings, recolour whiskers or fail to load on coats with saved changes. |

@@ -31,8 +31,27 @@ export const legacyToyChildren=new Map([
  ['Toyz/Violet Seeds.toy','SEED_V1'],
  ['Toyz/Exotic Seeds I.toy','FLOWER_E1'],
  ['Toyz/Exotic Seeds II.toy','FLOWER_E2'],
- ['Toyz/Sunflower Seeds.toy','SEED_S1']
+ ['Toyz/Sunflower Seeds.toy','SEED_S1'],
+ ['Toyz/Xmas Light Box.toy','XMAS_L1'],
+ ['Toyz/Xmas Ornament Box.toy','XMAS_B1']
 ]);
+
+const legacyToyChildSeriesCount=new Map([
+ ['Toyz/Xmas Light Box.toy',4],
+ ['Toyz/Xmas Ornament Box.toy',3]
+]);
+
+export function legacyToyChildSprites(templateId,childKey){
+ const stockChild=legacyToyChildren.get(templateId);
+ if(!stockChild||!childKey)return null;
+ const count=legacyToyChildSeriesCount.get(templateId)??1;
+ if(count===1)return [[stockChild,childKey.toUpperCase()]];
+ const stockMatch=/^(.+?)(\d+)$/.exec(stockChild),candidateMatch=/^(.+?)(\d+)$/.exec(childKey.toUpperCase());
+ if(!stockMatch||!candidateMatch)return null;
+ const stockStart=Number(stockMatch[2]),candidateStart=Number(candidateMatch[2]);
+ if(candidateStart+count-1>99)return null;
+ return Array.from({length:count},(_,i)=>[stockMatch[1]+(stockStart+i),candidateMatch[1]+(candidateStart+i)]);
+}
 
 // Compatibility IDs are a persistent save contract, never catalog-order IDs.
 // Preserve original files and every stock ID. Only the five proven collisions

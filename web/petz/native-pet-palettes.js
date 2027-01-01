@@ -26,10 +26,50 @@ import {toyPaintRamp} from './toy-paint-color.js';
 export {PALETTE_FILE_LIMITS as PET_PALETTE_LIMITS,PaletteFileError as PetPaletteError,paletteFileName as petPaletteName,readPaletteFile as readPetPaletteFile} from '../shared/browser-palette-file.js';
 // Register tables once, even when several breeds use the same bitmap.
 export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>null}){
- const byModule=new WeakMap(),byPet=new WeakMap(),tables=new WeakMap();
- let game=null,depth=0,parts=null,spriteTable=null,trial=null;
+ const byModule=new WeakMap(),byPet=new WeakMap(),tables=new WeakMap(),clampedTables=new WeakMap();
+ let game=null,gameMap=null,identityMap=null,depth=0,parts=null,spriteTable=null,trial=null;
  const clothing=createNativeLnzClothingConstruction(world);
  const choices=()=>world.nativeHexOptions?.enablePaletteSwaps===false?null:items();
+ function ensureIdentityMap(){
+  if(!identityMap){
+   const storage=heap.registerStaticStorage(Uint8Array.from({length:256},(_,i)=>i));
+   identityMap=heap.bytes(storage,0,256);
+  }
+  return identityMap;
+ }
+ function applyGlobalPalette(table){
+  world.global662cd8=table;
+  if(world.global663388!==undefined&&gameMap!==null){
+   world.global663388=table===game?gameMap:ensureIdentityMap();
+  }
+ }
+ // Over-colored palettes often tint fixed outline, pupil and system slots
+ // (0..9 and 229..255, including 244 black outlines and 245 highlights).
+ // When enabled for items, take only coat and eye ramps 10..228 from the file.
+ function keepSystem(key){
+  const row=trial?.get(key);
+  if(row?.keepSystemColors!==undefined)return Boolean(row.keepSystemColors);
+  const perItem=key&&choices()?.get('system/'+key);
+  if(perItem==='true')return true;
+  if(perItem==='false')return false;
+  return world.nativeHexOptions?.keepItemSystemColors===true;
+ }
+ function clamped(table){
+  if(!table)return null;
+  const base=game??world.global662cd8;
+  if(!base)return registered(table);
+  let own=clampedTables.get(table);
+  if(!own){
+   const storage=heap.registerStaticStorage(new Uint8Array(1024));
+   own=heap.bytes(storage,0,1024);
+   own.set(table);
+   clampedTables.set(table,own);
+  }
+  own.set(base.subarray(0,10*4),0);
+  own.set(base.subarray(229*4,256*4),229*4);
+  return own;
+ }
+ const itemTable=(key,table)=>!table?null:keepSystem(key)?clamped(table):registered(table);
  // Trial tables belong to the open Test Pen. Never put them in File Manager's
  // palette namespace, where a matching name could affect a breed or another item.
  function trialItems(tables){
@@ -49,16 +89,16 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
  }
  function item(key){
   const override=trial?.get(key)?.palette;
-  if(override!==undefined)return override===null?(game??world.global662cd8):registered(override);
+  if(override!==undefined)return override===null?(game??world.global662cd8):itemTable(key,override);
   const name=key&&choices()?.get(key);
-  return name?registered(palette(name)):null;
+  return name?itemTable(key,palette(name)):null;
  }
  // No Addballz entry inherits Ballz. An explicit empty entry uses the original game colours.
  function extra(key,base){
   const row=trial?.get(key);
-  if(row)return row.addballz===undefined?base:registered(row.addballz)??game;
+  if(row)return row.addballz===undefined?base:itemTable(key,row.addballz)??game;
   const name=choices()?.get('addballz/'+key);
-  return name===undefined?base:(name&&registered(palette(name)))||game;
+  return name===undefined?base:(name&&itemTable(key,palette(name)))||game;
  }
  function spriteKey(actor){
   if(!actor||!hasItems())return null;
@@ -121,7 +161,7 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
    if(color<0||ballz.field78e9?.[a]||ballz.field78e9?.[b])lines[id]=balls[color===-1?a:b];
    else if(balls[a]===balls[b])lines[id]=balls[a];
   }
-  return {balls,lines,base,worn:!!actor,eyelid};
+  return {balls,lines,base,worn:!!actor,eyelid,...(gameMap?{game,gameMap,identityMap:ensureIdentityMap()}:{})};
  }
  function worn(c,firstAdded,balls,lines){
   for(const [kind,offset,count] of [['flat',0,c.field4],['added',12,c.field10]]){
@@ -175,19 +215,30 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
   return (options?.unlockPalette&&registered(palette('petz')))||game;
  }
  function around(actor,draw,ballz=null){
-  const current=world.global662cd8,prior=parts;if(depth===0)game=current;
+  const current=world.global662cd8,currentMap=world.global663388,prior=parts;
+  if(depth===0){game=current;gameMap=currentMap??null;}
   const own=byPet.get(actor),breed=byModule.get(actor?.execution?.field0?.module);
   const pet=breed||own?actor:null,key=pet?null:spriteKey(actor);
   const next=pet?selectPet(actor,own,breed):item(key)??game;
   parts=pet||key?drawParts(pet,ballz,key,next):null;
-  world.global662cd8=next;depth++;
-  try{return draw();}finally{depth--;parts=prior;world.global662cd8=current;}
+  applyGlobalPalette(next);depth++;
+  try{return draw();}finally{
+   depth--;parts=prior;world.global662cd8=current;
+   if(currentMap!==undefined)world.global663388=currentMap;
+   if(depth===0)gameMap=null;
+  }
  }
  function withSprite(table,draw){
   if(!table)return draw();
-  const current=world.global662cd8,prior=spriteTable;
-  world.global662cd8=spriteTable=table;
-  try{return draw();}finally{world.global662cd8=current;spriteTable=prior;}
+  const current=world.global662cd8,currentMap=world.global663388,prior=spriteTable,top=depth===0&&gameMap===null;
+  if(top){game=current;gameMap=currentMap??null;}
+  spriteTable=table;applyGlobalPalette(table);
+  try{return draw();}finally{
+   world.global662cd8=current;
+   if(currentMap!==undefined)world.global663388=currentMap;
+   spriteTable=prior;
+   if(top)gameMap=null;
+  }
  }
  const aroundFile=(path,draw)=>withSprite(hasItems()&&item(itemKey(path)),draw);
  const aroundSprite=(actor,draw)=>withSprite(item(spriteKey(actor)),draw);

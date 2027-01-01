@@ -349,6 +349,13 @@ keeps its assignment for when the file returns.
 to keep the original colors, or another palette to mix two sets of colors.
 This setting has no effect on items without extra balls.
 
+**Keep Original Outlines** controls whether an item's palette replaces outline
+and system colors (`0` through `9` and `229` through `255`, including `244`
+black outlines and pupils and `245` white highlights) or keeps them from the
+Game Palette while taking coat and eye shades `10` through `228` from the
+custom palette. Choose **Inherit** to follow **Keep Original Outline And System
+Colors On Items** in Hex Options, or set **On** or **Off** for one item.
+
 Each choice follows the item file across all copies. Worn garments recolor
 only the parts and lines they replace or add. Indexed frames use the selected
 palette directly. Full-color frames use the game's color lookup to find a
@@ -404,15 +411,18 @@ Despawn Phaser or Sleep Ray. These toys only appear after import. Reframed
 handles [their effects](../petz/world/toys-in-the-port.md#rays-imported-through-file-manager)
 without running Windows code from the file.
 
-Custom copies of the Coal Bag, individual treat boxes, Olive Treat Dish
-and Water, Flea and Perfume Spray Bottles can use their own pictures
-for what they dispense. Some toys with several parts, such as a Paint
-Can and its brush, still need the original ID to replace the stock toy.
+Custom copies of the Coal Bag, individual treat boxes, Olive Treat Dish,
+Water, Flea and Perfume Spray Bottles, Xmas Light Box and Xmas Ornament
+Box can use their own pictures for what they dispense. Some toys with
+several parts, such as a Paint Can and its brush, still need the original
+ID to replace the stock toy.
 
 Compatible changes to sprites, textures, colors and model data are read
 from the file. Petz 4 shelf pictures keep
 their transparency. Simple toy models can replace painted markings with
-extra balls and connecting lines while keeping their original skeleton.
+extra balls and connecting lines while keeping their original skeleton,
+including starter 3D templates whose stock `LNZ` lives in `Petz 5 Rez.dll`
+(Milk Bottle, Bone, Stick and Tug Toy).
 Incompatible original host costumes can use the built-in definition.
 Select the file to see a compatibility notice.
 
@@ -424,7 +434,7 @@ and lines. This import path accepts up to 16 textures, 64 balls
 including the anchor and 128 lines. It expects no remap table. Stock
 replacements still keep the original slot and attachments.
 
-A garment can carry its own indexed BMP patterns inside the `.clo`.
+A toy or garment can carry its own indexed BMP patterns inside the `.toy` or `.clo`.
 File Manager loads these automatically. If a pattern comes as a
 separate BMP, add it to **Textures** with its original filename.
 
