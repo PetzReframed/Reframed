@@ -22,6 +22,8 @@ Game Palette keeps the usual colors. If a palette is unavailable, check that the
 
 Unlock Palette uses a file called petz.bmp for the default pet colors. It works even with palette swaps off. It can change how ordinary petz look.
 
+Keep Original Outline And System Colors On Items uses only coat and eye shades 10 through 228 from a toy or clothing palette and keeps black outlines, pupils, white highlights and system colors from the Game Palette. You can also override Keep Original Outlines for one toy or garment in File > File Manager > Toyz or Clothes.
+
 ## Settings for one pet
 
 Open File > File Manager > Petz and click a pet's name. Changes are saved immediately on this device. The following two switches are off for new petz. Each applies only to the selected pet.

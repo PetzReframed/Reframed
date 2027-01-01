@@ -1180,6 +1180,12 @@ own settings. The eyelid gene rule always applies to all pets.
   switching its file back on and restarting restores it.
 - **Unlock Palette** uses an enabled `petz.bmp` for the default pet colors
   even if palette swaps are off. Without that file the usual game colors remain.
+- **Keep Original Outline And System Colors On Items** uses only coat and eye
+  ramps `10` through `228` from an assigned toy or clothing palette and keeps
+  indices `0` through `9` and `229` through `255` (including `244` black
+  outlines and pupils, `245` white highlights, `253` transparency and Windows
+  system slots) from the Game Palette. Individual toys and garments can
+  override this choice under **File > File Manager > Toyz** or **Clothes**.
 - **Textured Irises** uses the iris ball's texture.
 - **Enable Transparency** treats color 253 as transparent.
 - **Use Alternate Eyelid Gene Colors** reads the eyelid genes for colors 91 and 30 as

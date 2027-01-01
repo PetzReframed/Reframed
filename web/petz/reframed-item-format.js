@@ -10,7 +10,7 @@ import {replaceModuleResourceTree} from './breed-file.js';
 import {customBreedSha256,encodeIdentityStringsBlock,identityStrings,readItemModule} from './custom-breed-file.js';
 export {encodeIdentityStringsBlock} from './custom-breed-file.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from './native-item-code-evidence.js';
-import {NATIVE_LEGACY_TOY_LOAD_INFO,legacyToyChildren,validNativeItemId} from './native-legacy-toy-load-info.js';
+import {NATIVE_LEGACY_TOY_LOAD_INFO,legacyToyChildren,legacyToyChildSprites,validNativeItemId} from './native-legacy-toy-load-info.js';
 import {isNativeResourceName,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {scan,transparentIndex,validateToySprite} from './browser-item-sprites.js';
 import {
@@ -285,23 +285,36 @@ export function prepareReframedItemResources(filename,bytes,resolveTemplate,{sto
  check(Array.isArray(originals),'identity','Missing original item template resources.');
  const visuals=new Set(['LNZ','CLZ','BMP','SPR']);
  const result=[],pictures=new Map();
- if(info.kind==='clothes'){
+ if(info.kind==='clothes'||info.kind==='toy'){
   const stockPictures=new Set(originals.filter(r=>r.type==='BMP').map(r=>r.name.toUpperCase()));
   for(const row of rows.values()){
    if(row.type==='BMP'&&!stockPictures.has(row.name.toUpperCase()))pictures.set(row.name.toUpperCase(),{uploaded:row});
   }
  }
+ const childPairs=candidate.childKey?legacyToyChildSprites(info.templateId,candidate.childKey):null;
+ const stockLnzCount=originals.filter(r=>r.type==='LNZ').length;
+ const candidateLnzRows=stockLnzCount===1?[...rows.values()].filter(r=>r.type==='LNZ'):[];
  const resolve=(type,name)=>{
-  const stockChild=legacyToyChildren.get(info.templateId);
-  if(candidate.childKey&&stockChild){
-   if(name.toUpperCase()===stockChild)return rows.get(type+':'+candidate.childKey.toUpperCase());
-   if(name.toUpperCase()===stockChild+'_AWAY')return rows.get(type+':'+candidate.childKey.toUpperCase()+'_AWAY');
+  if(childPairs){
+   const upper=name.toUpperCase();
+   for(const [stockChild,candidateChild] of childPairs){
+    if(upper===stockChild){const found=rows.get(type+':'+candidateChild);if(found)return found;}
+    if(upper===stockChild+'_AWAY'){const found=rows.get(type+':'+candidateChild+'_AWAY');if(found)return found;}
+   }
   }
   const exact=rows.get(type+':'+name.toUpperCase());
   if(exact)return exact;
   if(stockRow.key&&candidate.sourceKey&&name.toUpperCase().startsWith(stockRow.key.toUpperCase())){
    return rows.get(type+':'+(candidate.sourceKey+name.slice(stockRow.key.length)).toUpperCase());
   }
+  if(type==='LNZ'&&stockRow.key&&candidate.sourceKey){
+   const stockPrefix=stockRow.key.split('_',1)[0].toUpperCase();
+   if(stockPrefix.length>=3&&name.toUpperCase()===stockPrefix){
+    const byPrefix=rows.get('LNZ:'+candidate.sourceKey.split('_',1)[0].toUpperCase());
+    if(byPrefix)return byPrefix;
+   }
+  }
+  if(type==='LNZ'&&candidateLnzRows.length===1)return candidateLnzRows[0];
  };
  for(const {type,name,language,bytes:originalBytes} of originals){
   if(!visuals.has(type)||type==='LNZ'&&info.kind!=='toy'||type==='CLZ'&&info.kind!=='clothes')continue;
@@ -310,14 +323,14 @@ export function prepareReframedItemResources(filename,bytes,resolveTemplate,{sto
   let edited=replacement.bytes;
   if(equal(originalBytes,edited))continue;
   try{
-   if(type==='SPR')validateToySprite(originalBytes,edited);
+   if(type==='SPR'){try{validateToySprite(originalBytes,edited);}catch{validateToySprite(originalBytes,edited,true);}}
    else if(type==='BMP')validateNativeResourceBitmap(edited);
    else edited=prepareItemDefinition(originalBytes,edited,type,!info.replaces)??edited;
   }catch(error){
    if(error instanceof ItemFileError)throw error;
    throw new ItemFileError('appearance','Invalid '+type+' resource '+name+'.');
   }
-  if(type==='BMP'&&info.kind==='clothes'){
+  if(type==='BMP'&&(info.kind==='clothes'||info.kind==='toy')){
    edited=clothingBitmap(edited);
    pictures.set(name.toUpperCase(),{bytes:edited});
   }
@@ -327,15 +340,15 @@ export function prepareReframedItemResources(filename,bytes,resolveTemplate,{sto
   for(const entry of pictures.values()){
    if(!entry.bytes&&entry.uploaded){
     try{validateNativeResourceBitmap(entry.uploaded.bytes);}
-    catch{throw new ItemFileError('appearance','Invalid embedded clothing bitmap '+entry.uploaded.name+'.');}
+    catch{throw new ItemFileError('appearance','Invalid embedded item bitmap '+entry.uploaded.name+'.');}
     entry.bytes=clothingBitmap(entry.uploaded.bytes);
     result.push({type:'BMP',name:entry.uploaded.name,language:entry.uploaded.language,bytes:entry.bytes});
    }
   }
   for(const {type,name,language,bytes:originalBytes} of originals){
-   if(type!=='CLZ')continue;
+   if(type!=='CLZ'&&type!=='LNZ')continue;
    const edit=result.find(r=>r.type===type&&r.name===name);
-   const linked=clothingPictures(edit?.bytes??originalBytes,null,pictures,result);
+   const linked=clothingPictures(edit?.bytes??originalBytes,null,pictures,result,type);
    if(edit)edit.bytes=linked;
    else if(linked!==originalBytes)result.push({type,name,language:String(language),bytes:linked});
   }
@@ -481,7 +494,7 @@ export function compileReframedItemToPe(reframedBytes,templatePeBytes,{target='p
  }
  for(const [key,edit] of editsByKey){
   if(handled.has(key))continue;
-  if(edit.type==='BMP'&&info.kind==='clothes'||edit.type==='LNZ'&&info.kind==='toy'){
+  if(edit.type==='BMP'&&(info.kind==='clothes'||info.kind==='toy')||edit.type==='LNZ'&&info.kind==='toy'){
    entries.push({
     kind:edit.type,
     name:/^\d+$/.test(edit.name)?Number(edit.name):edit.name,

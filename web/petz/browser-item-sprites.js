@@ -86,9 +86,13 @@ export function validateToySprite(original,candidate,filmstrip=false){
   if(filmstrip){
    const edited=after[i];
    // Five indexed shelf frames are standard in Petz 4. Some Petz 5
-   // previews use true color and add a sixth frame.
+   // previews use true color and add a sixth frame. An unterminated
+   // 16-byte FLH group name in a stock SPR can carry a trailing control byte.
    const away=group.sequence==='AwayA';
-   check((group.indexed||away)&&edited.indexed&&group.sequence===edited.sequence,'Expected the original filmstrip groups in order.');
+   const sameGroup=group.sequence===edited.sequence||
+    edited.sequence.length===16&&group.sequence.startsWith(edited.sequence)&&
+    [...group.sequence.slice(16)].every(c=>c.charCodeAt(0)<32);
+   check((group.indexed||away)&&edited.indexed&&sameGroup,'Expected the original filmstrip groups in order.');
    if(away)check(edited.frames.length>=Math.min(5,group.frames.length),'Missing Case frames.');
    let raw=0;
    for(const {record,width=0,height=0} of edited.frames){

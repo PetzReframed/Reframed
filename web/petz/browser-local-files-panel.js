@@ -405,6 +405,21 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     });
     box.append(line);
    }
+   const systemLine=node('label'),systemSelect=node('select'),systemState=value=>t(value?'localFiles.hex.on':'localFiles.hex.off');
+   systemLine.append(node('span',t('localFiles.hex.keepSystemColors')),systemSelect);
+   Object.assign(systemLine.style,{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',alignItems:'center',gap:'6px',margin:'3px 0'});
+   systemSelect.className='nd-combo';systemSelect.style.minWidth='0';systemSelect.dataset.itemSystemColors=folder;
+   for(const [value,text] of [[':',t('localFiles.hex.inherit',{value:systemState(state.options.keepItemSystemColors)})],['true',systemState(true)],['false',systemState(false)]]){
+    const item=node('option',text);item.value=value;systemSelect.append(item);
+   }
+   systemSelect.value=state.items['system/'+key]??':';
+   systemSelect.disabled=p.busy||Boolean(p.question)||!state.options.enablePaletteSwaps;
+   systemSelect.addEventListener('change',()=>{
+    if(!alive()||!box.isConnected||p.busy||!hexAllowed()||systemSelect.disabled)return;
+    const value=systemSelect.value===':'?null:systemSelect.value;
+    void run(async()=>{await game().itemPalette(folder,entry.name,value,'system');});
+   });
+   box.append(systemLine);
    return box;
   }
   function soundDetails(entry,row,expanded){
