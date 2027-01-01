@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import test from 'node:test';
 import {
   BABYZ_LOADING_TIPS,
@@ -203,47 +202,50 @@ function indexedBmp8({width = 4, height = 3} = {}) {
   return bytes;
 }
 
-test('original game loading tips are populated for Petz 5, Oddballz, and Babyz and match tracked resources when present', () => {
-  assert.equal(PETZ_LOADING_TIPS.length, 59);
-  assert.equal(ODDBALLZ_LOADING_TIPS.length, 46);
-  assert.equal(BABYZ_LOADING_TIPS.length, 41);
-  for (const [name, list] of [['Petz', PETZ_LOADING_TIPS], ['Oddballz', ODDBALLZ_LOADING_TIPS], ['Babyz', BABYZ_LOADING_TIPS]]) {
+test('modernized starting tips are populated, deduplicated, concise, and free of obsolete references across all three games', () => {
+  const games = [
+    ['Petz Reframed', PETZ_LOADING_TIPS, 'Welcome to Petz Reframed!', 75],
+    ['Oddballz Reframed', ODDBALLZ_LOADING_TIPS, 'Welcome to Oddballz Reframed!', 68],
+    ['Babyz Reframed', BABYZ_LOADING_TIPS, 'Welcome to Babyz Reframed!', 68],
+  ];
+  const obsoletePatterns = [
+    /\bpetz\.com\b/i,
+    /\bbabyz\.net\b/i,
+    /\bworld wide web\b/i,
+    /\bstarter kit\b/i,
+    /\bscreen saver\b/i,
+    /\bonline help\b/i,
+    /\bemail\b/i,
+    /\broam your whole desktop\b/i,
+    /\bwelcome to petz 5\b/i,
+    /\bpetz 5 has\b/i,
+    /\bpaint program\b/i,
+    /\bnow you can\b/i,
+    /\bvoice recognition practice mode menu\b/i,
+  ];
+  for (const [name, list, welcome, maxLength] of games) {
+    assert.ok(Object.isFrozen(list), `${name} tips should be frozen`);
+    assert.ok(list.length >= 40, `${name} should provide a rich set of starting tips`);
+    assert.equal(list[0], welcome, `${name} should open with its Reframed welcome line`);
+    const seen = new Set();
     for (const tip of list) {
       assert.equal(typeof tip, 'string', name);
-      assert.ok(tip.trim().length > 0, `${name} tip should be non-empty prose`);
+      assert.equal(tip, tip.trim(), `${name} tip should have no leading or trailing whitespace: ${tip}`);
+      assert.ok(tip.length > 0 && tip.length <= maxLength, `${name} tip length ${tip.length} exceeds ${maxLength}: ${tip}`);
       assert.doesNotMatch(tip, /^Loading (game engine|breeds|Babyz)/, `${name} tip must not be technical progress`);
-    }
-  }
-  assert.equal(new Set(BABYZ_LOADING_TIPS).size, BABYZ_LOADING_TIPS.length);
-
-  const petzSplashPath = new URL('../../resources/petz/text/petzsplash.txt', import.meta.url);
-  if (fs.existsSync(petzSplashPath)) {
-    const lines = fs.readFileSync(petzSplashPath, 'latin1')
-      .split(/\r?\n/)
-      .map(line => line.trim())
-      .filter(line => line && !line.startsWith(';'))
-      .slice(1);
-    assert.deepEqual([...PETZ_LOADING_TIPS], lines);
-  }
-
-  const oddballzStringsPath = new URL('../../resources/oddballz/program/strings.json', import.meta.url);
-  if (fs.existsSync(oddballzStringsPath)) {
-    const table = JSON.parse(fs.readFileSync(oddballzStringsPath, 'utf8'));
-    for (const tip of ODDBALLZ_LOADING_TIPS) {
-      assert.ok(Object.values(table).includes(tip), `Oddballz tip missing from strings.json: ${tip}`);
-    }
-  }
-
-  const babyzCyclePath = new URL('../../resources/babyz/library/BabyzRez/text/BCYCLE_GLOBAL.txt', import.meta.url);
-  if (fs.existsSync(babyzCyclePath)) {
-    const raw = fs.readFileSync(babyzCyclePath, 'latin1');
-    for (const tip of BABYZ_LOADING_TIPS) {
-      assert.ok(raw.includes(tip), `Babyz tip missing from BCYCLE_GLOBAL.txt: ${tip}`);
+      assert.doesNotMatch(tip, / {2,}/, `${name} tip should not contain double spaces: ${tip}`);
+      assert.doesNotMatch(tip, /--|\*[^*]+\*/, `${name} tip should not contain ASCII double-hyphens or raw asterisks: ${tip}`);
+      for (const pattern of obsoletePatterns) {
+        assert.doesNotMatch(tip, pattern, `${name} tip retains obsolete reference (${pattern}): ${tip}`);
+      }
+      const key = tip.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      assert.ok(!seen.has(key), `${name} duplicate tip: ${tip}`);
+      seen.add(key);
     }
   }
 });
 
-test('splash progress bar displays rotating original game tips while recording raw status and preserving compact travel lines', () => {
+test('splash progress bar displays rotating starting tips while recording raw status, resetting timer on fresh loads, and preserving compact travel lines', () => {
   const storage = makeStorage();
   storage.setItem('test.tip-index', '0');
   const tips = Object.freeze([
@@ -274,10 +276,18 @@ test('splash progress bar displays rotating original game tips while recording r
 
   // Timer rotation advances to the long tip and fits its font size inside the load bar.
   assert.equal(timers.size, 1);
-  const [rotation] = timers.values();
+  const [[firstTimerId, rotation]] = timers.entries();
   rotation.fn();
   assert.equal(frame.label.textContent, tips[1]);
   assert.equal(frame.label.style.fontSize, '8.5px');
+
+  // Hiding the splash and starting a fresh splash load resets the rotation timer so the new tip gets a full interval.
+  frame.progress.hidden = true;
+  frame.setLoading('Loading game engine and files…', {splash: true});
+  assert.equal(frame.label.textContent, tips[0]);
+  assert.equal(timers.size, 1);
+  const [[restartedTimerId]] = timers.entries();
+  assert.notEqual(restartedTimerId, firstTimerId);
 
   // Switching to in-game compact scene travel restores caller text and clears the splash timer.
   frame.setLoading('Building Family Room…', {splash: false, bottom: true});

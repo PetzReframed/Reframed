@@ -344,6 +344,7 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
   const useSplash=Boolean(splash&&loadingPicture);
   if(useSplash&&tips){
    const wasSplash=!progress.hidden&&progress.dataset.loadingMode==='splash'&&tipIndex>=0;
+   if(!wasSplash)stopTipTimer();
    const tip=wasSplash?tips[tipIndex]:nextSplashTip();
    label.textContent=tip;fitSplashTipFont(label,tip);
    progress.dataset.loadingStatus=text;
