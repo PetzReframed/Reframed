@@ -4,7 +4,9 @@
 import {
   PALETTE_FILE_LIMITS,
   PaletteFileError,
+  isReframedPaletteJsonBytes,
   paletteFileName,
+  readActPalette,
   readPaletteFile,
 } from "../../shared/browser-palette-file.js";
 import {
@@ -171,9 +173,28 @@ export function buildOddballzPaintSwatches(rgb768) {
   );
 }
 
+export function isPaletteCandidateFileName(fileName) {
+  return /\.(?:bmp|palette\.json|act)$/i.test(String(fileName ?? "").trim());
+}
+
 export function parsePaletteBmpFile(bytes, fileName) {
-  const name = paletteFileName(fileName);
-  const bgra = readPaletteFile(bytes);
+  const leaf = (String(fileName ?? "").trim().split(/[\\/]/).pop() ?? "").trim();
+  let name;
+  let bgra;
+  if (/\.act$/i.test(leaf)) {
+    const stem = leaf.replace(/\.act$/i, "");
+    name = paletteFileName(`${stem}.bmp`);
+    bgra = readActPalette(bytes);
+  } else if (isReframedPaletteJsonBytes(bytes)) {
+    const normalized = /\.palette\.json$/i.test(leaf)
+      ? leaf
+      : `${leaf.replace(/\.json$/i, "") || "palette"}.palette.json`;
+    name = paletteFileName(normalized);
+    bgra = readPaletteFile(bytes);
+  } else {
+    name = paletteFileName(leaf);
+    bgra = readPaletteFile(bytes);
+  }
   const hex = paletteBgraToHex(bgra);
   const rgb768 = paletteBgraToRgb768(bgra);
   const oddballzRgb = oddballzShownPalette(bgra);

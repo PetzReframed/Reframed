@@ -40,6 +40,10 @@ import {
 import { shapeOddballzFrames } from "../../oddballz/shape.js";
 import { ODDBALLZ_TEXTURE, readOddballzTexture } from "../../oddballz/texture.js";
 import {
+  isReframedOddballzEggBytes,
+  readReframedOddballzEggProfile,
+} from "../../oddballz/egg-profile-import.js";
+import {
   IMAGE_LIMITS,
   NEUTRAL_EYES,
   VIEW_PRESETS,
@@ -53,6 +57,12 @@ import {
   opaqueBounds,
 } from "./render.js";
 import { inspectOddballzPaintConfig } from "./paint-palettes.js";
+import {
+  buildTextureDetailsList,
+  formatMissingPaletteNotice,
+  formatMissingTexturesNotice,
+  normalizeTextureStem,
+} from "./texture-notices.js";
 import { animationClipLabel } from "./clip-names.js";
 import {
   blitRgbaOver,
@@ -81,12 +91,11 @@ const ODDBALLZ_TOY_HEX_CAPABILITIES = Object.freeze({
   transparency: false,
 });
 
-const rampLutByArt = new WeakMap();
+const rampLutByRgb = new WeakMap();
 
-function oddballzRampIndexLut(art) {
-  let lut = rampLutByArt.get(art);
+function oddballzRampIndexLut(rgb) {
+  let lut = rampLutByRgb.get(rgb);
   if (lut) return lut;
-  const rgb = art.rgb;
   const { first, textureLast } = ODDBALLZ_RAMPS;
   lut = new Uint8Array(4096);
   for (let key = 0; key < 4096; key++) {
@@ -108,15 +117,18 @@ function oddballzRampIndexLut(art) {
     }
     lut[key] = best;
   }
-  rampLutByArt.set(art, lut);
+  rampLutByRgb.set(rgb, lut);
   return lut;
 }
 
-function decodeCustomOddballzTexture(bmpBytes, art) {
+function decodeCustomOddballzTexture(bmpBytes, art, activeRgb = null) {
   if (!(bmpBytes instanceof Uint8Array) || !bmpBytes.length) return null;
   const { first, textureLast } = ODDBALLZ_RAMPS;
+  const { width, height } = ODDBALLZ_TEXTURE;
+  const rgb = activeRgb instanceof Uint8Array && activeRgb.length >= 768 ? activeRgb : art.rgb;
+  const colours = rgb === art.rgb ? art.colours : oddballzColourLookup(rgb);
   try {
-    const native = readOddballzTexture(bmpBytes, art.rgb, art.colours);
+    const native = readOddballzTexture(bmpBytes, rgb, colours);
     let inRampRange = true;
     for (let i = 0; i < native.length; i++) {
       if (native[i] < first || native[i] > textureLast) {
@@ -126,7 +138,44 @@ function decodeCustomOddballzTexture(bmpBytes, art) {
     }
     if (inRampRange) return native;
   } catch {
-    // Fall through to general 8-bit/24-bit BMP decoding and tiling onto Oddballz's 128 x 64 ramp surface.
+    // Fall through to 8-bit ramp-indexed or general BMP decoding.
+  }
+  // Preserve raw ramp indices (10..170) on uncompressed 8-bit 128 x 64 textures
+  // saved with a custom 256-color palette table.
+  if (bmpBytes.length >= 54 + 1024 + width * height && bmpBytes[0] === 0x42 && bmpBytes[1] === 0x4d) {
+    const view = new DataView(bmpBytes.buffer, bmpBytes.byteOffset, bmpBytes.byteLength);
+    const bmpW = view.getInt32(18, true);
+    const rawH = view.getInt32(22, true);
+    const bmpH = Math.abs(rawH);
+    const topDown = rawH < 0;
+    if (
+      view.getUint32(14, true) >= 40 &&
+      view.getUint16(26, true) === 1 &&
+      view.getUint16(28, true) === 8 &&
+      view.getUint32(30, true) === 0 &&
+      bmpW === width &&
+      bmpH === height
+    ) {
+      const dataOff = view.getUint32(10, true);
+      if (dataOff >= 54 && dataOff + width * height <= bmpBytes.length) {
+        const rawPixels = new Uint8Array(width * height);
+        let inRamps = true;
+        for (let y = 0; y < height; y++) {
+          const srcRow = dataOff + (topDown ? y : height - 1 - y) * width;
+          const dstRow = y * width;
+          for (let x = 0; x < width; x++) {
+            const v = bmpBytes[srcRow + x];
+            if (v < first || v > textureLast) {
+              inRamps = false;
+              break;
+            }
+            rawPixels[dstRow + x] = v;
+          }
+          if (!inRamps) break;
+        }
+        if (inRamps) return rawPixels;
+      }
+    }
   }
   let decoded;
   try {
@@ -140,8 +189,7 @@ function decodeCustomOddballzTexture(bmpBytes, art) {
   ) {
     return null;
   }
-  const { width, height } = ODDBALLZ_TEXTURE;
-  const lut = oddballzRampIndexLut(art);
+  const lut = oddballzRampIndexLut(rgb);
   const pixels = new Uint8Array(width * height);
   const rgba = decoded.rgba;
   const srcW = decoded.width;
@@ -211,6 +259,43 @@ const TEXT_INI_KEYS = new Set([
   "breed",
   "egg",
   "last oddball",
+  "palette",
+  "custom palette",
+  "textures",
+  "texture",
+]);
+
+const RECOGNIZED_ODDBALLZ_LNZ_SECTIONS = new Set([
+  "[texture list]",
+  "[ballz info]",
+  "[add ball]",
+  "[linez]",
+  "[256 ball color]",
+  "[ball texture]",
+  "[ball size diffs]",
+  "[outline type]",
+  "[outline color]",
+  "[speckle color]",
+  "[fuzz]",
+  "[body area]",
+  "[omissions]",
+  "[whiskers]",
+  "[default scales]",
+  "[leg extension]",
+  "[body extension]",
+  "[face extension]",
+  "[head enlargement]",
+  "[feet enlargement]",
+  "[ear extension]",
+  "[move up]",
+  "[move foward]",
+  "[move sideways]",
+  "[project ball]",
+  "[256 eyelid color]",
+  "[pupil color]",
+  "[get info]",
+  "[key balls]",
+  "[eyes]",
 ]);
 
 const SHELF_FILMSTRIP_LABELS = Object.freeze([
@@ -428,6 +513,7 @@ function parseOddballzIniEntries(bytes, fileName = "") {
   const entries = new Map();
   let sawSection = false;
   let inOddballz = false;
+  let hasEmbeddedLnz = false;
   let recognizedCount = 0;
   let hasStockField = false;
 
@@ -436,8 +522,10 @@ function parseOddballzIniEntries(bytes, fileName = "") {
     if (!line || line.startsWith(";")) continue;
     if (line.startsWith("[")) {
       if (!line.endsWith("]")) return null;
-      inOddballz = line.toLowerCase() === "[oddballz]";
+      const lowerSection = line.toLowerCase();
+      inOddballz = lowerSection === "[oddballz]";
       if (inOddballz) sawSection = true;
+      else if (RECOGNIZED_ODDBALLZ_LNZ_SECTIONS.has(lowerSection)) hasEmbeddedLnz = true;
       continue;
     }
     const eq = line.indexOf("=");
@@ -472,7 +560,8 @@ function parseOddballzIniEntries(bytes, fileName = "") {
       recognizedCount++;
     } else if (TEXT_INI_KEYS.has(key)) {
       const value = unquoteIni(rawValue);
-      if (!value || value.length > 128 || /[\u0000-\u001f\u007f-\u009f]/.test(value)) return null;
+      const maxLen = key === "textures" || key === "texture" ? 1024 : 128;
+      if (!value || value.length > maxLen || /[\u0000-\u001f\u007f-\u009f]/.test(value)) return null;
       entries.set(key, value);
       recognizedCount++;
       if (key === "oddball name") hasStockField = true;
@@ -480,11 +569,236 @@ function parseOddballzIniEntries(bytes, fileName = "") {
   }
 
   if (!sawSection || recognizedCount === 0) return null;
-  return { entries, body, hasStockField };
+  const textureText = entries.get("textures") ?? entries.get("texture") ?? "";
+  const declaredTextures = textureText
+    ? textureText
+      .split(/[,;]+/)
+      .map(part => unquoteIni(part.trim()).trim())
+      .filter(Boolean)
+      .map(name => ({ name, flag: 1 }))
+    : [];
+  return {
+    kind: "ini",
+    entries,
+    body,
+    hasStockField,
+    lnzBytes: hasEmbeddedLnz ? ensureTrailingNewlineBytes(body) : null,
+    declaredTextures,
+    embeddedBitmaps: null,
+  };
+}
+
+function ensureTrailingNewlineBytes(bytes) {
+  if (!bytes?.length) return null;
+  const last = bytes[bytes.length - 1];
+  if (last === 0x0a || last === 0x00) return bytes;
+  const out = new Uint8Array(bytes.length + 1);
+  out.set(bytes, 0);
+  out[bytes.length] = 0x0a;
+  return out;
+}
+
+function encodeAsciiLnzBytes(text) {
+  const normalized = String(text ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  if (!normalized.trim()) return null;
+  const withNewline = normalized.endsWith("\n") ? normalized : `${normalized}\n`;
+  const out = new Uint8Array(withNewline.length);
+  for (let i = 0; i < withNewline.length; i++) {
+    out[i] = withNewline.charCodeAt(i) & 0xff;
+  }
+  return out;
+}
+
+function parseOddballzEggJsonSave(bytes) {
+  if (!isReframedOddballzEggBytes(bytes)) return null;
+  let doc;
+  try {
+    doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return null;
+  }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc) || doc.format !== "reframed-oddballz-egg-v1" || doc.version !== 1) {
+    return null;
+  }
+  const allowedTop = new Set([
+    "format",
+    "version",
+    "creature",
+    "name",
+    "sliders",
+    "lastVisit",
+    "firstTime",
+    "brandNewEgg",
+    "extras",
+  ]);
+  for (const key of Object.keys(doc)) {
+    if (!allowedTop.has(key)) return null;
+  }
+
+  const hasStockFields =
+    (doc.name !== undefined && doc.name !== null) ||
+    doc.sliders !== undefined ||
+    (doc.lastVisit !== undefined && doc.lastVisit !== null) ||
+    doc.firstTime !== undefined ||
+    doc.brandNewEgg !== undefined;
+
+  let parsedProfile = null;
+  if (hasStockFields) {
+    try {
+      parsedProfile = readReframedOddballzEggProfile(bytes);
+    } catch {
+      return null;
+    }
+  } else if (
+    (typeof doc.creature !== "string" || !doc.creature.trim()) &&
+    (!doc.extras || typeof doc.extras !== "object" || Array.isArray(doc.extras))
+  ) {
+    return null;
+  }
+
+  const entries = new Map();
+  if (typeof doc.creature === "string" && doc.creature.trim()) {
+    entries.set("creature", doc.creature.trim());
+  }
+  if (parsedProfile?.name !== undefined) {
+    entries.set("oddball name", parsedProfile.name);
+  }
+  for (const [id, val] of parsedProfile?.values ?? []) {
+    if (id === 20) entries.set("age", val);
+  }
+
+  const extras = doc.extras && typeof doc.extras === "object" && !Array.isArray(doc.extras)
+    ? doc.extras
+    : null;
+  let lnzBytes = null;
+  const declaredTextures = [];
+  const embeddedBitmaps = new Map();
+
+  if (extras) {
+    const extraByLower = new Map();
+    for (const [k, v] of Object.entries(extras)) {
+      extraByLower.set(k.trim().toLowerCase(), v);
+    }
+    const readExtraInt = (keys, min, max) => {
+      for (const k of keys) {
+        const val = extraByLower.get(k);
+        if (Number.isInteger(val) && val >= min && val <= max) return val;
+      }
+      return undefined;
+    };
+    const readExtraText = (keys, maxLen = 128) => {
+      for (const k of keys) {
+        const val = extraByLower.get(k);
+        if (typeof val === "string" && val.trim() && val.trim().length <= maxLen && !/[\u0000-\u001f\u007f-\u009f]/.test(val)) {
+          return val.trim();
+        }
+      }
+      return undefined;
+    };
+
+    if (!entries.has("creature")) {
+      const c = readExtraText(["creature", "code", "breed", "egg"]);
+      if (c) entries.set("creature", c);
+    }
+    if (!entries.has("oddball name")) {
+      const nm = readExtraText(["oddball name", "oddballname", "name"]);
+      if (nm) entries.set("oddball name", nm);
+    }
+    const little = extraByLower.get("littleone") ?? extraByLower.get("little one");
+    if (typeof little === "boolean") entries.set("little one", little);
+    else if (little === 1 || little === 0) entries.set("little one", Boolean(little));
+
+    if (!entries.has("age")) {
+      const age = readExtraInt(["age"], 0, 100);
+      if (age !== undefined) entries.set("age", age);
+    }
+    const seed = readExtraInt(["seed", "uniqueseed", "unique seed", "uniquie seed", "adoptseed", "adopt seed"], -0x80000000, 0xffffffff);
+    if (seed !== undefined) entries.set("seed", seed);
+    const scale = readExtraInt(["scale", "masterscale", "master scale"], 10, 500);
+    if (scale !== undefined) entries.set("scale", scale);
+    const ballScale = readExtraInt(["ballscale", "ball scale"], 10, 500);
+    if (ballScale !== undefined) entries.set("ball scale", ballScale);
+    const fatness = readExtraInt(["fatness"], 0, 100);
+    if (fatness !== undefined) entries.set("fatness", fatness);
+    const zScale = readExtraInt(["zscale", "z scale"], -200, 400);
+    if (zScale !== undefined) entries.set("z scale", zScale);
+    const brush = readExtraInt(["brushcolorindex", "brush color index"], 0, 15);
+    if (brush !== undefined) entries.set("brush color index", brush);
+    const colour = readExtraInt(["color", "ballcolor", "ball color"], 0, 255);
+    if (colour !== undefined) entries.set("color", colour);
+    const lid = readExtraInt(["eyelidcolor", "eyelid color"], 0, 255);
+    if (lid !== undefined) entries.set("eyelid color", lid);
+    const pupil = readExtraInt(["pupilcolor", "pupil color"], 0, 255);
+    if (pupil !== undefined) entries.set("pupil color", pupil);
+
+    const pal = readExtraText(["palette", "custompalette", "custom palette"]);
+    if (pal) entries.set("palette", pal);
+
+    const rawLnz = extraByLower.get("lnz");
+    if (typeof rawLnz === "string" && rawLnz.trim()) {
+      lnzBytes = encodeAsciiLnzBytes(rawLnz);
+    } else if (Array.isArray(rawLnz) && rawLnz.every(line => typeof line === "string")) {
+      lnzBytes = encodeAsciiLnzBytes(rawLnz.join("\n"));
+    }
+
+    const rawTextures = extraByLower.get("textures") ?? extraByLower.get("texturelist") ?? extraByLower.get("texture list");
+    if (typeof rawTextures === "string" && rawTextures.trim()) {
+      for (const item of rawTextures.split(/[,;]+/)) {
+        const trimmed = item.trim();
+        if (trimmed) declaredTextures.push({ name: trimmed, flag: 1 });
+      }
+    } else if (Array.isArray(rawTextures)) {
+      for (const item of rawTextures) {
+        if (typeof item === "string" && item.trim()) {
+          declaredTextures.push({ name: item.trim(), flag: 1 });
+        } else if (item && typeof item === "object" && typeof item.name === "string" && item.name.trim()) {
+          const flag = Number.isInteger(item.flag) ? item.flag : 1;
+          declaredTextures.push({ name: item.name.trim(), flag });
+        }
+      }
+    } else if (rawTextures && typeof rawTextures === "object") {
+      for (const [texKey, entryVal] of Object.entries(rawTextures)) {
+        const b64 = typeof entryVal === "string" ? entryVal : entryVal?.base64;
+        const stem = normalizeTextureStem(texKey);
+        if (!stem || typeof b64 !== "string" || !b64.trim()) continue;
+        try {
+          const rawBmp = Uint8Array.from(atob(b64.trim()), c => c.charCodeAt(0));
+          if (rawBmp.length > 0 && rawBmp.length <= 4 * 1024 * 1024) {
+            embeddedBitmaps.set(stem, rawBmp);
+          }
+        } catch {}
+      }
+    }
+
+    const rawBitmaps = extraByLower.get("bitmaps");
+    if (rawBitmaps && typeof rawBitmaps === "object" && !Array.isArray(rawBitmaps)) {
+      for (const [texKey, entryVal] of Object.entries(rawBitmaps)) {
+        const b64 = typeof entryVal === "string" ? entryVal : entryVal?.base64;
+        const stem = normalizeTextureStem(texKey);
+        if (!stem || typeof b64 !== "string" || !b64.trim()) continue;
+        try {
+          const rawBmp = Uint8Array.from(atob(b64.trim()), c => c.charCodeAt(0));
+          if (rawBmp.length > 0 && rawBmp.length <= 4 * 1024 * 1024) {
+            embeddedBitmaps.set(stem, rawBmp);
+          }
+        } catch {}
+      }
+    }
+  }
+
+  return {
+    kind: "egg-json",
+    entries,
+    body: null,
+    hasStockField: false,
+    lnzBytes,
+    declaredTextures,
+    embeddedBitmaps: embeddedBitmaps.size ? embeddedBitmaps : null,
+  };
 }
 
 export function isOddballzSaveBytes(bytes, fileName = "") {
-  return parseOddballzIniEntries(bytes, fileName) !== null;
+  return parseOddballzEggJsonSave(bytes) !== null || parseOddballzIniEntries(bytes, fileName) !== null;
 }
 
 function formatTitleWords(stem) {
@@ -899,11 +1213,13 @@ function createBallzActorSession({
   paintOverride = null,
   seed = ODDBALLZ_FUZZ_SEED,
   notices = [],
+  requestedPalette = "",
   customPaletteRgb = null,
   customTextures = null,
   excludedStems = null,
   resolveCustomTexture = () => null,
   getCustomTextureVersion = () => 0,
+  resolvePaletteRecord = () => null,
   toyId = "",
   getConnectedToySession = null,
 }) {
@@ -914,18 +1230,53 @@ function createBallzActorSession({
     .filter(Boolean);
   const textureNames = Object.freeze([...new Set(modelTextureStems)].sort());
 
+  const defaultDisplayRgb = customPaletteRgb instanceof Uint8Array && customPaletteRgb.length >= 768
+    ? customPaletteRgb
+    : art.rgb;
+  let activeTextureRgb = defaultDisplayRgb;
+  let lastAppliedCoatPaletteRgb = null;
+  let lastConnectedToySession = null;
+
   let cachedTextureVersion = getCustomTextureVersion();
   const decodedOverrideCache = new Map();
 
-  function resolveCustomPixelsForStem(stem) {
+  function resolveEffectiveDefaultRgb() {
+    if (customPaletteRgb instanceof Uint8Array && customPaletteRgb.length >= 768) {
+      return customPaletteRgb;
+    }
+    if (requestedPalette) {
+      const rec = resolvePaletteRecord(requestedPalette);
+      if (rec?.oddballzRgb instanceof Uint8Array && rec.oddballzRgb.length >= 768) {
+        return rec.oddballzRgb;
+      }
+    }
+    return art.rgb;
+  }
+
+  function resolveCustomTextureRecordForStem(stem) {
     if (!stem) return null;
     const upper = stem.toUpperCase();
-    const rawBytes = perActorTextures.get(upper) ?? resolveCustomTexture(upper, excludedSet)?.bytes ?? null;
-    if (!rawBytes) return null;
+    if (perActorTextures.has(upper)) {
+      return { bytes: perActorTextures.get(upper), source: "uploaded" };
+    }
+    const shared = resolveCustomTexture(upper, excludedSet);
+    if (shared?.bytes instanceof Uint8Array) {
+      return {
+        bytes: shared.bytes,
+        source: shared.source === "localFiles" ? "localFiles" : "uploaded",
+      };
+    }
+    return null;
+  }
+
+  function resolveCustomPixelsForStem(stem) {
+    const rec = resolveCustomTextureRecordForStem(stem);
+    if (!rec?.bytes) return null;
+    const upper = stem.toUpperCase();
     const cached = decodedOverrideCache.get(upper);
-    if (cached && cached.bytes === rawBytes) return cached.pixels;
-    const pixels = decodeCustomOddballzTexture(rawBytes, art);
-    decodedOverrideCache.set(upper, { bytes: rawBytes, pixels });
+    if (cached && cached.bytes === rec.bytes && cached.rgb === activeTextureRgb) return cached.pixels;
+    const pixels = decodeCustomOddballzTexture(rec.bytes, art, activeTextureRgb);
+    decodedOverrideCache.set(upper, { bytes: rec.bytes, rgb: activeTextureRgb, pixels });
     return pixels;
   }
 
@@ -950,17 +1301,87 @@ function createBallzActorSession({
     });
   }
 
-  function currentMissingTextures() {
-    const missing = [];
+  function currentTextureDetails() {
+    const itemSource = kind === "toy" ? "toy" : "appearance";
+    const rows = [];
     for (let i = 0; i < (baseModel.textureList?.length ?? 0); i++) {
-      const name = baseModel.textureList[i]?.name;
-      if (!name) continue;
-      if (!resolveTextureForSlot(i)) {
-        const stem = stemOfPath(name);
-        if (stem && !missing.includes(stem)) missing.push(stem);
+      const rawPath = baseModel.textureList[i]?.name;
+      if (!rawPath) continue;
+      const stem = stemOfPath(rawPath);
+      if (!stem) continue;
+      const customRec = resolveCustomTextureRecordForStem(stem);
+      const customPixels = customRec ? resolveCustomPixelsForStem(stem) : null;
+      const bundledPixels = typeof textures === "function" ? textures(i) : null;
+      let status = "missing";
+      if (customPixels) status = customRec.source;
+      else if (bundledPixels) status = "bundled";
+      rows.push({ stem, rawPath, status, source: itemSource });
+    }
+    if (lastConnectedToySession?.textureDetails) {
+      const connLabel = `connected item: ${lastConnectedToySession.name}`;
+      for (const detail of lastConnectedToySession.textureDetails) {
+        rows.push({
+          stem: detail.stem,
+          fileName: detail.fileName,
+          hintPath: detail.hintPath,
+          status: detail.status,
+          source: connLabel,
+        });
       }
     }
-    return missing.sort();
+    return buildTextureDetailsList(rows);
+  }
+
+  function currentMissingTextures() {
+    return currentTextureDetails()
+      .filter(d => d.status === "missing")
+      .map(d => d.stem);
+  }
+
+  function currentTextureNames() {
+    const set = new Set(textureNames);
+    if (lastConnectedToySession?.textureNames) {
+      for (const stem of lastConnectedToySession.textureNames) set.add(stem);
+    }
+    return [...set].sort();
+  }
+
+  function computeNotices() {
+    const out = [...notices];
+    if (requestedPalette) {
+      const satisfied = Boolean(
+        customPaletteRgb ||
+        lastAppliedCoatPaletteRgb ||
+        resolvePaletteRecord(requestedPalette),
+      );
+      if (!satisfied) {
+        const palMsg = formatMissingPaletteNotice({
+          game: "oddballz",
+          paletteName: requestedPalette,
+          kind,
+        });
+        if (palMsg && !out.includes(palMsg)) out.push(palMsg);
+      }
+    }
+    const texMsg = formatMissingTexturesNotice({
+      game: "oddballz",
+      kind,
+      details: currentTextureDetails(),
+    });
+    if (texMsg && !out.includes(texMsg)) out.push(texMsg);
+    return out;
+  }
+
+  function syncAvailableModelTextures(model, ballz, originalTextures) {
+    const total = ballz.balls + model.added.length;
+    for (let i = 0; i < total; i++) {
+      const n = originalTextures[i];
+      if (n >= 0 && n < model.textureList.length && model.textureList[n]?.name && resolveTextureForSlot(n)) {
+        model.textures[i] = n;
+      } else {
+        model.textures[i] = -1;
+      }
+    }
   }
   function applyInitialPaintOverride(model, ballz, scene) {
     if (paintOverride === null) return;
@@ -1026,7 +1447,10 @@ function createBallzActorSession({
   function prepareActorState(sourceModel, activeZScale) {
     const model = structuredClone(sourceModel);
     const ballz = createOddballzBallz(header, model);
+    const originalTextures = Int16Array.from(model.textures);
     ballz.tilt = ballzTilt;
+    activeTextureRgb = resolveEffectiveDefaultRgb();
+    syncAvailableModelTextures(model, ballz, originalTextures);
     const scene = {
       tables: art.tables,
       index: art.colours.index,
@@ -1054,12 +1478,14 @@ function createBallzActorSession({
     return {
       model,
       ballz,
+      originalTextures,
       scene,
       shapedClips,
       ensureShapedClip,
       zScaleOffset: activeZScale,
       appliedPaintKey: "",
       appliedTextureVersion: cachedTextureVersion,
+      appliedTextureRgb: activeTextureRgb,
     };
   }
 
@@ -1091,11 +1517,8 @@ function createBallzActorSession({
 
   let standingSet = null;
 
-  const defaultDisplayRgb = customPaletteRgb instanceof Uint8Array && customPaletteRgb.length >= 768
-    ? customPaletteRgb
-    : art.rgb;
   const paintConfig = kind === "creature"
-    ? inspectOddballzPaintConfig(defaultState.model, header.balls, defaultDisplayRgb, art.patternStems ?? [])
+    ? inspectOddballzPaintConfig(defaultState.model, header.balls, resolveEffectiveDefaultRgb(), art.patternStems ?? [])
     : null;
 
   const supportsHex = kind === "creature" || textureNames.length > 0;
@@ -1127,13 +1550,16 @@ function createBallzActorSession({
     clips,
     lastRender: null,
     get notices() {
-      return [...notices];
+      return computeNotices();
     },
     get textureNames() {
-      return [...textureNames];
+      return currentTextureNames();
     },
     get missingTextures() {
       return currentMissingTextures();
+    },
+    get textureDetails() {
+      return currentTextureDetails();
     },
     standingLoops() {
       if (kind !== "creature") return new Set();
@@ -1148,12 +1574,23 @@ function createBallzActorSession({
         cachedTextureVersion = nextTextureVersion;
         decodedOverrideCache.clear();
       }
+      lastAppliedCoatPaletteRgb =
+        kind === "creature" && options.coatPaletteRgb instanceof Uint8Array && options.coatPaletteRgb.length >= 768
+          ? options.coatPaletteRgb
+          : null;
+      const rgb = kind === "toy" && options.itemPaletteRgb instanceof Uint8Array && options.itemPaletteRgb.length >= 768
+        ? options.itemPaletteRgb
+        : lastAppliedCoatPaletteRgb ?? resolveEffectiveDefaultRgb();
+      activeTextureRgb = rgb;
+
       const actor = activeActorState(options.body ?? null);
-      if (actor.appliedTextureVersion !== cachedTextureVersion) {
+      if (actor.appliedTextureVersion !== cachedTextureVersion || actor.appliedTextureRgb !== rgb) {
+        syncAvailableModelTextures(actor.model, actor.ballz, actor.originalTextures);
         actor.scene.paintPatterns = buildActivePaintPatterns();
         realizeOddballzMaterials(actor.ballz, actor.model, actor.scene);
-        actor.appliedPaintKey = "";
+        if (actor.appliedPaintKey !== "") actor.appliedPaintKey = "__stale__";
         actor.appliedTextureVersion = cachedTextureVersion;
+        actor.appliedTextureRgb = rgb;
       }
       if (kind === "creature") {
         applyActorBodyPaint(actor, options.bodyPaint ?? null);
@@ -1281,11 +1718,6 @@ function createBallzActorSession({
         ? [clampInt(customGaze.x, -128, 128, 0), clampInt(customGaze.y, -128, 128, 0)]
         : [0, 0];
       const eyelidsSupported = canOrientEyelids();
-      const rgb = kind === "toy" && options.itemPaletteRgb instanceof Uint8Array && options.itemPaletteRgb.length >= 768
-        ? options.itemPaletteRgb
-        : kind === "creature" && options.coatPaletteRgb instanceof Uint8Array && options.coatPaletteRgb.length >= 768
-          ? options.coatPaletteRgb
-          : defaultDisplayRgb;
       const drawRandom = createOddballzRandom(seed);
       const drawState = createOddballzDrawState(drawRandom);
       drawState.eyelidMemory = { angle: 0 };
@@ -1303,6 +1735,7 @@ function createBallzActorSession({
         ? normalizeConnectedToySpec(options.connectedToy, "oddballz")
         : null;
       const connToySession = connSpec ? await getConnectedToySession(connSpec.toyId) : null;
+      lastConnectedToySession = connToySession && connToySession.is3d ? connToySession : null;
       const baseAutoSocket = connSpec && connToySession && connSpec.socket === "auto"
         ? resolveAutoToySocket({
           game: "oddballz",
@@ -1593,7 +2026,7 @@ function createBallzActorSession({
         shots.push(drawOnce(64));
       }
 
-      return finalizeSessionRender(session, shots, schedule, notices, options);
+      return finalizeSessionRender(session, shots, schedule, computeNotices(), options);
     },
     renderConnectedFrame({
       stepIndex = 0,
@@ -1605,7 +2038,23 @@ function createBallzActorSession({
       creatureRoll = 0,
       itemPaletteRgb = null,
     } = {}) {
+      const nextTextureVersion = getCustomTextureVersion();
+      if (nextTextureVersion !== cachedTextureVersion) {
+        cachedTextureVersion = nextTextureVersion;
+        decodedOverrideCache.clear();
+      }
+      const activeRgb = itemPaletteRgb instanceof Uint8Array && itemPaletteRgb.length >= 768
+        ? itemPaletteRgb
+        : resolveEffectiveDefaultRgb();
+      activeTextureRgb = activeRgb;
       const actor = defaultState;
+      if (actor.appliedTextureVersion !== cachedTextureVersion || actor.appliedTextureRgb !== activeRgb) {
+        syncAvailableModelTextures(actor.model, actor.ballz, actor.originalTextures);
+        actor.scene.paintPatterns = buildActivePaintPatterns();
+        realizeOddballzMaterials(actor.ballz, actor.model, actor.scene);
+        actor.appliedTextureVersion = cachedTextureVersion;
+        actor.appliedTextureRgb = activeRgb;
+      }
       const { model, ballz, scene } = actor;
       const chosenClip = Number.isInteger(clip) && header.animations[clip]?.count > 0
         ? clip
@@ -1687,9 +2136,6 @@ function createBallzActorSession({
         if (savedOmitted) model.drawOmitted.set(savedOmitted);
       }
 
-      const activeRgb = itemPaletteRgb instanceof Uint8Array && itemPaletteRgb.length >= 768
-        ? itemPaletteRgb
-        : defaultDisplayRgb;
       const rgba = new Uint8ClampedArray(surfaceW * surfaceH * 4);
       const indexed = surface.pixels;
       for (let i = 0; i < indexed.length; i++) {
@@ -1826,7 +2272,15 @@ function renderFilmstripFrameToShot(frame, rgb, clearIndex) {
   };
 }
 
-function createFilmstripToySession({ petId, toyId = "", label, strip, art, notices = [] }) {
+function createFilmstripToySession({
+  petId,
+  toyId = "",
+  label,
+  strip,
+  art,
+  customPaletteRgb = null,
+  notices = [],
+}) {
   const sequences = buildFilmstripSequences(strip);
   const preferredIndex = pickPreferredSequenceIndex(sequences);
   const ordered = preferredIndex === 0
@@ -1849,6 +2303,9 @@ function createFilmstripToySession({ petId, toyId = "", label, strip, art, notic
   );
   const headShot = neutralHeadShot();
   const clearIndex = art.colours.index(253);
+  const defaultDisplayRgb = customPaletteRgb instanceof Uint8Array && customPaletteRgb.length >= 768
+    ? customPaletteRgb
+    : art.rgb;
 
   const session = {
     petId,
@@ -1869,6 +2326,15 @@ function createFilmstripToySession({ petId, toyId = "", label, strip, art, notic
     lastRender: null,
     get notices() {
       return [...notices];
+    },
+    get textureNames() {
+      return [];
+    },
+    get missingTextures() {
+      return [];
+    },
+    get textureDetails() {
+      return [];
     },
     standingLoops() {
       return new Set();
@@ -1891,7 +2357,7 @@ function createFilmstripToySession({ petId, toyId = "", label, strip, art, notic
 
       const activeRgb = options.itemPaletteRgb instanceof Uint8Array && options.itemPaletteRgb.length >= 768
         ? options.itemPaletteRgb
-        : art.rgb;
+        : defaultDisplayRgb;
       const shots = schedule.steps.map(step => {
         const frame = strip.frames[seq.start + step.frame];
         return renderFilmstripFrameToShot(frame, activeRgb, clearIndex);
@@ -1924,7 +2390,7 @@ function createFilmstripToySession({ petId, toyId = "", label, strip, art, notic
       const frame = strip.frames[seq.start + localFrame];
       const activeRgb = itemPaletteRgb instanceof Uint8Array && itemPaletteRgb.length >= 768
         ? itemPaletteRgb
-        : art.rgb;
+        : defaultDisplayRgb;
       const shot = renderFilmstripFrameToShot(frame, activeRgb, clearIndex);
       let grabY = Math.trunc(shot.height / 2);
       if (socket === "ride") grabY = Math.trunc(shot.height * 0.55);
@@ -2155,6 +2621,7 @@ export function createOddballzAdapter({
   unpack,
   resolveCustomTexture = () => null,
   getCustomTextureVersion = () => 0,
+  resolvePaletteRecord = () => null,
 } = {}) {
   let bundlePromise = null;
   let artPromise = null;
@@ -2248,10 +2715,18 @@ export function createOddballzAdapter({
       const name = model.textureList[i]?.name;
       if (!name) continue;
       const stem = stemOfPath(name);
+      if (!stem) continue;
       const key = overrides?.[stem] ?? `textures/${stem}.bmp`;
-      pending.push(loadDecodedTexture(art, key).then(pixels => {
-        slots[i] = pixels;
-      }));
+      if (!art.bundle.manifest?.files?.[key]) continue;
+      pending.push(
+        loadDecodedTexture(art, key)
+          .then(pixels => {
+            slots[i] = pixels;
+          })
+          .catch(() => {
+            slots[i] = null;
+          }),
+      );
     }
     await Promise.all(pending);
     return index => slots[index] ?? null;
@@ -2458,6 +2933,10 @@ export function createOddballzAdapter({
     eyelidColour = null,
     pupilColour = null,
     paintOverride = null,
+    lnzBytes = null,
+    declaredTextures = [],
+    embeddedBitmaps = null,
+    requestedPalette = "",
     notices = [],
     hexOptions = null,
   }, onLoading) {
@@ -2466,6 +2945,52 @@ export function createOddballzAdapter({
       loadOddballzRuntimeModules(),
       ensureCreatureAssets(creatureInfo),
     ]);
+
+    let sourceAdultModel = assets.adultModel;
+    let sourceLittleModel = assets.littleModel;
+    let activeTexturesResolver = assets.textures;
+
+    if ((lnzBytes instanceof Uint8Array && lnzBytes.length > 0) || declaredTextures.length > 0) {
+      sourceAdultModel = structuredClone(assets.adultModel);
+      if (sourceLittleModel) sourceLittleModel = structuredClone(sourceLittleModel);
+      if (lnzBytes instanceof Uint8Array && lnzBytes.length > 0) {
+        const parsedLnz = readOddballzLnz(lnzBytes);
+        applyOddballzLnzModel(parsedLnz, sourceAdultModel);
+        if (sourceLittleModel) applyOddballzLnzModel(parsedLnz, sourceLittleModel);
+      }
+      if (declaredTextures.length > 0) {
+        const applyDeclaredTextureList = model => {
+          let cursor = model.textureList.findIndex(entry => !entry?.name);
+          if (cursor < 0) cursor = model.textureList.length;
+          for (const decl of declaredTextures) {
+            const stem = stemOfPath(decl.name);
+            if (!stem) continue;
+            const existing = model.textureList.findIndex(entry => entry?.name && stemOfPath(entry.name) === stem);
+            if (existing >= 0) {
+              model.textureList[existing] = { name: decl.name, flag: decl.flag ?? 1 };
+            } else if (cursor < model.textureList.length) {
+              model.textureList[cursor++] = { name: decl.name, flag: decl.flag ?? 1 };
+            }
+          }
+        };
+        applyDeclaredTextureList(sourceAdultModel);
+        if (sourceLittleModel) applyDeclaredTextureList(sourceLittleModel);
+      }
+      activeTexturesResolver = await buildTextureResolver(
+        assets.core.art,
+        sourceAdultModel,
+        creatureInfo.record.textureOverrides ?? null,
+      );
+    }
+
+    let mergedCustomTextures = hexOptions?.textures instanceof Map ? hexOptions.textures : null;
+    if (embeddedBitmaps instanceof Map && embeddedBitmaps.size > 0) {
+      const combined = new Map(embeddedBitmaps);
+      if (mergedCustomTextures) {
+        for (const [k, v] of mergedCustomTextures) combined.set(k, v);
+      }
+      mergedCustomTextures = combined;
+    }
 
     const clampedAge = Math.max(0, Math.min(100, Math.round(age)));
     const initialFatness = fatness !== null ? Math.max(0, Math.min(100, Math.round(fatness))) : 50;
@@ -2508,17 +3033,17 @@ export function createOddballzAdapter({
 
     function buildOddballzWorkingModel(look) {
       let workingModel;
-      if (assets.littleModel && look.age < 100) {
+      if (sourceLittleModel && look.age < 100) {
         workingModel = reconstructOddballzAgeModel(
           emptyOddballzLnzModel(),
-          assets.adultModel,
-          assets.littleModel,
+          sourceAdultModel,
+          sourceLittleModel,
           look.age,
           createOddballzRandom(safeSeed),
         );
       } else {
-        workingModel = structuredClone(assets.adultModel);
-        if (!assets.littleModel && look.age < 100) {
+        workingModel = structuredClone(sourceAdultModel);
+        if (!sourceLittleModel && look.age < 100) {
           const ageRatio = 0.58 + 0.42 * (look.age / 100);
           const headBoost = 1 + 0.22 * (1 - look.age / 100);
           workingModel.scale = s16(Math.max(10, Math.round(workingModel.scale * ageRatio)));
@@ -2572,7 +3097,10 @@ export function createOddballzAdapter({
           };
         }
       }
-      if (eyelidColour !== null) workingModel.eyelidColour = s16(eyelidColour);
+      if (eyelidColour !== null) {
+        workingModel.eyelidColour = s16(eyelidColour);
+        workingModel.eyelidColourBackup = workingModel.eyelidColour;
+      }
       if (pupilColour !== null) workingModel.pupilColour = s16(pupilColour);
       return workingModel;
     }
@@ -2612,8 +3140,8 @@ export function createOddballzAdapter({
     };
 
     const manifestCreature = assets.core.art.bundle.manifest.creature;
-    const headShot = buildCreatureHeadShot(assets.adultModel);
-    const presets = buildCreaturePresets(assets.header, assets.adultModel, creatureInfo.record, manifestCreature);
+    const headShot = buildCreatureHeadShot(sourceAdultModel);
+    const presets = buildCreaturePresets(assets.header, sourceAdultModel, creatureInfo.record, manifestCreature);
     const defaultClip = presets[0]?.clip ?? 0;
 
     return createBallzActorSession({
@@ -2631,7 +3159,7 @@ export function createOddballzAdapter({
       supportsBody: true,
       bodyFeatures,
       bodyDefaults,
-      textures: assets.textures,
+      textures: activeTexturesResolver,
       art: assets.core.art,
       headShot,
       presets,
@@ -2641,11 +3169,13 @@ export function createOddballzAdapter({
       paintOverride,
       seed: safeSeed,
       notices,
+      requestedPalette,
       customPaletteRgb: hexOptions?.paletteRgb ?? null,
-      customTextures: hexOptions?.textures ?? null,
+      customTextures: mergedCustomTextures,
       excludedStems: hexOptions?.excludedStems ?? null,
       resolveCustomTexture,
       getCustomTextureVersion,
+      resolvePaletteRecord,
       getConnectedToySession,
     });
   }
@@ -2672,12 +3202,12 @@ export function createOddballzAdapter({
   }
 
   async function addUploadedCreature(petId, { bytes, fileName = "", hexOptions = null } = {}, onLoading = () => {}) {
-    const parsed = parseOddballzIniEntries(bytes, fileName);
+    const parsed = parseOddballzEggJsonSave(bytes) ?? parseOddballzIniEntries(bytes, fileName);
     if (!parsed) {
-      throw Error("This file is not a valid Oddballz .ini creature save.");
+      throw Error("This file is not a valid Oddballz .ini or .egg.json creature save.");
     }
-    const { readOddballzEggProfile } = await loadOddballzRuntimeModules();
-    if (parsed.hasStockField) {
+    if (parsed.kind === "ini" && parsed.hasStockField) {
+      const { readOddballzEggProfile } = await loadOddballzRuntimeModules();
       readOddballzEggProfile(parsed.body);
     }
 
@@ -2688,7 +3218,7 @@ export function createOddballzAdapter({
     }
     const creatureInfo = resolveUploadedCreature(creatures, bundle.manifest, parsed.entries, fileName);
     if (!creatureInfo) {
-      throw Error("Could not resolve an Oddballz creature for this .ini save.");
+      throw Error("Could not resolve an Oddballz creature for this save.");
     }
 
     const entries = parsed.entries;
@@ -2709,6 +3239,7 @@ export function createOddballzAdapter({
     const zScaleOffset = entries.get("z scale") ?? entries.get("zscale") ?? 0;
     const eyelidColour = entries.has("eyelid color") ? entries.get("eyelid color") : null;
     const pupilColour = entries.has("pupil color") ? entries.get("pupil color") : null;
+    const requestedPalette = entries.get("palette") ?? entries.get("custom palette") ?? "";
 
     let paintOverride = null;
     if (entries.has("brush color index")) {
@@ -2740,6 +3271,10 @@ export function createOddballzAdapter({
       eyelidColour,
       pupilColour,
       paintOverride,
+      lnzBytes: parsed.lnzBytes ?? null,
+      declaredTextures: parsed.declaredTextures ?? [],
+      embeddedBitmaps: parsed.embeddedBitmaps ?? null,
+      requestedPalette,
       hexOptions,
     }, onLoading);
   }
@@ -2815,10 +3350,12 @@ export function createOddballzAdapter({
         presets,
         defaultClip: presets[0]?.clip ?? 0,
         ballzTilt: 0,
+        customPaletteRgb: hexOptions?.paletteRgb ?? null,
         customTextures: hexOptions?.textures ?? null,
         excludedStems: hexOptions?.excludedStems ?? null,
         resolveCustomTexture,
         getCustomTextureVersion,
+        resolvePaletteRecord,
         toyId: spec.id,
       });
     }
@@ -2862,10 +3399,12 @@ export function createOddballzAdapter({
         presets,
         defaultClip: presets[0]?.clip ?? 0,
         ballzTilt: -7,
+        customPaletteRgb: hexOptions?.paletteRgb ?? null,
         customTextures: hexOptions?.textures ?? null,
         excludedStems: hexOptions?.excludedStems ?? null,
         resolveCustomTexture,
         getCustomTextureVersion,
+        resolvePaletteRecord,
         toyId: spec.id,
       });
     }
@@ -2877,6 +3416,7 @@ export function createOddballzAdapter({
       label: spec.label,
       strip,
       art,
+      customPaletteRgb: hexOptions?.paletteRgb ?? null,
     });
   }
 

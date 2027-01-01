@@ -42,9 +42,11 @@ import {openLocalFilesStoreCore,localFileKey,localFileDigest} from '../shared/br
 import {localFileLimits,LocalFileError} from '../shared/browser-local-files-core.js';
 import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
 import {ODDBALLZ_LOCAL_FILES_DATABASE} from './storage.js';
-import {identifyOddballzLocalFile,checkOddballzLocalFile,oddballzLocalFileKinds,oddballzSongPath,oddballzSongName,oddballzPictureTarget} from './local-files-types.js';
+import {identifyOddballzLocalFile,checkOddballzLocalFile,oddballzLocalFileKinds,oddballzSongPath,oddballzSongName,oddballzPictureTarget,oddballzTextureFileName,ODDBALLZ_TEXTURE_MAX_SIDE} from './local-files-types.js';
 import {oddballzShownPalette,readOddballzPalette,oddballzColourLookup,readOddballzFrameTable,readOddballzFilmstrip,oddballzPlayerSheetFrames,oddballzSheetWithColours,oddballzSheetSize} from './art.js';
-const SONGS='songs',PALETTES='colours',UNAVAILABLE='Saving songs is unavailable in this browser.';
+import {ODDBALLZ_TEXTURE,readOddballzTexture} from './texture.js';
+import {ODDBALLZ_RAMPS} from './raster.js';
+const SONGS='songs',PALETTES='colours',TEXTURES='coats',UNAVAILABLE='Saving songs is unavailable in this browser.';
 const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 const seconds=()=>Math.trunc(Date.now()/1000);
 // The store, on the IndexedDB it is given. stockSongs: the served box's own tunes, for the songs folder's bounds
@@ -140,6 +142,167 @@ export async function withOddballzPlayerPictures(bundle,{names,open}){
 export async function putOddballzLocalPicture(open,found,{time=seconds()}={}){
  let store=null;
  try{store=await open();return await store.put({folder:found.folder,name:found.name,bytes:found.bytes,stat:{mtime:time,ctime:time},replace:true});}
+ finally{try{store?.close();}catch{}}
+}
+export const ODDBALLZ_TEXTURES_PREFERENCE='textures';
+export const oddballzTickedTextures=storage=>{
+ const names=storage?.getItem(ODDBALLZ_TEXTURES_PREFERENCE);
+ if(typeof names!=='string'||!names)return[];
+ const out=[],seen=new Set();
+ for(const raw of names.split(',')){
+  let clean=null;try{clean=oddballzTextureFileName(raw);}catch{}
+  if(!clean||clean!==raw)continue;
+  const upper=clean.toUpperCase();
+  if(!seen.has(upper)){seen.add(upper);out.push(clean);}
+ }
+ return out;
+};
+function decodeBmpToRgba(bytes){
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ if(bytes.length<54||bytes[0]!==0x42||bytes[1]!==0x4d)throw Error('Not a Windows BMP.');
+ const dibSize=view.getUint32(14,true);
+ if(dibSize<40||14+dibSize>bytes.length)throw Error('Unsupported BMP header.');
+ const width=view.getInt32(18,true),rawH=view.getInt32(22,true),height=Math.abs(rawH),topDown=rawH<0;
+ const planes=view.getUint16(26,true),bits=view.getUint16(28,true),comp=view.getUint32(30,true),dataOffset=view.getUint32(10,true);
+ if(planes!==1||width<1||width>ODDBALLZ_TEXTURE_MAX_SIDE||height<1||height>ODDBALLZ_TEXTURE_MAX_SIDE)throw Error('Unsupported BMP dimensions.');
+ const stride=Math.floor((width*bits+31)/32)*4;
+ if(dataOffset+stride*height>bytes.length)throw Error('Truncated BMP pixel data.');
+ const rgba=new Uint8Array(width*height*4);
+ if(bits<=8&&comp===0){
+  const used=view.getUint32(46,true)||(1<<bits);
+  const palOffset=14+dibSize;
+  if(palOffset+used*4>bytes.length)throw Error('Truncated BMP colour table.');
+  for(let y=0;y<height;y++){
+   const rowOff=dataOffset+(topDown?y:height-1-y)*stride;
+   for(let x=0;x<width;x++){
+    let idx=0;
+    if(bits===8)idx=bytes[rowOff+x];
+    else if(bits===4)idx=(bytes[rowOff+(x>>1)]>>(x&1?0:4))&15;
+    else if(bits===1)idx=(bytes[rowOff+(x>>3)]>>(7-(x&7)))&1;
+    else throw Error('Unsupported BMP bit depth.');
+    const cOff=palOffset+Math.min(idx,used-1)*4,dst=(y*width+x)*4;
+    rgba[dst]=bytes[cOff+2];rgba[dst+1]=bytes[cOff+1];rgba[dst+2]=bytes[cOff];rgba[dst+3]=255;
+   }
+  }
+  return{width,height,rgba};
+ }
+ if(bits===24&&comp===0){
+  for(let y=0;y<height;y++){
+   const rowOff=dataOffset+(topDown?y:height-1-y)*stride;
+   for(let x=0;x<width;x++){
+    const src=rowOff+x*3,dst=(y*width+x)*4;
+    rgba[dst]=bytes[src+2];rgba[dst+1]=bytes[src+1];rgba[dst+2]=bytes[src];rgba[dst+3]=255;
+   }
+  }
+  return{width,height,rgba};
+ }
+ if((bits===16||bits===32)&&(comp===0||comp===3)){
+  let rMask=bits===16?0x7c00:0x00ff0000,gMask=bits===16?0x03e0:0x0000ff00,bMask=bits===16?0x001f:0x000000ff;
+  if(comp===3){
+   const maskOff=dibSize>=52?14+40:14+dibSize;
+   if(maskOff+12>bytes.length)throw Error('Truncated BMP bitfield masks.');
+   rMask=view.getUint32(maskOff,true);gMask=view.getUint32(maskOff+4,true);bMask=view.getUint32(maskOff+8,true);
+  }
+  const channel=(val,mask)=>{
+   if(!mask)return 0;
+   let shift=0;while(((mask>>>shift)&1)===0&&shift<32)shift++;
+   const max=(mask>>>shift)>>>0,raw=(val&mask)>>>shift;
+   return max?Math.round(raw*255/max):0;
+  };
+  for(let y=0;y<height;y++){
+   const rowOff=dataOffset+(topDown?y:height-1-y)*stride;
+   for(let x=0;x<width;x++){
+    const val=bits===16?view.getUint16(rowOff+x*2,true):view.getUint32(rowOff+x*4,true),dst=(y*width+x)*4;
+    rgba[dst]=channel(val,rMask);rgba[dst+1]=channel(val,gMask);rgba[dst+2]=channel(val,bMask);rgba[dst+3]=255;
+   }
+  }
+  return{width,height,rgba};
+ }
+ throw Error('Unsupported BMP format.');
+}
+export function decodeOddballzPlayerTexture(bmpBytes,rgb,colours){
+ const {first,textureLast}=ODDBALLZ_RAMPS,{width,height}=ODDBALLZ_TEXTURE;
+ try{
+  const native=readOddballzTexture(bmpBytes,rgb,colours);
+  let ok=true;for(let i=0;i<native.length;i++)if(native[i]<first||native[i]>textureLast){ok=false;break;}
+  if(ok)return native;
+ }catch{}
+ // Direct 128x64 8-bit ramp-indexed BMP saved with a custom palette colour table.
+ if(bmpBytes.length>=54+1024+width*height&&bmpBytes[0]===0x42&&bmpBytes[1]===0x4d){
+  const view=new DataView(bmpBytes.buffer,bmpBytes.byteOffset,bmpBytes.byteLength);
+  const w=view.getInt32(18,true),rawH=view.getInt32(22,true),h=Math.abs(rawH),topDown=rawH<0;
+  if(view.getUint32(14,true)>=40&&view.getUint16(26,true)===1&&view.getUint16(28,true)===8&&view.getUint32(30,true)===0&&w===width&&h===height){
+   const dataOff=view.getUint32(10,true);
+   if(dataOff>=54&&dataOff+width*height<=bmpBytes.length){
+    const raw=new Uint8Array(width*height);let inRamps=true;
+    for(let y=0;y<height;y++){
+     const srcRow=dataOff+(topDown?y:height-1-y)*width,dstRow=y*width;
+     for(let x=0;x<width;x++){
+      const v=bmpBytes[srcRow+x];
+      if(v<first||v>textureLast){inRamps=false;break;}
+      raw[dstRow+x]=v;
+     }
+     if(!inRamps)break;
+    }
+    if(inRamps)return raw;
+   }
+  }
+ }
+ const decoded=decodeBmpToRgba(bmpBytes),pixels=new Uint8Array(width*height);
+ const lut=new Uint8Array(4096);
+ for(let key=0;key<4096;key++){
+  const r=((key>>8)&15)*17,g=((key>>4)&15)*17,b=(key&15)*17;
+  let best=first,bestDist=Infinity;
+  for(let i=first;i<=textureLast;i++){
+   const dr=rgb[i*3]-r,dg=rgb[i*3+1]-g,db=rgb[i*3+2]-b,dist=dr*dr+dg*dg+db*db;
+   if(dist<bestDist){bestDist=dist;best=i;if(dist===0)break;}
+  }
+  lut[key]=best;
+ }
+ const srcW=decoded.width,srcH=decoded.height,rgba=decoded.rgba;
+ for(let y=0;y<height;y++){
+  const sy=y%srcH,rowOff=y*width;
+  for(let x=0;x<width;x++){
+   const at=(sy*srcW+(x%srcW))*4;
+   pixels[rowOff+x]=lut[((rgba[at]>>4)<<8)|((rgba[at+1]>>4)<<4)|(rgba[at+2]>>4)];
+  }
+ }
+ return pixels;
+}
+export function oddballzGameTextures(bundle){
+ const files=bundle.manifest?.files??{},stems=[];
+ for(const key of Object.keys(files)){
+  const match=/^textures\/([A-Z0-9_]+)\.bmp$/i.exec(key);
+  if(match)stems.push(match[1].toUpperCase());
+ }
+ stems.sort();
+ const stemSet=new Set(stems);
+ return{
+  stems,
+  has:stem=>stemSet.has(String(stem??'').toUpperCase()),
+  sheet:async stem=>bundle.file('textures/'+String(stem).toUpperCase()+'.bmp'),
+ };
+}
+export async function withOddballzPlayerTextures(bundle,{names,open}){
+ const decoded=new Map(),applied=[];let store=null,rgb=null,colours=null;
+ try{
+  store=await open({create:false});
+  const {files}=await store.loadFiles({folders:[TEXTURES]});
+  const byUpper=new Map(files.map(row=>[row.name.toUpperCase(),row]));
+  for(const name of names)try{
+   const file=byUpper.get(name.toUpperCase());if(!file)continue;
+   const checked=checkOddballzLocalFile(TEXTURES,file.name,file.bytes);
+   rgb??=readOddballzPalette(await bundle.file('palette'));colours??=oddballzColourLookup(rgb);
+   const pixels=decodeOddballzPlayerTexture(file.bytes,rgb,colours);
+   decoded.set(checked.info.stem,pixels);applied.push(file.name);
+  }catch(error){globalThis.console?.warn('Oddballz could not use the texture '+name+'. The game\'s own is shown.',error);}
+ }catch(error){if(!absentStore(error)&&!storeError(error,'unavailable'))globalThis.console?.warn('Oddballz could not read its textures. The game\'s own are shown.',error);}
+ finally{try{store?.close();}catch{}}
+ return{bundle:decoded.size?{...bundle,playerTexture:stem=>decoded.get(String(stem??'').toUpperCase())??null}:bundle,applied};
+}
+export async function putOddballzLocalTexture(open,found,{time=seconds(),replace=true}={}){
+ let store=null;
+ try{store=await open();return await store.put({folder:TEXTURES,name:found.name,bytes:found.bytes,stat:{mtime:time,ctime:time},replace});}
  finally{try{store?.close();}catch{}}
 }
 // Moves the songs of the old row into the store (see above). files: the old row's Map of '\songs\<name>' to Blob;

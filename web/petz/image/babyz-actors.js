@@ -44,6 +44,12 @@ import {
   inspectBabyzPaintConfig,
   serializeBabyzBodyPaintKey,
 } from "./paint-palettes.js";
+import {
+  buildTextureDetailsList,
+  formatMissingPaletteNotice,
+  formatMissingTexturesNotice,
+  sanitizeAuthoredTexturePath,
+} from "./texture-notices.js";
 import { animationClipLabel } from "./clip-names.js";
 import {
   babyz2dHoldPoint,
@@ -481,14 +487,23 @@ function decodeIndexedTextureDib(bytes) {
 
 function parseTextureListRows(rows) {
   return (rows ?? []).map(row => {
-    const fields = row.trim().split(/[\s,]+/).filter(Boolean);
+    const cleanRow = String(row ?? "").split(/;|\/\//, 1)[0].trim();
+    const fields = cleanRow.split(/[\s,]+/).filter(Boolean);
     if (fields.length < 2 || !/^-?\d+$/.test(fields[1])) return null;
-    const stem = fields[0].replace(/^.*[\\/]/, "").replace(/\.[^.]*$/, "").toUpperCase();
+    const pathInfo = sanitizeAuthoredTexturePath(fields[0]);
+    if (!pathInfo.stem) return null;
     const mode = Number(fields[1]);
     const tile = fields.length >= 4 && /^\d+$/.test(fields[2]) && /^\d+$/.test(fields[3])
       ? [Number(fields[2]), Number(fields[3])]
       : [TILE_SIDE, TILE_SIDE];
-    return { name: stem, mode, tile };
+    return {
+      name: pathInfo.stem,
+      rawPath: fields[0],
+      fileName: pathInfo.fileName,
+      hintPath: pathInfo.hintPath,
+      mode,
+      tile,
+    };
   }).filter(Boolean);
 }
 
@@ -958,6 +973,11 @@ function parseClzGarment(text, garmentName, parseLnzNumbers) {
   };
 }
 
+function displayGarmentLabelFromKey(garmentKey) {
+  const m = /^custom-babyz:\d+:(.+)$/.exec(String(garmentKey ?? ""));
+  return (m ? m[1] : String(garmentKey ?? "")).trim() || "Clothing";
+}
+
 function convertGarmentsForForm({
   parsedGarments,
   baseForm,
@@ -965,6 +985,7 @@ function convertGarmentsForForm({
   bitmapByStem,
   bitmapByGarmentKey = null,
   resolveBitmap = null,
+  resolveBitmapRecord = null,
   clothingAdjustments = null,
   garmentPalettesByKey = null,
 }) {
@@ -974,6 +995,7 @@ function convertGarmentsForForm({
   const headSet = new Set(baseForm.head?.balls ?? []);
   const textureNames = new Set();
   const missingTextures = new Set();
+  const detailsByGarmentKey = new Map();
 
   for (const [name, garment] of Object.entries(parsedGarments)) {
     const palSpec = garmentPalettesByKey?.get(name) ?? null;
@@ -993,16 +1015,49 @@ function convertGarmentsForForm({
 
     const ownBitmaps = bitmapByGarmentKey?.get(name) ?? null;
     const texSpecs = parseTextureListRows(garment.textures);
+    const garmentRows = [];
+    const garmentSourceLabel = `clothes: ${displayGarmentLabelFromKey(name)}`;
     const normalizedBitmaps = texSpecs.map(spec => {
       textureNames.add(spec.name);
-      const raw =
-        ownBitmaps?.get(spec.name) ??
-        (typeof resolveBitmap === "function" ? resolveBitmap(spec.name) : null) ??
-        bitmapByStem.get(spec.name) ??
-        null;
-      if (!raw) missingTextures.add(spec.name);
-      return prepareNormalizedTextureBitmap(raw, spec.mode, spec.tile, activeGarmentPalette);
+      let raw = null;
+      let status = "missing";
+      if (ownBitmaps?.get(spec.name)) {
+        raw = ownBitmaps.get(spec.name);
+        status = "bundled";
+      } else if (typeof resolveBitmapRecord === "function") {
+        const rec = resolveBitmapRecord(spec.name);
+        if (rec?.bytes) {
+          raw = rec.bytes;
+          status = rec.source;
+        }
+      } else if (typeof resolveBitmap === "function") {
+        const bytes = resolveBitmap(spec.name);
+        if (bytes) {
+          raw = bytes;
+          status = "uploaded";
+        }
+      }
+      if (!raw && bitmapByStem.get(spec.name)) {
+        raw = bitmapByStem.get(spec.name);
+        status = "bundled";
+      }
+      const prepared = raw
+        ? prepareNormalizedTextureBitmap(raw, spec.mode, spec.tile, activeGarmentPalette)
+        : null;
+      if (!prepared) {
+        status = "missing";
+        missingTextures.add(spec.name);
+      }
+      garmentRows.push({
+        stem: spec.name,
+        fileName: spec.fileName,
+        hintPath: spec.hintPath,
+        status,
+        source: garmentSourceLabel,
+      });
+      return prepared;
     });
+    detailsByGarmentKey.set(name, garmentRows);
 
     const resolveClothingTexture = (number, fill) => {
       if (number < 0 || number >= normalizedBitmaps.length || fill < 10 || fill > 229) return -1;
@@ -1072,7 +1127,7 @@ function convertGarmentsForForm({
     }
   }
 
-  return { garments: converted, textures, textureNames, missingTextures };
+  return { garments: converted, textures, textureNames, missingTextures, detailsByGarmentKey };
 }
 
 function applyGarmentPalettesToDressedForm(dressed, baseForm, convertedGarments, wornKeys) {
@@ -1829,6 +1884,7 @@ export function createBabyzAdapter({
   unpack,
   resolveCustomTexture = () => null,
   getCustomTextureVersion = () => 0,
+  resolvePaletteRecord = () => null,
 } = {}) {
   let fallbackKeeper = null;
   let statePromise = null;
@@ -2272,17 +2328,30 @@ export function createBabyzAdapter({
     });
     const headShot = parseBabyzHeadShot(resolvedSections, anim.directory.frameCount, mods.parseLnzNumbers);
     const textureSpecs = parseTextureListRows(resolvedSections["texture list"]);
+    const requestedPalette = String(resolvedSections["palette"]?.[0] ?? "").split(/;|\/\//, 1)[0].trim();
     const stockTextures = await loadBitmapsByStems(textureSpecs.map(spec => spec.name));
     const resolvedLnzText = serializeLnzSections(resolvedSections);
     const perPetTextures = customTextures instanceof Map ? customTextures : new Map();
     const excludedSet = excludedStems instanceof Set ? excludedStems : new Set();
 
-    function resolveOverrideTextureBytes(stem) {
+    function resolveOverrideTextureRecord(stem) {
       const upper = String(stem ?? "").toUpperCase();
       if (!upper) return null;
-      if (perPetTextures.has(upper)) return perPetTextures.get(upper);
+      if (perPetTextures.has(upper)) {
+        return { bytes: perPetTextures.get(upper), source: "uploaded" };
+      }
       const shared = resolveCustomTexture(upper, excludedSet);
-      return shared?.bytes ?? null;
+      if (shared?.bytes instanceof Uint8Array) {
+        return {
+          bytes: shared.bytes,
+          source: shared.source === "localFiles" ? "localFiles" : "uploaded",
+        };
+      }
+      return null;
+    }
+
+    function resolveOverrideTextureBytes(stem) {
+      return resolveOverrideTextureRecord(stem)?.bytes ?? null;
     }
 
     const loadedGarments = Object.create(null);
@@ -2391,8 +2460,65 @@ export function createBabyzAdapter({
     let builtFormKey = "";
     let cachedBodyKey = "";
     let cachedBodyForm = null;
-    let currentTextureNames = [];
-    let currentMissingTextures = [];
+    let currentFormDetailRows = [];
+    let lastConnectedToySession = null;
+    let lastPaletteOverrideSatisfied = false;
+
+    function resolveEffectiveBasePalette() {
+      if (Array.isArray(customPaletteHex) && customPaletteHex.length >= 256) {
+        return { hex: customPaletteHex, key: "hex" };
+      }
+      if (requestedPalette) {
+        const rec = resolvePaletteRecord(requestedPalette);
+        if (Array.isArray(rec?.hex) && rec.hex.length >= 256) {
+          return { hex: rec.hex, key: `req:${rec.id}` };
+        }
+      }
+      return { hex: defaultPalette, key: defaultPaletteKey };
+    }
+
+    function computeTextureDetails() {
+      const rows = [...currentFormDetailRows];
+      if (lastConnectedToySession?.textureDetails) {
+        const connLabel = `connected item: ${lastConnectedToySession.name}`;
+        for (const detail of lastConnectedToySession.textureDetails) {
+          rows.push({
+            stem: detail.stem,
+            fileName: detail.fileName,
+            hintPath: detail.hintPath,
+            status: detail.status,
+            source: connLabel,
+          });
+        }
+      }
+      return buildTextureDetailsList(rows);
+    }
+
+    function computeNotices() {
+      const out = [...notices];
+      if (requestedPalette) {
+        const satisfied = Boolean(
+          (Array.isArray(customPaletteHex) && customPaletteHex.length >= 256) ||
+          lastPaletteOverrideSatisfied ||
+          resolvePaletteRecord(requestedPalette),
+        );
+        if (!satisfied) {
+          const palMsg = formatMissingPaletteNotice({
+            game: "babyz",
+            paletteName: requestedPalette,
+            kind: "baby",
+          });
+          if (palMsg && !out.includes(palMsg)) out.push(palMsg);
+        }
+      }
+      const texMsg = formatMissingTexturesNotice({
+        game: "babyz",
+        kind: "baby",
+        details: computeTextureDetails(),
+      });
+      if (texMsg && !out.includes(texMsg)) out.push(texMsg);
+      return out;
+    }
 
     function serializeClothPalettesKey(resolvedEntries, resolvedClothPalettes) {
       if (!resolvedEntries.length || !resolvedClothPalettes || typeof resolvedClothPalettes !== "object") {
@@ -2428,28 +2554,38 @@ export function createBabyzAdapter({
       if (builtFormKey === formKey && dressedUnfat) return;
 
       const resolvedBabyTextures = new Map();
-      const allNames = new Set();
-      const missing = new Set();
+      const formDetailRows = [];
       for (const spec of textureSpecs) {
-        allNames.add(spec.name);
-        const raw = resolveOverrideTextureBytes(spec.name) ?? stockTextures.get(spec.name) ?? null;
-        if (!raw) {
-          missing.add(spec.name);
-          continue;
-        }
-        try {
-          const decoded = decodeBabyzTextureInput(raw, activePalette, mods.decodeBabyzTextureBitmap);
-          if (decoded) resolvedBabyTextures.set(spec.name, decoded);
-        } catch {
-          // Ignore malformed override bitmap and fall back to stock texture if present.
-          const fallback = stockTextures.get(spec.name);
-          if (fallback) {
-            try {
-              const decodedFallback = decodeBabyzTextureInput(fallback, activePalette, mods.decodeBabyzTextureBitmap);
-              if (decodedFallback) resolvedBabyTextures.set(spec.name, decodedFallback);
-            } catch {}
+        const overrideRec = resolveOverrideTextureRecord(spec.name);
+        const stockBytes = stockTextures.get(spec.name) ?? null;
+        let decoded = null;
+        let status = "missing";
+        if (overrideRec?.bytes) {
+          try {
+            decoded = decodeBabyzTextureInput(overrideRec.bytes, activePalette, mods.decodeBabyzTextureBitmap);
+            if (decoded) status = overrideRec.source;
+          } catch {
+            decoded = null;
           }
         }
+        if (!decoded && stockBytes) {
+          try {
+            decoded = decodeBabyzTextureInput(stockBytes, activePalette, mods.decodeBabyzTextureBitmap);
+            if (decoded) status = "bundled";
+          } catch {
+            decoded = null;
+          }
+        }
+        if (decoded) {
+          resolvedBabyTextures.set(spec.name, decoded);
+        }
+        formDetailRows.push({
+          stem: spec.name,
+          fileName: spec.fileName,
+          hintPath: spec.hintPath,
+          status,
+          source: "appearance",
+        });
       }
 
       let workingBase = mods.buildBabyLiveFormFromRaw({
@@ -2498,11 +2634,10 @@ export function createBabyzAdapter({
           bitmapByStem: garmentBitmaps,
           bitmapByGarmentKey,
           resolveBitmap: resolveOverrideTextureBytes,
+          resolveBitmapRecord: resolveOverrideTextureRecord,
           clothingAdjustments,
           garmentPalettesByKey: garmentPalettesByKey.size ? garmentPalettesByKey : null,
         });
-        for (const stem of converted.textureNames) allNames.add(stem);
-        for (const stem of converted.missingTextures) missing.add(stem);
         const wardrobe = mods.createWardrobe(
           { garments: converted.garments, worn: [] },
           baseForm.balls.length,
@@ -2526,6 +2661,10 @@ export function createBabyzAdapter({
         }
         wardrobe.need();
         const wornKeys = wardrobe.state().worn;
+        for (const gKey of wornKeys) {
+          const gRows = converted.detailsByGarmentKey.get(gKey);
+          if (gRows?.length) formDetailRows.push(...gRows);
+        }
         const withClothing = {
           ...baseForm,
           clothing: {
@@ -2542,8 +2681,7 @@ export function createBabyzAdapter({
         );
       }
 
-      currentTextureNames = [...allNames].sort();
-      currentMissingTextures = [...missing].sort();
+      currentFormDetailRows = formDetailRows;
       builtFormKey = formKey;
       cachedBodyKey = "";
       cachedBodyForm = null;
@@ -2594,9 +2732,10 @@ export function createBabyzAdapter({
         ? (resolvedEntries.at(-1)?.id ?? "")
         : (activeClothesIds[0] ?? "");
       builtFormKey = "";
+      const initialBasePal = resolveEffectiveBasePalette();
       buildBaseAndDressedForms(
-        defaultPalette,
-        defaultPaletteKey,
+        initialBasePal.hex,
+        initialBasePal.key,
         getCustomTextureVersion(),
         resolvedEntries,
         null,
@@ -2604,13 +2743,15 @@ export function createBabyzAdapter({
       );
     }
 
+    const notices = [];
     if (clothesSlug) {
       await applyClothesSelection(clothesSlug);
     } else {
       const initialEntries = await ensureClothesIdsLoaded(activeClothesIds);
+      const initialBasePal = resolveEffectiveBasePalette();
       buildBaseAndDressedForms(
-        defaultPalette,
-        defaultPaletteKey,
+        initialBasePal.hex,
+        initialBasePal.key,
         getCustomTextureVersion(),
         initialEntries,
         null,
@@ -2630,7 +2771,6 @@ export function createBabyzAdapter({
       }
     }
 
-    const notices = [];
     const session = {
       petId,
       game: "babyz",
@@ -2654,13 +2794,16 @@ export function createBabyzAdapter({
       presets,
       clips: anim.clips,
       get notices() {
-        return [...notices];
+        return computeNotices();
       },
       get textureNames() {
-        return [...currentTextureNames];
+        return computeTextureDetails().map(d => d.stem).sort();
       },
       get missingTextures() {
-        return [...currentMissingTextures];
+        return computeTextureDetails().filter(d => d.status === "missing").map(d => d.stem);
+      },
+      get textureDetails() {
+        return computeTextureDetails();
       },
       lastRender: null,
       standingLoops() {
@@ -2672,18 +2815,23 @@ export function createBabyzAdapter({
         return Array.isArray(slugOrList) ? [...activeClothesIds] : session.equippedClothes;
       },
       async render(options = {}) {
+        const hasExplicitPalette =
+          (Array.isArray(options.itemPaletteHex) && options.itemPaletteHex.length >= 256) ||
+          (Array.isArray(options.coatPaletteHex) && options.coatPaletteHex.length >= 256);
+        lastPaletteOverrideSatisfied = hasExplicitPalette;
+        const effectiveBase = resolveEffectiveBasePalette();
         const activePalette = (Array.isArray(options.itemPaletteHex) && options.itemPaletteHex.length >= 256
           ? options.itemPaletteHex
           : null) ??
           (Array.isArray(options.coatPaletteHex) && options.coatPaletteHex.length >= 256
             ? options.coatPaletteHex
             : null) ??
-          defaultPalette;
+          effectiveBase.hex;
         const paletteKey = options.itemPaletteId
           ? `item:${options.itemPaletteId}`
           : options.coatPalette
             ? `coat:${options.coatPalette}`
-            : defaultPaletteKey;
+            : effectiveBase.key;
         const requestedClothes = Array.isArray(options.clothes) ? options.clothes : activeClothesIds;
         const resolvedClothes = await ensureClothesIdsLoaded(requestedClothes);
         buildBaseAndDressedForms(
@@ -2815,6 +2963,7 @@ export function createBabyzAdapter({
           ? normalizeConnectedToySpec(options.connectedToy, "babyz")
           : null;
         const connToySession = connSpec ? await getConnectedToySession(connSpec.toyId) : null;
+        lastConnectedToySession = connToySession && connToySession.is3d ? connToySession : null;
         const resolvedSocket = connSpec && connToySession
           ? (connSpec.socket === "auto"
             ? resolveAutoToySocket({
@@ -2929,7 +3078,7 @@ export function createBabyzAdapter({
           shots.push(shotFromSurface({ x: uLeft, y: uTop, width: uW, height: uH, data: unionData }, maxSide, pixelBudget));
         }
 
-        const { rawResult, output } = finalizeRenderResult(shots, schedule, notices, options);
+        const { rawResult, output } = finalizeRenderResult(shots, schedule, computeNotices(), options);
         session.lastRender = rawResult;
         return output;
       },
@@ -3044,34 +3193,71 @@ export function createBabyzAdapter({
       const excludedSet = hexOptions?.excludedStems instanceof Set ? hexOptions.excludedStems : new Set();
       const toyTextureNames = [...new Set(texSpecs.map(s => s.name))].sort();
       let toyMissingTextures = [];
+      let toyTextureDetails = [];
 
       function resolveToyTextures(activePalette) {
         const resolved = new Map();
         const missing = new Set();
+        const detailRows = [];
         for (const spec of texSpecs) {
-          const raw = perToyTextures.get(spec.name) ??
-            resolveCustomTexture(spec.name, excludedSet)?.bytes ??
-            stockTextures.get(spec.name) ??
-            null;
-          if (!raw) {
-            missing.add(spec.name);
-            continue;
-          }
-          try {
-            const decoded = decodeBabyzTextureInput(raw, activePalette, mods.decodeBabyzTextureBitmap);
-            if (decoded) resolved.set(spec.name, decoded);
-          } catch {
-            const fallback = stockTextures.get(spec.name);
-            if (fallback) {
-              try {
-                const decodedFallback = decodeBabyzTextureInput(fallback, activePalette, mods.decodeBabyzTextureBitmap);
-                if (decodedFallback) resolved.set(spec.name, decodedFallback);
-              } catch {}
+          let overrideRec = null;
+          if (perToyTextures.has(spec.name)) {
+            overrideRec = { bytes: perToyTextures.get(spec.name), source: "uploaded" };
+          } else {
+            const shared = resolveCustomTexture(spec.name, excludedSet);
+            if (shared?.bytes instanceof Uint8Array) {
+              overrideRec = {
+                bytes: shared.bytes,
+                source: shared.source === "localFiles" ? "localFiles" : "uploaded",
+              };
             }
           }
+          const stockBytes = stockTextures.get(spec.name) ?? null;
+          let decoded = null;
+          let status = "missing";
+          if (overrideRec?.bytes) {
+            try {
+              decoded = decodeBabyzTextureInput(overrideRec.bytes, activePalette, mods.decodeBabyzTextureBitmap);
+              if (decoded) status = overrideRec.source;
+            } catch {
+              decoded = null;
+            }
+          }
+          if (!decoded && stockBytes) {
+            try {
+              decoded = decodeBabyzTextureInput(stockBytes, activePalette, mods.decodeBabyzTextureBitmap);
+              if (decoded) status = "bundled";
+            } catch {
+              decoded = null;
+            }
+          }
+          if (decoded) {
+            resolved.set(spec.name, decoded);
+          } else {
+            missing.add(spec.name);
+          }
+          detailRows.push({
+            stem: spec.name,
+            fileName: spec.fileName,
+            hintPath: spec.hintPath,
+            status,
+            source: "toy",
+          });
         }
         toyMissingTextures = [...missing].sort();
+        toyTextureDetails = buildTextureDetailsList(detailRows);
         return resolved;
+      }
+
+      function computeToyNotices() {
+        const out = [...notices];
+        const texMsg = formatMissingTexturesNotice({
+          game: "babyz",
+          kind: "toy",
+          details: toyTextureDetails,
+        });
+        if (texMsg && !out.includes(texMsg)) out.push(texMsg);
+        return out;
       }
 
       resolveToyTextures(palette);
@@ -3106,13 +3292,16 @@ export function createBabyzAdapter({
         presets,
         clips: anim.clips,
         get notices() {
-          return [...notices];
+          return computeToyNotices();
         },
         get textureNames() {
           return [...toyTextureNames];
         },
         get missingTextures() {
           return [...toyMissingTextures];
+        },
+        get textureDetails() {
+          return [...toyTextureDetails];
         },
         lastRender: null,
         standingLoops: () => new Set(),
@@ -3217,7 +3406,7 @@ export function createBabyzAdapter({
             return shotFromSurface(rendered.whole, maxSide, pixelBudget);
           });
 
-          const { rawResult, output } = finalizeRenderResult(shots, schedule, notices, options);
+          const { rawResult, output } = finalizeRenderResult(shots, schedule, computeToyNotices(), options);
           session.lastRender = rawResult;
           return output;
         },
@@ -3382,6 +3571,15 @@ export function createBabyzAdapter({
       clips,
       get notices() {
         return [...notices];
+      },
+      get textureNames() {
+        return [];
+      },
+      get missingTextures() {
+        return [];
+      },
+      get textureDetails() {
+        return [];
       },
       lastRender: null,
       standingLoops: () => new Set(),

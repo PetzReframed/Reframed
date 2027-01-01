@@ -563,7 +563,13 @@ async function loadProgramStrings(bundle,group,blocks,label,module='program'){
 // Callers check each module source before consulting this per-palette cache.
 function textureLoader(bundle,rgb,colours,pixels){
  const transfers=new Map();
+ const stemOfKey=key=>{
+  const leaf=String(key).split('/').pop()??'';
+  return leaf.replace(/\.bmp$/i,'').toUpperCase();
+ };
  return function load(key,allowRaw=false){
+  const custom=typeof bundle.playerTexture==='function'?bundle.playerTexture(stemOfKey(key)):null;
+  if(custom instanceof Uint8Array)return Promise.resolve(()=>custom);
   const row=bundle.manifest.files[key],picture=allowRaw&&row?.picture===undefined?row:row?.picture;
   if(!sized(picture))throw Error('Invalid bitmap record '+key+'.');
   const file=sized(row)&&row.file===row.sha256+'.bin'?row.file:null;
@@ -706,6 +712,8 @@ async function loadShelfModel(bundle,playpen,owner,stem){
   const rgb=playpen?.rgb??readOddballzPalette(await bundle.file('palette'));
   const colours=playpen?.colours??oddballzColourLookup(rgb);
   for(const name of stems){
+   const custom=typeof bundle.playerTexture==='function'?bundle.playerTexture(name):null;
+   if(custom instanceof Uint8Array){pictures.set(name,custom);continue;}
    const bytes=await bundle.file('textures/'+name+'.bmp');
    pictures.set(name,readOddballzTexture(bytes,rgb,colours));
   }
@@ -902,7 +910,7 @@ export async function loadOddballzFood(bundle,{rgb,colours}){
   return names;
  }
  const stateNames=readStateNames(states,13),behaviorStateNames=readStateNames(behaviorStates,7);
- const pictures=new Map(stems.map((stem,i)=>[stem,readOddballzTexture(rest[models.length+2+i],rgb,colours)]));
+ const pictures=new Map(stems.map((stem,i)=>[stem,(typeof bundle.playerTexture==='function'?bundle.playerTexture(stem):null)??readOddballzTexture(rest[models.length+2+i],rgb,colours)]));
  const stemOf=name=>name.split('\\').pop().replace(/\.[^.]*$/,'').toUpperCase();
  const eyeSource=readOddballzLnz(rest[models.indexOf('EYE')]);
  const foods=new Map(catalog.map(c=>{
@@ -940,7 +948,7 @@ export async function loadOddballzCreature(bundle,{rgb,colours}){
  const model=readOddballzLnzModel(lnz,readOddballzLnzModel(master)),bhd=readOddballzBallzHeader(header);
  if(parts.length!==bhd.animations.length)throw Error('The Oddballz bundle\'s animations are not its header\'s.');
  const range=bhd.animations[c.animation];if(!range||c.frame>=range.count)throw Error(`Animation ${c.animation} has no frame ${c.frame}.`);
- const textures=new Map(c.textures.map((stem,i)=>[stem,readOddballzTexture(pictures[i],rgb,colours)]));
+ const textures=new Map(c.textures.map((stem,i)=>[stem,(typeof bundle.playerTexture==='function'?bundle.playerTexture(stem):null)??readOddballzTexture(pictures[i],rgb,colours)]));
  const stemOf=name=>name.split('\\').pop().replace(/\.[^.]*$/,'').toUpperCase();
  const random=createOddballzRandom(ODDBALLZ_FUZZ_SEED),tables=createOddballzSpanTables(random);
  return{code:c.code,name:c.name,model,header:bhd,scripts,animations:n=>parts[n]??(()=>{throw Error(`The Oddballz bundle has no animation ${n}.`);})(),frame:range.first+c.frame,randomState:random.state,

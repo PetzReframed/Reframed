@@ -2170,3 +2170,123 @@ test("Image Maker timing storage defaults to Petz 4 and persists last used engin
   assert.equal(writeStoredTiming(store, { engine: null, delayCs: 101 }), false);
   assert.equal(writeStoredTiming(store, { engine: null, delayCs: Number.NaN }), false);
 });
+
+test("texture-notices sanitizes authored [Texture List] paths without leaking personal folders and formats game-specific missing-texture guidance", async () => {
+  const {
+    buildTextureDetailsList,
+    extractLnzAuthoredTexturePaths,
+    formatMissingPaletteNotice,
+    formatMissingTexturesNotice,
+    sanitizeAuthoredTexturePath,
+  } = await import("../../web/petz/image/texture-notices.js");
+
+  // Game-relative paths under known roots keep their subfolder hints even when prefixed by a drive root.
+  const gameSubfolder = sanitizeAuthoredTexturePath(
+    ["C:", "Petz 5", "Resource", "Textures", "WildPack", "leopard_spot.BMP"].join("\\"),
+  );
+  assert.deepEqual(gameSubfolder, {
+    stem: "LEOPARD_SPOT",
+    fileName: "leopard_spot.bmp",
+    hintPath: "Resource\\Textures\\WildPack\\leopard_spot.bmp",
+  });
+
+  // Personal or machine folders outside game roots never leak into hintPath.
+  const personalPath = sanitizeAuthoredTexturePath(
+    ["C:", "Users", "player", "Desktop", "private_coat.bmp"].join("\\"),
+  );
+  assert.deepEqual(personalPath, {
+    stem: "PRIVATE_COAT",
+    fileName: "private_coat.bmp",
+    hintPath: "",
+  });
+
+  const traversalPath = sanitizeAuthoredTexturePath("..\\..\\outside\\fur_patch.bmp");
+  assert.deepEqual(traversalPath, {
+    stem: "FUR_PATCH",
+    fileName: "fur_patch.bmp",
+    hintPath: "",
+  });
+
+  const extracted = extractLnzAuthoredTexturePaths([
+    "; comment line",
+    "\\art\\textures\\packs\\stripe1.bmp 1",
+    "plain_spot.bmp, 0, 64, 64",
+  ]);
+  assert.equal(extracted.get("STRIPE1")?.hintPath, "art\\textures\\packs\\stripe1.bmp");
+  assert.equal(extracted.get("PLAIN_SPOT")?.fileName, "plain_spot.bmp");
+  assert.equal(extracted.get("PLAIN_SPOT")?.hintPath, "");
+
+  const details = buildTextureDetailsList([
+    { stem: "BUNDLED_FUR", rawPath: "\\Resource\\Textures\\bundled_fur.bmp", status: "bundled", source: "coat" },
+    { stem: "HAT_PLAID", rawPath: "\\Resource\\Textures\\Plaid\\hat_plaid.bmp", status: "missing", source: "clothes: Tartan Cap" },
+  ]);
+  assert.equal(details[0].stem, "HAT_PLAID", "Missing textures sort ahead of loaded textures");
+
+  const petzBreedNotice = formatMissingTexturesNotice({
+    game: "petz",
+    kind: "pet",
+    breedName: " Lynx ",
+    needsCustomBreed: true,
+    details,
+  });
+  assert.match(petzBreedNotice, /hat_plaid\.bmp \(clothes: Tartan Cap; in Resource\\Textures\\Plaid\)/);
+  assert.match(petzBreedNotice, /Hex options → Breed…/);
+
+  const oddballzNotice = formatMissingTexturesNotice({
+    game: "oddballz",
+    kind: "creature",
+    details: [{ stem: "COW9", fileName: "cow9.bmp", hintPath: "art\\textures\\cow9.bmp", status: "missing", sources: ["appearance"] }],
+  });
+  assert.match(oddballzNotice, /Oddballz art\\textures folder/);
+
+  assert.match(
+    formatMissingPaletteNotice({ game: "oddballz", paletteName: "neon.palette.json", kind: "creature" }),
+    /Add neon\.palette\.json under Hex options to use your creature’s own colors/,
+  );
+});
+
+test("parsePaletteBmpFile accepts Reframed .palette.json, 256-color .bmp, and Adobe .act palettes identically", async () => {
+  const { isPaletteCandidateFileName, parsePaletteBmpFile } = await import("../../web/petz/image/paint-palettes.js");
+  const { writeReframedPaletteJson } = await import("../../web/shared/browser-palette-file.js");
+
+  assert.equal(isPaletteCandidateFileName("neon.bmp"), true);
+  assert.equal(isPaletteCandidateFileName("neon.palette.json"), true);
+  assert.equal(isPaletteCandidateFileName("neon.act"), true);
+  assert.equal(isPaletteCandidateFileName("pose.json"), false);
+
+  const bgra = new Uint8Array(1024);
+  const act768 = new Uint8Array(768);
+  const bmp = new Uint8Array(54 + 1024 + 256);
+  const view = new DataView(bmp.buffer);
+  bmp.set([0x42, 0x4d]);
+  view.setUint32(2, bmp.length, true);
+  view.setUint32(10, 54 + 1024, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, 16, true);
+  view.setInt32(22, 16, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 8, true);
+  view.setUint32(34, 256, true);
+  view.setUint32(46, 256, true);
+  for (let i = 0; i < 256; i++) {
+    const r = (i * 9 + 15) & 255;
+    const g = (255 - i) & 255;
+    const b = (i * 5 + 80) & 255;
+    bgra.set([b, g, r, 0], i * 4);
+    bmp.set([b, g, r, 0], 54 + i * 4);
+    act768.set([r, g, b], i * 3);
+  }
+  const jsonBytes = writeReframedPaletteJson(bgra, { name: "Aurora.bmp" });
+
+  const fromBmp = parsePaletteBmpFile(bmp, "Aurora.bmp");
+  const fromJson = parsePaletteBmpFile(jsonBytes, "Aurora.palette.json");
+  const fromAct = parsePaletteBmpFile(act768, "Aurora.act");
+
+  assert.equal(fromBmp.name, "Aurora");
+  assert.equal(fromJson.name, "Aurora");
+  assert.equal(fromAct.name, "Aurora");
+  assert.deepEqual(fromJson.hex, fromBmp.hex);
+  assert.deepEqual(fromAct.hex, fromBmp.hex);
+  assert.deepEqual([...fromJson.oddballzRgb], [...fromBmp.oddballzRgb]);
+  assert.deepEqual([...fromAct.oddballzRgb], [...fromBmp.oddballzRgb]);
+});

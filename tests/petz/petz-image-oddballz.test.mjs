@@ -1391,3 +1391,131 @@ test("Oddballz creatures connect 3D Locopop/Grub and 2D filmstrip Toyz across su
   })).shots[0];
   assert.equal(shotsDiffer(bareClip0, withGrubPaws), true, "Connected 3D Grub on paws socket must composite with creature");
 });
+
+test("Oddballz hexed .ini and .egg.json saves render cleanly when [Texture List] textures are missing, emit structured notices, and recover live when textures and palettes arrive", async () => {
+  const fixture = createSyntheticOddballzBundleServer();
+  const sharedTextures = new Map();
+  const palettesByLower = new Map();
+  let texVersion = 0;
+  const adapter = createOddballzAdapter({
+    fetch: fixture.fetch,
+    unpack: fixture.unpack,
+    resolveCustomTexture: stem => sharedTextures.get(stem) ?? null,
+    getCustomTextureVersion: () => texVersion,
+    resolvePaletteRecord: ref => palettesByLower.get(String(ref ?? "").toLowerCase().replace(/\.bmp$/i, "")) ?? null,
+  });
+
+  // 1. Hexed Oddballz .ini declaring a custom palette + unbundled [Texture List] entry.
+  const hexedIniBytes = new TextEncoder().encode([
+    "[ODDBALLZ]",
+    "Creature=HK",
+    "Oddball Name=Spotted Honker",
+    "Palette=neon_glow.bmp",
+    "",
+    "[Texture List]",
+    "\\art\\textures\\custom\\missing_spots.bmp 1",
+    "",
+    "[Ball Texture]",
+    ...Array.from({ length: 30 }, () => "0"),
+    "",
+  ].join("\r\n"));
+
+  assert.equal(isOddballzSaveBytes(hexedIniBytes, "spotted.ini"), true);
+  const iniSession = await adapter.addUploadedCreature(80, {
+    bytes: hexedIniBytes,
+    fileName: "spotted.ini",
+  });
+  assert.deepEqual(iniSession.missingTextures, ["MISSING_SPOTS"]);
+  assert.deepEqual(iniSession.textureDetails, [
+    {
+      stem: "MISSING_SPOTS",
+      fileName: "missing_spots.bmp",
+      hintPath: "art\\textures\\custom\\missing_spots.bmp",
+      status: "missing",
+      sources: ["appearance"],
+    },
+  ]);
+  assert.ok(
+    iniSession.notices.some(msg => msg.includes("neon_glow.bmp")),
+    `Expected missing palette notice in ${JSON.stringify(iniSession.notices)}`,
+  );
+  assert.ok(
+    iniSession.notices.some(msg => msg.includes("missing_spots.bmp") && msg.includes("in art\\textures\\custom") && msg.includes("Oddballz art\\textures")),
+    `Expected Oddballz missing-texture guidance in ${JSON.stringify(iniSession.notices)}`,
+  );
+
+  // Renders fallback shaded balls without throwing while texture and palette are missing.
+  const untexturedRender = await iniSession.render({ clip: 0, start: 0, end: 1, view: "front", blink: false });
+  assert.equal(untexturedRender.shots.length, 1);
+
+  // Register neon_glow palette and add a custom-palette 8-bit 128x64 ramp texture live.
+  const customOddballzRgb = Uint8Array.from(fixture.rgb, (v, idx) => (idx < 3 || idx >= 765 ? v : 255 - v));
+  palettesByLower.set("neon_glow", { id: "pal:neon", name: "neon_glow", oddballzRgb: customOddballzRgb });
+  const customRampBmp = buildBmp8(128, 64, customOddballzRgb, (x, y) => 10 + ((x * 5 + y * 3) % 10));
+  sharedTextures.set("MISSING_SPOTS", {
+    stem: "MISSING_SPOTS",
+    name: "missing_spots.bmp",
+    source: "localFiles",
+    bytes: customRampBmp,
+  });
+  texVersion++;
+
+  const recoveredRender = await iniSession.render({ clip: 0, start: 0, end: 1, view: "front", blink: false });
+  assert.equal(shotsDiffer(untexturedRender.shots[0], recoveredRender.shots[0]), true, "Live texture + palette resolution must update rendered pixels");
+  assert.deepEqual(iniSession.missingTextures, []);
+  assert.equal(iniSession.textureDetails[0]?.status, "localFiles");
+  assert.deepEqual(recoveredRender.notices, [], "All missing-texture and missing-palette notices must clear once resolved");
+
+  // 2. Reframed .egg.json (reframed-oddballz-egg-v1) preserves extras.lnz, extras.palette, and appearance fields directly.
+  const eggJsonBytes = new TextEncoder().encode(JSON.stringify({
+    format: "reframed-oddballz-egg-v1",
+    version: 1,
+    creature: "WA",
+    name: "Json Walret",
+    sliders: { Age: 80, Happiness: 90 },
+    extras: {
+      palette: "neon_glow.bmp",
+      brushColorIndex: 4,
+      lnz: [
+        "[Texture List]",
+        "\\art\\textures\\egg_stripes.bmp 0",
+        "",
+        "[Ball Texture]",
+        "0",
+        "0",
+        "0",
+      ].join("\n"),
+    },
+  }));
+  assert.equal(isOddballzSaveBytes(eggJsonBytes, "walret.egg.json"), true);
+  const eggSession = await adapter.addUploadedCreature(81, {
+    bytes: eggJsonBytes,
+    fileName: "walret.egg.json",
+  });
+  assert.equal(eggSession.name, "Json Walret");
+  assert.equal(eggSession.bodyDefaults.age, 80);
+  assert.deepEqual(eggSession.missingTextures, ["EGG_STRIPES"]);
+  assert.equal(
+    eggSession.notices.some(msg => msg.includes("neon_glow.bmp")),
+    false,
+    "Already-registered neon_glow palette must auto-resolve without a missing-palette warning",
+  );
+  const eggFallbackShot = (await eggSession.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+  sharedTextures.set("EGG_STRIPES", {
+    stem: "EGG_STRIPES",
+    name: "egg_stripes.bmp",
+    source: "upload",
+    bytes: customRampBmp,
+  });
+  texVersion++;
+  const eggTexturedRender = await eggSession.render({ clip: 0, start: 0, end: 1, view: "front", blink: false });
+  assert.equal(shotsDiffer(eggFallbackShot, eggTexturedRender.shots[0]), true);
+  assert.deepEqual(eggTexturedRender.notices, []);
+
+  // 3. Both 3D and 2D Oddballz toys honor hexOptions.paletteRgb directly.
+  const ballStock = await adapter.addToy(82, { toyId: "BALL" });
+  const ballPal = await adapter.addToy(83, { toyId: "BALL", hexOptions: { paletteRgb: customOddballzRgb } });
+  const ballStockShot = (await ballStock.render({ clip: 0, start: 0, end: 1 })).shots[0];
+  const ballPalShot = (await ballPal.render({ clip: 0, start: 0, end: 1 })).shots[0];
+  assert.equal(shotsDiffer(ballStockShot, ballPalShot), true);
+});
