@@ -394,11 +394,19 @@ test("Scene menu adapts room-specific switches across rooms and syncs Turn Off B
   doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room: "Clothes Closet"}}));
   assert.deepEqual(visibleLabels(), ["Turn Off Bubbles"]);
 
-  // Clicking Turn Off Bubbles updates dataset and babyz:bubbles-off storage.
+  // Clicking Turn Off Bubbles updates dataset and per-room babyz:bubbles-off storage for Clothes Closet only.
   menuChildren.find(b => b.id === "babyz-scene-bubbles-off").click();
   assert.equal(scene.get("bubblesOff"), true);
+  assert.equal(scene.get("bubblesOff", "Clothes Closet"), true);
+  assert.equal(scene.get("bubblesOff", "Playroom"), false);
   assert.equal(doc.documentElement.dataset.bubblesOff, "true");
-  assert.equal(storage.getItem(BABYZ_BUBBLES_OFF_KEY), "true");
+  assert.deepEqual(JSON.parse(storage.getItem(BABYZ_BUBBLES_OFF_KEY)), {"Clothes Closet": true});
+
+  // Moving to Playroom restores Playroom's independent bubbles state (enabled / unchecked).
+  activeRoom = "Playroom";
+  doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room: "Playroom"}}));
+  assert.equal(scene.get("bubblesOff"), false);
+  assert.equal(doc.documentElement.dataset.bubblesOff, undefined);
 });
 
 test("Debug Options diagnostics omit baby names and Reset Rooms keeps adopted babies while clearing settings", async () => {

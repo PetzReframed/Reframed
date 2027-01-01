@@ -65,6 +65,7 @@ export const BABYZ_SCENE_ITEMS = Object.freeze([
     labelKey: "babyz.general.bubblesOff",
     fallbackLabel: "Turn Off Bubbles",
     rooms: BABYZ_ROOMS,
+    perRoom: true,
   }),
 ]);
 
@@ -75,6 +76,46 @@ export function activeBabyzRoom(doc) {
   return scene?.dataset?.room ?? "Playroom";
 }
 
+function readPerRoomBubbles(storage, doc) {
+  const byRoom = {};
+  for (const room of BABYZ_ROOMS) byRoom[room] = false;
+  let raw = null;
+  try {
+    raw = storage?.getItem?.(BABYZ_BUBBLES_OFF_KEY) ?? null;
+  } catch {
+    raw = null;
+  }
+  if (raw === "true") {
+    for (const room of BABYZ_ROOMS) byRoom[room] = true;
+    return byRoom;
+  }
+  if (raw && raw !== "false") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        for (const room of BABYZ_ROOMS) {
+          if (typeof parsed[room] === "boolean") byRoom[room] = parsed[room];
+        }
+        return byRoom;
+      }
+    } catch {
+      // Fall back to default false map if unreadable.
+    }
+  }
+  if (raw === null && doc?.documentElement?.dataset?.bubblesOff === "true") {
+    byRoom[activeBabyzRoom(doc)] = true;
+  }
+  return byRoom;
+}
+
+function serializePerRoomBubbles(byRoom) {
+  const record = {};
+  for (const room of BABYZ_ROOMS) {
+    if (byRoom[room] === true) record[room] = true;
+  }
+  return JSON.stringify(record);
+}
+
 export function bindBabyzSceneMenu(doc, {
   storage = null,
   t = (key, fallback) => fallback ?? key,
@@ -82,7 +123,12 @@ export function bindBabyzSceneMenu(doc, {
   onChange = () => {},
 } = {}) {
   const state = {};
+  const bubblesByRoom = readPerRoomBubbles(storage, doc);
   for (const item of BABYZ_SCENE_ITEMS) {
+    if (item.perRoom) {
+      state[item.id] = Boolean(bubblesByRoom[activeBabyzRoom(doc)]);
+      continue;
+    }
     let enabled = false;
     try {
       enabled = storage?.getItem?.(item.key) === "true";
@@ -92,8 +138,25 @@ export function bindBabyzSceneMenu(doc, {
     state[item.id] = enabled;
   }
 
-  function applyDataset(item, enabled) {
+  function applySceneRoomBubbles(room, enabled) {
+    const scenes = doc?.querySelectorAll?.(`section.house-room[data-room="${room}"] .scene, .scene[data-room="${room}"]`) ?? [];
+    for (const scene of scenes) {
+      if (!scene?.dataset) continue;
+      if (enabled) scene.dataset.bubblesOff = "true";
+      else delete scene.dataset.bubblesOff;
+    }
+  }
+
+  function applyDataset(item, enabled, room = activeBabyzRoom(doc)) {
     const dataset = doc?.documentElement?.dataset;
+    if (item.perRoom) {
+      applySceneRoomBubbles(room, enabled);
+      if (dataset && room === activeBabyzRoom(doc)) {
+        if (enabled) dataset[item.dataset] = "true";
+        else delete dataset[item.dataset];
+      }
+      return;
+    }
     if (dataset) {
       if (enabled) dataset[item.dataset] = "true";
       else delete dataset[item.dataset];
@@ -103,7 +166,11 @@ export function bindBabyzSceneMenu(doc, {
     }
   }
 
-  for (const item of BABYZ_SCENE_ITEMS) applyDataset(item, state[item.id]);
+  for (const room of BABYZ_ROOMS) applySceneRoomBubbles(room, Boolean(bubblesByRoom[room]));
+  for (const item of BABYZ_SCENE_ITEMS) {
+    const currentRoom = activeBabyzRoom(doc);
+    applyDataset(item, item.perRoom ? Boolean(bubblesByRoom[currentRoom]) : state[item.id], currentRoom);
+  }
 
   const menu = doc?.getElementById?.("house-scene-menu");
   const heading = doc?.querySelector?.('#house-toolbar nav button[popovertarget="house-scene-menu"]');
@@ -119,7 +186,8 @@ export function bindBabyzSceneMenu(doc, {
       button.setAttribute("aria-checked", String(state[item.id]));
       button.textContent = t(item.labelKey) !== item.labelKey ? t(item.labelKey) : item.fallbackLabel;
       button.addEventListener("click", () => {
-        set(item.id, !state[item.id]);
+        const room = activeBabyzRoom(doc);
+        set(item.id, !get(item.id, room), room);
         hideMenu(menu);
       });
       menu.appendChild(button);
@@ -127,26 +195,59 @@ export function bindBabyzSceneMenu(doc, {
     }
   }
 
+  function get(id, room = activeBabyzRoom(doc)) {
+    const item = BABYZ_SCENE_ITEMS.find(entry => entry.id === id);
+    if (item?.perRoom) return Boolean(bubblesByRoom[room]);
+    return Boolean(state[id]);
+  }
+
   function syncMenu(room = activeBabyzRoom(doc)) {
+    state.bubblesOff = Boolean(bubblesByRoom[room]);
+    const dataset = doc?.documentElement?.dataset;
+    if (dataset) {
+      if (state.bubblesOff) dataset.bubblesOff = "true";
+      else delete dataset.bubblesOff;
+    }
     let visibleCount = 0;
     for (const item of BABYZ_SCENE_ITEMS) {
       const button = buttons.get(item.id);
       if (!button) continue;
       const inRoom = item.rooms.includes(room);
+      const checked = item.perRoom ? Boolean(bubblesByRoom[room]) : Boolean(state[item.id]);
       button.hidden = !inRoom;
-      button.setAttribute("aria-checked", String(Boolean(state[item.id])));
+      button.setAttribute("aria-checked", String(checked));
       button.textContent = t(item.labelKey) !== item.labelKey ? t(item.labelKey) : item.fallbackLabel;
       if (inRoom) visibleCount++;
     }
     if (heading) heading.hidden = visibleCount === 0;
   }
 
-  function set(id, value) {
+  function set(id, value, room = activeBabyzRoom(doc)) {
     const item = BABYZ_SCENE_ITEMS.find(entry => entry.id === id);
     if (!item) throw new TypeError(`Unknown Babyz scene option: ${id}`);
     const next = Boolean(value);
+    if (item.perRoom) {
+      bubblesByRoom[room] = next;
+      if (room === activeBabyzRoom(doc)) state[id] = next;
+      applyDataset(item, next, room);
+      try {
+        storage?.setItem?.(item.key, serializePerRoomBubbles(bubblesByRoom));
+      } catch {
+        // Keep session scene option when storage is unavailable.
+      }
+      if (room === activeBabyzRoom(doc)) {
+        const button = buttons.get(id);
+        if (button) button.setAttribute("aria-checked", String(next));
+      }
+      const EventCtor = doc?.defaultView?.CustomEvent ?? CustomEvent;
+      doc?.dispatchEvent?.(new EventCtor("babyz-scene-options-change", {
+        detail: {id, room, enabled: next, state: {...state}, bubblesByRoom: {...bubblesByRoom}},
+      }));
+      onChange(id, next, room);
+      return next;
+    }
     state[id] = next;
-    applyDataset(item, next);
+    applyDataset(item, next, room);
     try {
       storage?.setItem?.(item.key, String(next));
     } catch {
@@ -166,9 +267,9 @@ export function bindBabyzSceneMenu(doc, {
   }
 
   const api = Object.freeze({
-    get: id => Boolean(state[id]),
+    get,
     set,
-    snapshot: () => ({...state}),
+    snapshot: () => ({...state, bubblesByRoom: {...bubblesByRoom}}),
     syncMenu,
     retranslate: () => syncMenu(),
   });

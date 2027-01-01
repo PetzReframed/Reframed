@@ -11,11 +11,10 @@ DIALOG_OPENERS = {
     "options": ("settings", "#house-options-button", "#house-options", None),
     "cleanup": ("settings", "#house-cleanup-button", "#house-cleanup", None),
     "adopt": ("babies-menu", "#house-adopt-open", "#house-adopt", None),
-    "babies": ("babies-menu", "#house-manage-babies-open", "#house-babies", "household"),
-    "playmates": ("babies-menu", "#house-manage-babies-open", "#house-babies", "playmates"),
-    "grandma": ("babies-menu", "#house-manage-babies-open", "#house-babies", "grandma"),
+    "rename": ("babies-menu", "#house-rename-baby-open", "#house-rename-dialog", None),
+    "playmates": ("babies-menu", "#house-playmates-open", "#house-playmates-dialog", None),
+    "grandma": ("babies-menu", "#house-grandma-open", "#house-grandma-dialog", None),
     "code": ("babies-menu", "#house-adopt-open", "#house-adopt", "code"),
-    "speech": ("tools-menu", "#house-speech-open", "#house-speech", None),
     "help": ("help-menu", "#house-help-open", "#house-help", None),
     "welcome": ("help-menu", "#house-welcome-open", "#babyz-welcome-dialog", None),
 }
@@ -69,10 +68,7 @@ def open_menu(page, name):
             open_menu(page, menu)
             page.locator(button).click()
         expect(dialog).to_be_visible()
-        if tab in ("household", "playmates", "grandma"):
-            dialog.locator(f'[data-manager-tab="{tab}"]').click()
-            expect(dialog.locator(f'[data-manager-panel="{tab}"]')).to_be_visible()
-        elif tab == "code":
+        if tab == "code":
             adv = dialog.locator("#babyz-creator-advanced-toggle")
             if not adv.is_checked():
                 adv.check()
@@ -113,12 +109,12 @@ def create_starter_baby(page, role, *, appearance="", touch=False):
         submit.click()
     expect(page.locator("#babyz-certificate")).to_be_visible()
     confirm = page.locator("#adoption-confirm")
-    with page.expect_navigation(timeout=60000):
-        if touch:
-            confirm.tap()
-        else:
-            confirm.click()
-    wait_house_ready(page)
+    if touch:
+        confirm.tap()
+    else:
+        confirm.click()
+    expect(page.locator("#babyz-certificate")).to_be_hidden()
+    expect(page.locator("#house-adopt")).to_be_hidden()
     expect(page.locator("#babyz-stock-name")).to_have_value(name)
     return name
 
@@ -131,9 +127,8 @@ def apply_guests(page, names, playing, room="Playroom"):
         option = form.get_by_label(name, exact=True)
         assert option.is_checked() != playing, name
         option.set_checked(playing)
-    with page.expect_navigation(timeout=60000):
-        form.locator("button[type=submit]").click()
-    wait_house_ready(page)
+    form.locator("button[type=submit]").click()
+    expect(page.locator("#house-playmates-dialog")).to_be_hidden()
     expect(page.locator("#house-room")).to_have_text(room)
 
 
@@ -241,9 +236,8 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         page.locator("#babyz-code-twin").fill(twin)
         page.locator("#house-adopt button[type=submit]").click()
         expect(page.locator("#adoption-names")).to_have_text(active + " and " + twin)
-        with page.expect_navigation(timeout=60000):
-            page.locator("#adoption-confirm").click()
-        wait_house_ready(page)
+        page.locator("#adoption-confirm").click()
+        expect(page.locator("#babyz-certificate")).to_be_hidden()
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         guests = (first, twin)
         pair = page.locator('.scene[data-room="Playroom"]')
@@ -251,19 +245,21 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         expect(pair.locator("svg[data-playmate]")).to_have_attribute("aria-label", twin)
         expect(pair.locator("use[data-playmate]")).to_be_visible()
         expect(page.locator("#second-chair")).not_to_have_attribute("display", "none")
-        # The house joins the playmates on the document event. Read their private groups
-        # when the mounted house is ready, before either entry clock can advance.
-        page.add_init_script("""document.addEventListener("babyz-bind-playmate", ({detail}) => {
-            window.guestDocument = detail.doc;
-        }, {once: true});
-        document.addEventListener("babyz-house-ready", () => {
-            window.guestEntries = [1, 2].map(index => {
-                const selector = '.scene[data-room="Playroom"] use[data-playmate="playmate' + index + '-"]';
-                const href = document.querySelector(selector)?.getAttribute("href");
-                const frame = href && document.getElementById(href.slice(1));
-                return frame && [href, frame.dataset.states, !!frame.dataset.liveFrame, !!frame.dataset.pickupSequence];
-            });
-        }, {once: true})""")
+        # The house joins the playmates on the live rebind event. Read their private groups
+        # right after playmates mount, before either entry clock can advance.
+        page.evaluate("""() => {
+            document.addEventListener("babyz-bind-playmate", ({detail}) => {
+                window.guestDocument = detail.doc;
+            }, {once: true});
+            document.addEventListener("babyz-playmates-ready", () => queueMicrotask(() => {
+                window.guestEntries = [1, 2].map(index => {
+                    const selector = '.scene[data-room="Playroom"] use[data-playmate="playmate' + index + '-"]';
+                    const href = document.querySelector(selector)?.getAttribute("href");
+                    const frame = href && document.getElementById(href.slice(1));
+                    return frame && [href, frame.dataset.states, !!frame.dataset.liveFrame, !!frame.dataset.pickupSequence];
+                });
+            }), {once: true});
+        }""")
         apply_guests(page, (first,), True)
         entries = page.evaluate("window.guestEntries")
         assert entries == [["#playmate1-idle-2-0", "2,2", True, True],
@@ -275,17 +271,17 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
             lift(page, scene, prefix)
         page.clock.resume()
         # Rename one live playmate. Returning to the same group must not reopen the house.
-        open_menu(page, "babies")
+        open_menu(page, "rename")
         page.locator("#babyz-stock-list").select_option(label=twin)
         renamed = baby_name("renamed")
         field = page.locator("#babyz-stock-new-name")
         expect(field).to_have_value(twin)
         field.fill(renamed)
-        page.locator("#babyz-stock-rename button").click()
+        page.locator("#babyz-stock-rename button[type=submit]").click()
+        expect(page.locator("#house-rename-dialog")).to_be_hidden()
         expect(page.locator("#babyz-stock-list option:checked")).to_have_text(renamed)
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         expect(page.locator("#babyz-playmates").get_by_label(renamed, exact=True)).to_be_checked()
-        page.keyboard.press("Escape")
         twin = renamed
         guests = (first, twin)
         see_group(page, guests)
@@ -315,19 +311,14 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
                 asked[cards.indexOf(changed[0])].includes("pick them up") && before.every((text, i) => text === after[i]);
         }""")
         page.keyboard.press("Escape")
+        expect(page.locator("#house-speech, #house-speech-open")).to_have_count(0)
         audience = page.locator("#babyz-say-to")
-        open_menu(page, "speech")
-        expect(audience).to_be_visible()
         expect(audience.locator("option")).to_have_count(4)
-        hints = page.locator("#babyz-say-progress")
-        page.locator("#babyz-say-word").select_option(label="ball")
-        for name in (active, *guests):
-            expect(hints).to_contain_text(name + " —")
-        audience.select_option(label=twin)
-        expect(hints).to_contain_text(twin + " —")
-        for name in (active, first):
-            expect(hints).not_to_contain_text(name + " —")
-        page.keyboard.press("Escape")
+        audience.evaluate("""(sel, label) => {
+            const opt = [...sel.options].find(o => o.textContent === label);
+            sel.value = opt.value;
+            sel.dispatchEvent(new Event("change"));
+        }""", twin)
         # The pictured house sends the whole group to the next room.
         visit(page, "Nursery")
         see_group(page, guests, "Nursery")
@@ -347,9 +338,8 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         see_group(page, guests)
         apply_guests(page, guests, False)
-        open_menu(page, "speech")
-        expect(audience).to_be_hidden()
-        expect(page.locator("#babyz-say-one")).to_be_visible()
+        expect(audience).to_have_js_property("hidden", True)
+        expect(page.locator("#babyz-say-one")).to_have_js_property("hidden", False)
         # All three still live here, even with the playmates unchecked.
         expect(page.locator("#second-chair")).not_to_have_attribute("display", "none")
         expect(scene.locator("use[data-house-baby]")).to_have_count(1)
@@ -359,7 +349,6 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
 
         # Sitting through a group change must skip the lane shift and the
         # second entrance. The room itself is rebuilt for each selection.
-        page.keyboard.press("Escape")
         visit(page, "Kitchen")
         kitchen = page.locator('.scene[data-room="Kitchen"]')
         pose = seat_in_kitchen(page)
@@ -393,7 +382,7 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         expect(page.locator("#babyz-grandma-home option:checked")).to_have_text(active)
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator("#babyz-grandma-send").click()
-        expect(page.locator("#house-babies")).to_be_hidden()
+        expect(page.locator("#house-grandma-dialog")).to_be_hidden()
         expect(scene.locator("[data-pickup-hand]")).to_have_count(2)
         anchor = """pose => {
           const frame = document.getElementById(pose.getAttribute("href").slice(1));

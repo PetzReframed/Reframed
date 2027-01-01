@@ -125,12 +125,12 @@ def check_menu_bar(page):
 
 def name_baby(page, role):
     name = baby_name(role)
-    open_menu(page, "babies")
+    open_menu(page, "rename")
+    expect(page.locator("#babyz-stock-name")).to_be_visible()
     page.locator("#babyz-stock-name").fill(name)
     page.locator("#babyz-stock-form button[type=submit]").press("Enter")
     expect(page.locator("#babyz-storage-status")).to_contain_text(name)
-    page.keyboard.press("Escape")
-    expect(page.locator("#house-babies")).to_be_hidden()
+    expect(page.locator("#house-rename-dialog")).to_be_hidden()
     return name
 
 
@@ -401,13 +401,12 @@ def check_progress(page):
         initial = back_up(page)
     finally:
         page.unroute(retired)
-    open_menu(page, "babies")
-    choices.select_option(selected)
+    open_menu(page, "rename")
+    choices.evaluate("(el, val) => { el.value = val; }", selected)
     new_name = baby_name("renamed")
     page.locator("#babyz-stock-name").fill(new_name)
-    with page.expect_navigation(timeout=60000):
-        page.locator("#babyz-stock-form button[type=submit]").click()
-    wait_house_ready(page)
+    page.locator("#babyz-stock-form button[type=submit]").click()
+    expect(page.locator("#house-rename-dialog")).to_be_hidden()
     check_kept("Nursery", new_name, first_stamp, selected)
     visit(page, "Kitchen")
     stamp = feed(page)
@@ -440,28 +439,42 @@ def check_progress(page):
         assert page.evaluate("[localStorage.getItem('petz-check'), localStorage.getItem('oddballz.check')]") == [
             new_name, new_name]
 
-    # General Options previews never change the room until OK.
+    # General Options controls hot-load live; Cancel restores opening values while OK and Escape keep them.
     open_options = page.locator("#house-options-button")
     options = page.locator("#house-options")
+    expect(page.locator("#house-bubbles-off, #babyz-petz-case-skin, #babyz-petz-case-colors")).to_have_count(0)
     open_menu(page, "settings")
     open_options.click()
     chest = options.locator("#babyz-chest-choice")
     previous = chest.input_value()
-    chest.select_option("Hippo" if previous != "Hippo" else "Frog")
+    next_chest = "Hippo" if previous != "Hippo" else "Frog"
+    chest.select_option(next_chest)
     options.locator("#house-name-tags").check()
     options.locator("#babyz-auto-save").check()
-    options.locator("#house-bubbles-off").check()
-    page.keyboard.press("Escape")
+    assert page.evaluate("localStorage.getItem('babyz:name-tags')") == "true"
+    assert page.evaluate("localStorage.getItem('babyz:petz-port.photo-auto-save')") == "true"
+    assert page.evaluate("JSON.parse(localStorage.getItem('babyz:toy-chest')).type") == next_chest
+    options.locator("#house-options-cancel").click()
+    expect(options).to_be_hidden()
+    assert page.evaluate("localStorage.getItem('babyz:name-tags')") == "false"
+    assert page.evaluate("localStorage.getItem('babyz:petz-port.photo-auto-save')") in (None, "false")
     open_menu(page, "settings")
     open_options.click()
     expect(chest).to_have_value(previous)
     expect(options.locator("#house-name-tags")).not_to_be_checked()
     expect(options.locator("#babyz-auto-save")).not_to_be_checked()
-    expect(options.locator("#house-bubbles-off")).not_to_be_checked()
     options.locator("#house-tips").uncheck()
-    options.get_by_role("button", name="OK").click()
+    page.keyboard.press("Escape")
     expect(options).to_be_hidden()
     assert page.evaluate("localStorage.getItem('babyz:tips')") == "false"
+    # Scene > Turn Off Bubbles applies per room instead of globally.
+    open_menu(page, "scene-menu")
+    page.locator("#babyz-scene-bubbles-off").click()
+    expect(page.locator('.scene[data-room="Kitchen"]')).to_have_attribute("data-bubbles-off", "true")
+    assert page.locator('.scene[data-room="Nursery"]').get_attribute("data-bubbles-off") != "true"
+    open_menu(page, "scene-menu")
+    page.locator("#babyz-scene-bubbles-off").click()
+    assert page.locator('.scene[data-room="Kitchen"]').get_attribute("data-bubbles-off") != "true"
 
     # The bar must work in a rebuilt room after travel and restore. Help follows
     # the visible room. Cancelling adoption leaves the first baby's inputs alone.
@@ -510,9 +523,9 @@ def check_progress(page):
     expect(page.locator("#house-adopt-name")).to_have_value(other_name)
     expect(panel).to_have_attribute("data-adoption-id", identity)
     review.click()
-    with page.expect_navigation(timeout=60000):
-        page.locator("#adoption-confirm").click()
-    wait_house_ready(page)
+    page.locator("#adoption-confirm").click()
+    expect(certificate).to_be_hidden()
+    expect(page.locator("#house-adopt")).to_be_hidden()
     other_id = panel.get_attribute("data-adoption-id")
     assert other_id and other_id != identity
     dislike = page.evaluate("""id => JSON.parse(localStorage.getItem("babyz:adoption:" + id)).dislikedFood ?? null""",
@@ -563,12 +576,8 @@ def check_progress(page):
     both = back_up(page)
 
     def switch_to_first():
-        open_menu(page, "babies")
-        roster.select_option(value=identity)
-        expect(roster.locator("option:checked")).to_contain_text(new_name)
-        with page.expect_navigation(timeout=60000):
-            page.locator("#babyz-stock-switch").click()
-        wait_house_ready(page)
+        open_menu(page, "babies-menu")
+        page.locator(f'#house-babies-menu [data-quick-baby-id="{identity}"]').click()
         check_kept("Kitchen", new_name, stamp, selected)
         assert panel.get_attribute("data-disliked-foods") == first_dislike
 
@@ -618,9 +627,8 @@ def check_progress(page):
     expect(page.locator("#babyz-grandma-send-all")).to_be_disabled()
     expect(page.locator("#babyz-grandma-list option")).to_have_count(2)
     page.locator("#babyz-grandma-list").select_option(other_id)
-    with page.expect_navigation(timeout=60000):
-        page.locator("#babyz-grandma-bring").click()
-    wait_house_ready(page)
+    page.locator("#babyz-grandma-bring").click()
+    expect(page.locator("#house-grandma-dialog")).to_be_hidden()
     expect(roster).to_have_value(other_id)
     expect(roster.locator("option")).to_have_count(1)
     open_menu(page, "files")
@@ -633,11 +641,8 @@ def check_progress(page):
         manager.get_by_role("button", name="Download", exact=True).click()
     assert pending.value.suggested_filename == "Babyz-" + new_name + ".babyz.json"
     expect(roster).to_have_value(other_id)
-    # Observe the actual room's carry and landing even if loading the rest of the page
-    # takes longer than the return. Only watch this navigation.
-    page.evaluate("sessionStorage.setItem('observe-return', '1')")
-    page.add_init_script("""if (window === top && sessionStorage.getItem("observe-return")) {
-      sessionStorage.removeItem("observe-return");
+    # Observe the actual room's carry and landing when bringing a baby home live in place.
+    page.evaluate("""() => {
       window.returnFrames = [];
       document.addEventListener("babyz-baby-frame", function record({detail: {place}}) {
         if (place.id !== "room-entry-pose") return;
@@ -646,9 +651,8 @@ def check_progress(page):
         if (frame === "#landing-0") document.removeEventListener("babyz-baby-frame", record);
       });
     }""")
-    with page.expect_navigation(timeout=60000):
-        manager.get_by_role("button", name="Bring Home", exact=True).click()
-    wait_house_ready(page)
+    manager.get_by_role("button", name="Bring Home", exact=True).click()
+    expect(manager).to_be_hidden()
     check_kept("Kitchen", new_name, stamp, selected)
     page.wait_for_function("() => window.returnFrames.includes('#landing-0')", timeout=10000)
     assert page.evaluate("window.returnFrames") == ["#held-reference-0", "#landing-0"]
@@ -758,15 +762,12 @@ def check_import(page):
         dialog.accept()
 
     page.once("dialog", accept)
-    open_menu(page, "babies")
-    with page.expect_file_chooser() as picker:
-        page.locator("#babyz-stock-import").click()
-    with page.expect_navigation(timeout=60000):
-        picker.value.set_files({"name": name + ".baby", "mimeType": "application/octet-stream", "buffer": source})
-    wait_house_ready(page)
+    page.locator("#babyz-stock-file").set_input_files(
+        {"name": name + ".baby", "mimeType": "application/octet-stream", "buffer": source}
+    )
+    expect(roster.locator("option")).to_have_count(3)
     assert len(questions) == 1 and name in questions[0] and "BRB" in questions[0]
     assert "basic care" not in questions[0]
-    expect(roster.locator("option")).to_have_count(3)
     imported = roster.input_value()
     assert imported != before
     expect(page.locator("#babyz-stock-name")).to_have_value(name)
@@ -781,7 +782,7 @@ def check_import(page):
     expect(page.locator("#house-room")).to_have_text("Kitchen")
     stamp = feed(page)
     saved = back_up(page)
-    open_menu(page, "babies")
+    open_menu(page, "rename")
     portrait = page.locator("#babyz-stock-portrait")
     expect(portrait).to_be_visible()
     # Only the selected baby changes here. Neither choice should start a visit or replace a saved headshot.
@@ -790,9 +791,10 @@ def check_import(page):
     expect(portrait).to_be_visible()
     assert portrait.evaluate("canvas => canvas.toDataURL()") != imported_picture
     expect(page.locator("#babyz-stock-name")).to_have_value(name)
-    with page.expect_navigation(timeout=60000):
-        page.locator("#babyz-stock-switch").click()
-    wait_house_ready(page)
+    page.keyboard.press("Escape")
+    expect(page.locator("#house-rename-dialog")).to_be_hidden()
+    open_menu(page, "babies-menu")
+    page.locator(f'#house-babies-menu [data-quick-baby-id="{before}"]').click()
     expect(download).to_have_js_property("hidden", True)
     restore(page, saved)
     expect(roster).to_have_value(imported)
@@ -906,18 +908,14 @@ def check_code_adoption(page):
     expect(page.locator("#adoption-error")).to_have_text("Wardrobe quota")
     expect(roster).to_have_value(before)
     assert page.evaluate('sessionStorage.getItem("babyz:playmates")') is None
-    with page.expect_navigation(timeout=60000):
-        confirm.click()
-    wait_house_ready(page)
+    confirm.click()
+    expect(page.locator("#babyz-certificate")).to_be_hidden()
     expect(roster.locator("option")).to_have_count(count + 2)
     identity = roster.input_value()
     for name in (first, other):
         if name == other:
-            open_menu(page, "babies")
-            roster.select_option(label=other)
-            with page.expect_navigation(timeout=60000):
-                page.locator("#babyz-stock-switch").click()
-            wait_house_ready(page)
+            open_menu(page, "babies-menu")
+            page.locator("#house-babies-menu [data-quick-baby-id]").filter(has_text=other).click()
             assert roster.input_value() != identity
         expect(page.locator("#babyz-stock-name")).to_have_value(name)
         expect(page.locator("#babyz-stock-appearance")).to_have_value("WGX")
@@ -1890,14 +1888,9 @@ def import_twin(page, file, source, stamp):
         dialog.accept()
 
     page.once("dialog", accept)
-    open_menu(page, "babies")
-    with page.expect_file_chooser() as picker:
-        page.locator("#babyz-stock-import").tap()
-    with page.expect_navigation(timeout=60000):
-        picker.value.set_files(file)
-    wait_house_ready(page)
-    assert name in questions[0] and proposed in questions[0]
+    page.locator("#babyz-stock-file").set_input_files(file)
     expect(roster.locator("option")).to_have_count(2)
+    assert name in questions[0] and proposed in questions[0]
     assert set(roster.locator("option").all_text_contents()) == {name, proposed}
     assert roster.input_value() not in (previous, source)
     expect(page.locator("#babyz-stock-name")).to_have_value(proposed)
@@ -1912,53 +1905,46 @@ def import_twin(page, file, source, stamp):
 
 def check_teaching(page):
     """Use the Playroom's own vocabulary and a room toy without connecting a microphone."""
+    expect(page.locator("#house-speech, #house-speech-open")).to_have_count(0)
     say = page.locator("#babyz-say")
     word = page.locator("#babyz-say-word")
-    progress = page.locator("#babyz-say-progress")
-    yes, no = page.locator("#babyz-say-yes"), page.locator("#babyz-say-no")
-    open_menu(page, "speech")
-    expect(page.locator("#babyz-teach")).to_be_visible()
     # The Nursery's picture books also offer prompts without a baby pronunciation.
     assert {"apple", "three", "a", "yellow"} <= set(word.locator("option").all_text_contents())
-    word.select_option(label="a")
-    expect(progress).to_contain_text("picture book")
     assert say.get_attribute("data-mic") != "on"
     page.evaluate("""() => {
       window.lessons = [];
+      window.lessonTurn = null;
       document.addEventListener("babyz-resume-after-held", e => lessons.push(e.detail.goal));
+      document.addEventListener("babyz-lesson-turn", e => { window.lessonTurn = e.detail; });
     }""")
-    # The baby may be busy with one toy or give up reaching it. The ordinary
-    # praise buttons also become enabled when a lesson ends without a reply.
     # Only answer during an actual turn, after observing the wait for that word.
     for i in range(16):
-        word.select_option(label="rattle" if i % 2 == 0 else "ball")
-        page.locator("#babyz-teach").press("Enter")
+        label = "rattle" if i % 2 == 0 else "ball"
+        page.evaluate("""target => {
+          const sel = document.getElementById("babyz-say-word");
+          const opt = [...sel.options].find(o => o.textContent === target);
+          sel.value = opt.value;
+          sel.dispatchEvent(new Event("change"));
+          document.getElementById("babyz-teach").click();
+        }""", label)
         page.clock.run_for(300)
-        if not yes.is_disabled():
+        turn = page.evaluate("window.lessonTurn?.turn ?? null")
+        if not turn:
             continue
-        expect(progress).not_to_contain_text("picture book")
-        expect(progress).to_contain_text("Wait")
-        expect(no).to_be_disabled()
         for _ in range(180):
             page.clock.run_for(90)
-            if yes.is_enabled():
+            if page.evaluate("window.lessonTurn?.turn === 'ready'"):
                 break
-        if "Yes or No now" in progress.text_content():
+        if page.evaluate("window.lessonTurn?.turn === 'ready'"):
             break
-        if yes.is_disabled():
-            raise AssertionError(("Lesson did not advance", page.evaluate("lessons"), progress.text_content()))
     else:
         raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content(),
-                              progress.text_content()))
+                              page.evaluate("window.lessonTurn")))
     assert page.evaluate("lessons.includes('teach')")
-    expect(progress).to_contain_text("Yes or No now")
-    expect(yes).to_be_enabled()
-    expect(no).to_be_enabled()
-    yes.press("Enter")
+    assert page.evaluate("window.lessonTurn?.turn === 'ready'")
+    page.evaluate("document.getElementById('babyz-say-yes').click()")
     page.clock.run_for(150)
-    expect(progress).to_contain_text("Heard Yes")
-    expect(yes).to_be_disabled()
-    page.keyboard.press("Escape")
+    assert page.evaluate("window.lessonTurn?.turn === 'yes'")
     assert say.get_attribute("data-mic") != "on"
 
 
@@ -2007,14 +1993,12 @@ def check(url):
             expect(page.locator("#house-first-start")).to_be_hidden()
             visit(page, "Nursery")
             visit(page, "Playroom")
-            page.evaluate("sessionStorage.setItem('seed-entry', '1')")
-            page.add_init_script('''if (window === top && sessionStorage.getItem("seed-entry")) {
-              sessionStorage.removeItem("seed-entry");
+            page.evaluate("""() => {
               const regular = Math.random;
               let word = 0;
               Math.random = () => ((word++ * 37) % 8192) / 8192;
-              document.addEventListener("babyz-house-ready", () => { Math.random = regular; }, {once: true});
-            }''')
+              document.addEventListener("babyz-playmates-ready", () => { Math.random = regular; }, {once: true});
+            }""")
             create_starter_baby(page, "house")
             expect(page.locator("#house-room")).to_have_text("Playroom")
             hands = page.locator("#babyz-support-hand").evaluate("el => JSON.parse(el.textContent)")

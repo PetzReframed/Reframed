@@ -12,9 +12,9 @@ Press `M` (or the key chosen in **Options > Keybind Options...**) while the room
 | --- | --- |
 | **File** | **File Manager...**, **Picture Gallery...**, **Baby Book...** \| **Back Up...**, **Restore...** \| **Download Adoption...**, **Restore This Baby from ZIP...**, **Download .baby**, **Download with New Picture...**, **Export .baby...** \| **Exit** (desktop app) |
 | **Options** | **General Options...**, **Sound Options...**, **Voice Commands...** (when the voice engine is available, including **Practice...**), **Behavior Options...**, **Keybind Options...**, **Online Options...** (hosted web and desktop) \| **Debug Options...** \| **Clean Up Toyz...** |
-| **Babyz** | `<Baby Name>` quick-switch rows (with `✓` on active and playing babies) \| **Create a Baby...**, **Babyz Manager...** (`Household`, `Play Together` and `Grandma's House` tabs) |
-| **Tools** | **Toy Case...** (when the Petz Reframed Carrying Case is active), **Speak to Baby...** |
-| **Scene** | Room-specific ambient and visitor toggles plus **Turn Off Bubbles** |
+| **Babyz** | `<Baby Name>` quick-switch rows (with `✓` on active and playing babies) \| **Create a Baby...**, **Play Together...**, **Grandma's House...**, **Rename Baby...** |
+| **Tools** | **Toy Case...** (when the Petz Reframed Carrying Case is active) |
+| **Scene** | Room-specific ambient and visitor toggles plus per-room **Turn Off Bubbles** |
 | **Web** | **Reframed**, **GitHub**, **Discord** \| **Choose Another Game** (hosted web) |
 | **Help** | **Babyz Help...**, **Report a Bug...** (hosted web and desktop) \| **Welcome...** (hosted web and desktop) \| **About...**, **Licence...** (hosted web and desktop), **Babyz Guide** \| **Check for Updates** (desktop app) |
 
@@ -31,15 +31,15 @@ Your checkbox choices save under `babyz:cleanup-options` when you confirm **Clea
 
 ## General Options
 
-Open **Options > General Options...** (`#house-options`, built by [`nursery_browser.py`](../../tools/babyz/nursery_browser.py) and wired by [`house-travel.mjs`](../../web/babyz/house-travel.mjs) and [`options-panels.mjs`](../../web/babyz/options-panels.mjs)). Controls are arranged into two columns of group boxes on desktop and a single column on narrow screens. Empty groups hide when their feature is unavailable on a standalone page. **OK** applies and saves your choices, while **Cancel** and Escape discard unconfirmed edits.
+Open **Options > General Options...** (`#house-options`, built by [`nursery_browser.py`](../../tools/babyz/nursery_browser.py) and wired by [`house-travel.mjs`](../../web/babyz/house-travel.mjs) and [`options-panels.mjs`](../../web/babyz/options-panels.mjs)). Controls are arranged into two columns of group boxes on desktop and a single column on narrow screens. Empty groups hide when their feature is unavailable on a standalone page. Changes take effect live as you adjust each control; **OK**, the title-bar `X` and Escape keep changes, while **Cancel** restores the values that were active when the window opened.
 
-- **Gameplay**: **Game Speed** (`Pause`, `0.5×` through `3×` for the current session via [`game-speed.mjs`](../../web/babyz/game-speed.mjs)), **Draw Name Tags On Babyz** (`babyz:name-tags`, drawn over the active room with [`browser-name-tags.js`](../../web/shared/browser-name-tags.js)), and **Turn Off Bubbles** (`babyz:bubbles-off`, synchronized with **Scene > Turn Off Bubbles**).
+- **Gameplay**: **Game Speed** (`Pause`, `0.5×` through `3×` for the current session via [`game-speed.mjs`](../../web/babyz/game-speed.mjs)) and **Draw Name Tags On Babyz** (`babyz:name-tags`, drawn over the active room with [`browser-name-tags.js`](../../web/shared/browser-name-tags.js)).
 - **Help**: **Show On-Screen Tips** (`babyz:tips`) and **Show Voice Command Feedback** (`babyz:voice-feedback`, a floating top-center toast showing words heard by the speech engine).
 - **Camera**: **Auto Save Photos** (`babyz:petz-port.photo-auto-save`, shown when Picture Gallery storage is available).
 - **Display**: **Show FPS / TPS Overlay** (`babyz:petz-port.fps-overlay`, [`browser-rate-overlay.js`](../../web/shared/browser-rate-overlay.js)).
 - **Intro**: **Skip The Intro** (`babyz:skip-intro`, defaulting to on in the desktop app and off in the browser). **Help > Welcome...** still opens the Welcome window at any time.
 - **Backups**: **Backup Reminders** (`babyz:backup-reminders`, [`browser-backup-reminder.js`](../../web/shared/browser-backup-reminder.js)). Downloading a backup from **File > Back Up...** or the toolbar icon restarts the reminder timer.
-- **Choose A ToyChest**: Previews the Frog, Hippo and red Chest styles and transfers packed toys on **OK**.
+- **Choose A ToyChest**: Switches live between the Frog, Hippo and red Chest styles (transferring packed toys immediately), or toggles **Use Petz Reframed Carrying Case** and **Petz Door Locked**. Carrying Case skin selection and button colors live in **File > File Manager... > Skinz** and share the same settings store with Petz Reframed.
 
 ## Sound Options
 
@@ -76,7 +76,7 @@ The **Scene** menu ([`scene-options.mjs`](../../web/babyz/scene-options.mjs)) sh
 - **Disable Outdoor Noises** (`babyz:scene:disable-yard-noises` in the Back Yard, silencing outdoor machines, distant dog barks and ambient yard clips)
 - **Disable Leaking Faucet** (`babyz:scene:disable-faucet-drip` in the Kitchen, skipping the shutoff drip in [`kitchen-sink.mjs`](../../web/babyz/kitchen-sink.mjs))
 - **Disable Refrigerator Hum** (`babyz:scene:disable-fridge-hum` in the Kitchen, stopping periodic compressor cycles in [`kitchen-fridge.mjs`](../../web/babyz/kitchen-fridge.mjs))
-- **Turn Off Bubbles** (`babyz:bubbles-off` in all seven rooms)
+- **Turn Off Bubbles** (`babyz:bubbles-off`, saved independently for each of the seven rooms)
 
 ## Online Options, Help dialogs and Debug Options
 

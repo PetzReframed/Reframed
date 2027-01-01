@@ -263,12 +263,14 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   const babiesMenu = makePopover("house-babies-menu");
   const quickSep = reg("hr", {id: "house-babies-quick-sep", hidden: true});
   const adoptOpen = reg("button", {id: "house-adopt-open", textContent: "Create a Baby..."});
-  const manageOpen = reg("button", {id: "house-manage-babies-open", textContent: "Babyz Manager..."});
-  babiesMenu.append(quickSep, adoptOpen, manageOpen);
+  const playmatesOpen = reg("button", {id: "house-playmates-open", textContent: "Play Together..."});
+  const grandmaOpen = reg("button", {id: "house-grandma-open", textContent: "Grandma's House..."});
+  const renameOpen = reg("button", {id: "house-rename-baby-open", textContent: "Rename Baby..."});
+  babiesMenu.append(quickSep, adoptOpen, playmatesOpen, grandmaOpen, renameOpen);
 
   const toolsMenu = makePopover("house-tools-menu");
-  const speechOpen = reg("button", {id: "house-speech-open", textContent: "Speak to Baby..."});
-  toolsMenu.append(speechOpen);
+  const toyCaseOpen = reg("button", {id: "house-toy-case-open", textContent: "Toy Case..."});
+  toolsMenu.append(toyCaseOpen);
 
   const sceneMenu = makePopover("house-scene-menu");
   const sceneToggle = reg("button", {textContent: "Turn Off Bubbles", attrs: {role: "menuitemcheckbox"}});
@@ -280,25 +282,21 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   helpMenu.append(helpOpen, reg("hr"), helpGuide);
 
   const adoptDialog = reg("dialog", {id: "house-adopt"});
-  const babiesDialog = reg("dialog", {id: "house-babies"});
-  const householdTab = reg("button", {textContent: "Household", dataset: {managerTab: "household"}});
-  const playmatesTab = reg("button", {textContent: "Play Together", dataset: {managerTab: "playmates"}});
-  const grandmaTab = reg("button", {textContent: "Grandma's House", dataset: {managerTab: "grandma"}});
-  const householdPanel = reg("div", {dataset: {managerPanel: "household"}});
-  const playmatesPanel = reg("div", {hidden: true, dataset: {managerPanel: "playmates"}});
+  const playmatesDialog = reg("dialog", {id: "house-playmates-dialog"});
   const playmatesForm = reg("form", {id: "babyz-playmates"});
   const playmatesList = reg("fieldset", {id: "babyz-playmates-list"});
-  const playmatesSubmit = reg("button", {type: "submit", textContent: "Apply Playmates"});
+  const playmatesSubmit = reg("button", {type: "submit", textContent: "OK"});
   playmatesForm.append(playmatesList, playmatesSubmit);
-  playmatesPanel.append(playmatesForm);
-  const grandmaPanel = reg("div", {hidden: true, dataset: {managerPanel: "grandma"}});
-  babiesDialog.append(householdTab, playmatesTab, grandmaTab, householdPanel, playmatesPanel, grandmaPanel);
+  playmatesDialog.append(playmatesForm);
+  const grandmaDialog = reg("dialog", {id: "house-grandma-dialog"});
+  const renameDialog = reg("dialog", {id: "house-rename-dialog"});
+  const toyCaseDialog = reg("dialog", {id: "house-toy-case"});
   doc.querySelector = sel => sel === "#babyz-playmates button[type=submit]" ? playmatesSubmit : null;
-  const speechDialog = reg("dialog", {id: "house-speech"});
   const stockForm = reg("form", {id: "babyz-stock-form"});
   const stockName = reg("input", {id: "babyz-stock-name", value: BABY_NAMES.kept});
   const stockImport = reg("button", {id: "babyz-stock-import"});
   stockForm.append(stockName, stockImport);
+  renameDialog.append(stockForm);
   const voiceLine = reg("p", {id: "babyz-voice", hidden: true});
   const voiceOptions = reg("button", {id: "babyz-voice-options"});
   const storageStatus = reg("output", {id: "babyz-storage-status", textContent: `${BABY_NAMES.kept} is kept in this browser, in the Playroom.`});
@@ -306,8 +304,8 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
 
   return {
     doc, view, house, toolbar, headings, fileMenu, settingsMenu, sceneMenu, babiesMenu, toolsMenu, webMenu, helpMenu,
-    backUp, downloadBaby, adoptDialog, babiesDialog, householdTab, playmatesTab, grandmaTab,
-    householdPanel, playmatesPanel, playmatesList, playmatesSubmit, grandmaPanel, speechDialog,
+    backUp, downloadBaby, adoptDialog, playmatesDialog, grandmaDialog, renameDialog, toyCaseDialog,
+    playmatesList, playmatesSubmit, playmatesOpen, grandmaOpen, renameOpen, toyCaseOpen,
     stockForm, stockName, stockImport, voiceLine, voiceOptions, storageStatus, cleanupStatus,
     openedUrls, assignedUrls, timers, setObservedText,
   };
@@ -412,33 +410,29 @@ test("Back up now and Full screen toolbar icons wire directly to backup and full
   assert.equal(fullIcon.title, "Exit full screen");
 });
 
-test("Babyz and Tools menu commands open classic dialogs and switch Babyz Manager tabs", () => {
+test("Babyz and Tools menu commands open standalone classic dialogs", () => {
   const page = makeHousePage();
-  let toggled = 0, openedDialogEvent = 0;
-  page.babiesDialog.addEventListener("babyz-dialog-open", () => { openedDialogEvent++; });
-  page.speechDialog.addEventListener("toggle", () => { toggled++; });
+  let renameOpenEvents = 0, toyCaseOpenEvents = 0;
+  page.renameDialog.addEventListener("babyz-dialog-open", () => { renameOpenEvents++; });
+  page.toyCaseDialog.addEventListener("babyz-dialog-open", () => { toyCaseOpenEvents++; });
   bindBabyzClassicUi(page.doc, {view: page.view});
   page.doc.getElementById("house-adopt-open").click();
   assert.equal(page.adoptDialog.open, true);
   page.adoptDialog.close();
-  page.doc.getElementById("house-manage-babies-open").click();
-  assert.equal(page.babiesDialog.open, true);
-  assert.equal(openedDialogEvent, 1);
-  // Apply Playmates submit button stays disabled without another baby at home, while Grandma's House tab switches panels.
+  // Play Together stays disabled without another baby at home.
+  assert.equal(page.playmatesOpen.disabled, true);
   assert.equal(page.playmatesSubmit.disabled, true);
-  page.grandmaTab.click();
-  assert.equal(page.grandmaPanel.hidden, false);
-  assert.equal(page.householdPanel.hidden, true);
-  // Speak to Baby in Tools opens non-modally, triggers toggle, and closes on document Escape when no modal dialog is open.
-  page.doc.getElementById("house-speech-open").click();
-  assert.equal(page.speechDialog.open, true);
-  assert.equal(toggled, 1);
-  page.doc.querySelector = sel => sel === "dialog:modal" ? page.babiesDialog : null;
-  page.doc.dispatchEvent({type: "keydown", key: "Escape", preventDefault() {}});
-  assert.equal(page.speechDialog.open, true);
-  page.doc.querySelector = () => null;
-  page.doc.dispatchEvent({type: "keydown", key: "Escape", preventDefault() {}});
-  assert.equal(page.speechDialog.open, false);
+  page.doc.getElementById("house-grandma-open").click();
+  assert.equal(page.grandmaDialog.open, true);
+  page.grandmaDialog.close();
+  page.doc.getElementById("house-rename-baby-open").click();
+  assert.equal(page.renameDialog.open, true);
+  assert.equal(renameOpenEvents, 1);
+  page.renameDialog.close();
+  page.doc.getElementById("house-toy-case-open").click();
+  assert.equal(page.toyCaseDialog.open, true);
+  assert.equal(toyCaseOpenEvents, 1);
+  assert.equal(page.doc.getElementById("house-speech-open"), null);
 });
 
 test("floating status notices suppress routine storage messages and surface real feedback and errors", () => {

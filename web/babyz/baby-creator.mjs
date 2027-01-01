@@ -878,6 +878,7 @@ export function bindBabyCreator(doc, {
     for (const btn of tabButtons) {
       const active = btn.dataset.creatorTab === tabName;
       btn.setAttribute("aria-selected", String(active));
+      btn.tabIndex = active ? 0 : -1;
       btn.classList.toggle("is-active", active);
     }
     for (const panel of tabPanels) {
@@ -886,6 +887,21 @@ export function bindBabyCreator(doc, {
   }
   for (const btn of tabButtons) {
     listen(btn, "click", () => activateTab(btn.dataset.creatorTab));
+    listen(btn, "keydown", event => {
+      const visible = tabButtons.filter(item => !item.hidden);
+      const index = visible.indexOf(btn);
+      if (index < 0 || !visible.length) return;
+      const next = event.key === "ArrowRight" ? visible[(index + 1) % visible.length]
+        : event.key === "ArrowLeft" ? visible[(index + visible.length - 1) % visible.length]
+          : event.key === "Home" ? visible[0]
+            : event.key === "End" ? visible.at(-1)
+              : null;
+      if (next) {
+        event.preventDefault();
+        activateTab(next.dataset.creatorTab);
+        next.focus?.();
+      }
+    });
   }
 
   function populateAppearanceOptions() {

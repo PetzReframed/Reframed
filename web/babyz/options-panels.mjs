@@ -17,10 +17,8 @@ import {BABYZ_SOUND_CHANNELS, createBabyzSoundController} from "./sound-options.
 import {
   BABYZ_BACKUP_REMINDERS_KEY,
   BABYZ_BACKUP_REMINDER_SESSION_KEY,
-  BABYZ_BUBBLES_OFF_KEY,
   BABYZ_NAME_TAGS_KEY,
   BABYZ_SKIP_INTRO_KEY,
-  BABYZ_TIPS_KEY,
   BABYZ_VOICE_FEEDBACK_KEY,
   babyzPreferenceStorage,
 } from "./storage.mjs";
@@ -316,12 +314,6 @@ export async function mountBabyzOptionsParity(doc, {
     storage,
     t: key => translate(key),
     hideMenu,
-    onChange(id, enabled) {
-      if (id === "bubblesOff") {
-        const box = doc.getElementById("house-bubbles-off");
-        if (box && !doc.getElementById("house-options")?.open) box.checked = enabled;
-      }
-    },
   });
 
   const [
@@ -513,26 +505,26 @@ export async function mountBabyzOptionsParity(doc, {
       slider.setAttribute("aria-label", t("menu.speed.title"));
       const readout = doc.createElement("span");
       readout.id = "house-game-speed-value";
-      const updateReadout = () => {
+      const updateReadout = (applyLive = false) => {
         selectedSpeed = BROWSER_GAME_SPEED_STEPS[Math.round(Number(slider.value) * 2)] ?? 1;
         const text = browserGameSpeedLabel(selectedSpeed, t);
         readout.textContent = text;
         slider.setAttribute("aria-valuetext", text);
+        if (applyLive) sim.control.setRate(selectedSpeed);
       };
-      slider.addEventListener("input", updateReadout);
-      slider.addEventListener("change", updateReadout);
+      slider.addEventListener("input", () => updateReadout(true));
+      slider.addEventListener("change", () => updateReadout(true));
       populateSpeed = () => {
         const current = sim.control.paused ? 0 : sim.control.rate;
         const index = BROWSER_GAME_SPEED_STEPS.indexOf(current);
         slider.value = String((index >= 0 ? index : 2) / 2);
-        updateReadout();
+        updateReadout(false);
       };
       row.append(titleSpan, slider, readout);
       speedHost.appendChild(row);
     }
 
     const nameTagsBox = doc.getElementById("house-name-tags");
-    const bubblesBox = doc.getElementById("house-bubbles-off");
     const voiceFeedbackBox = doc.getElementById("house-voice-feedback");
     const voiceFeedbackRow = doc.getElementById("house-voice-feedback-row");
     const fpsOverlayBox = doc.getElementById("house-fps-overlay");
@@ -550,31 +542,78 @@ export async function mountBabyzOptionsParity(doc, {
       }
       return desktop;
     };
+    const writeSkipIntro = checked => {
+      try {
+        storage?.setItem?.(BABYZ_SKIP_INTRO_KEY, String(Boolean(checked)));
+      } catch {
+        // Keep session preference if storage is read-only.
+      }
+    };
+
+    let openingSnapshot = null;
+
+    nameTagsBox?.addEventListener("change", () => nameTags.set(nameTagsBox.checked));
+    voiceFeedbackBox?.addEventListener("change", () => {
+      if (!voiceFeedbackRow?.hidden) voiceToast.set(voiceFeedbackBox.checked);
+    });
+    fpsOverlayBox?.addEventListener("change", () => rateSetting.set(fpsOverlayBox.checked));
+    skipIntroBox?.addEventListener("change", () => writeSkipIntro(skipIntroBox.checked));
+    backupRemindersBox?.addEventListener("change", () => reminderSetting.set(backupRemindersBox.checked));
 
     form.addEventListener("babyz-options-open", () => {
+      let rawSkipIntro = null;
+      try {
+        rawSkipIntro = storage?.getItem?.(BABYZ_SKIP_INTRO_KEY) ?? null;
+      } catch {
+        rawSkipIntro = null;
+      }
+      openingSnapshot = {
+        speed: sim.control.paused ? 0 : sim.control.rate,
+        nameTags: nameTags.enabled,
+        voiceFeedback: voiceToast.enabled,
+        fpsOverlay: rateSetting.enabled,
+        skipIntro: rawSkipIntro,
+        skipIntroChecked: readSkipIntro(),
+        backupReminders: reminderSetting.enabled,
+      };
       populateSpeed();
       if (nameTagsBox) nameTagsBox.checked = nameTags.enabled;
-      if (bubblesBox) bubblesBox.checked = sceneMenu.get("bubblesOff");
       if (voiceFeedbackRow) voiceFeedbackRow.hidden = !doc.getElementById("babyz-voice-words");
       if (voiceFeedbackBox) voiceFeedbackBox.checked = voiceToast.enabled;
       if (fpsOverlayBox) fpsOverlayBox.checked = rateSetting.enabled;
-      if (skipIntroBox) skipIntroBox.checked = readSkipIntro();
+      if (skipIntroBox) skipIntroBox.checked = openingSnapshot.skipIntroChecked;
       if (backupRemindersBox) backupRemindersBox.checked = reminderSetting.enabled;
       syncGeneralOptionsFieldsets(form);
+    });
+
+    form.addEventListener("babyz-options-cancel", () => {
+      if (!openingSnapshot) return;
+      sim.control.setRate(openingSnapshot.speed);
+      nameTags.set(openingSnapshot.nameTags);
+      if (!voiceFeedbackRow?.hidden) voiceToast.set(openingSnapshot.voiceFeedback);
+      rateSetting.set(openingSnapshot.fpsOverlay);
+      try {
+        if (openingSnapshot.skipIntro === null) storage?.removeItem?.(BABYZ_SKIP_INTRO_KEY);
+        else storage?.setItem?.(BABYZ_SKIP_INTRO_KEY, openingSnapshot.skipIntro);
+      } catch {
+        // Ignore read-only storage on rollback.
+      }
+      reminderSetting.set(openingSnapshot.backupReminders);
+      populateSpeed();
+      if (nameTagsBox) nameTagsBox.checked = openingSnapshot.nameTags;
+      if (voiceFeedbackBox) voiceFeedbackBox.checked = openingSnapshot.voiceFeedback;
+      if (fpsOverlayBox) fpsOverlayBox.checked = openingSnapshot.fpsOverlay;
+      if (skipIntroBox) skipIntroBox.checked = openingSnapshot.skipIntroChecked;
+      if (backupRemindersBox) backupRemindersBox.checked = openingSnapshot.backupReminders;
     });
 
     form.addEventListener("submit", () => {
       sim.control.setRate(selectedSpeed);
       if (nameTagsBox) nameTags.set(nameTagsBox.checked);
-      if (bubblesBox) sceneMenu.set("bubblesOff", bubblesBox.checked);
       if (voiceFeedbackBox && !voiceFeedbackRow?.hidden) voiceToast.set(voiceFeedbackBox.checked);
       if (fpsOverlayBox) rateSetting.set(fpsOverlayBox.checked);
-      if (skipIntroBox) {
-        try {
-          storage?.setItem?.(BABYZ_SKIP_INTRO_KEY, String(skipIntroBox.checked));
-        } catch {
-          // Keep session preference if storage is read-only.
-        }
+      if (skipIntroBox && openingSnapshot && skipIntroBox.checked !== openingSnapshot.skipIntroChecked) {
+        writeSkipIntro(skipIntroBox.checked);
       }
       if (backupRemindersBox) reminderSetting.set(backupRemindersBox.checked);
     });

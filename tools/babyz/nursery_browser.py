@@ -110,7 +110,6 @@ def sound_options(house: bool) -> str:
 <fieldset id="house-options-gameplay"><legend>Gameplay</legend>
 <div id="house-options-speed"></div>
 <label class="house-check"><input id="house-name-tags" type="checkbox"> Draw Name Tags On Babyz</label>
-<label class="house-check"><input id="house-bubbles-off" type="checkbox"> Turn Off Bubbles</label>
 </fieldset>
 <fieldset id="house-options-help-group"><legend>Help</legend>
 <label class="house-check"><input id="house-tips" type="checkbox" checked> Show On-Screen Tips</label>
@@ -139,11 +138,11 @@ def sound_options(house: bool) -> str:
 <button type="button" id="house-options-cancel">Cancel</button>
 <button type="button" id="house-options-help-toggle" aria-expanded="false" aria-controls="house-options-help-note">Help</button></footer>
 <div id="house-options-help-note" class="house-help-note" hidden>
-<p>Game Speed slows, speeds up or pauses the house for this session. Draw Name Tags On Babyz shows each baby's name above its head. Turn Off Bubbles stops new bubbles from the Bubble Machine, bathtub and bubble suit.</p>
+<p>Changes in General Options take effect right away. Press OK, Escape or the close button to keep them, or Cancel to restore how the window opened.</p>
+<p>Game Speed slows, speeds up or pauses the house for this session. Draw Name Tags On Babyz shows each baby's name above its head. Per-room switches like Turn Off Bubbles live in the Scene menu.</p>
 <p>Turn off tips to hide the rotating messages. Show Voice Command Feedback displays the words the speech engine heard at the top of the room. Sound levels live in Options &gt; Sound Options.</p>
-<p>Auto Save Photos puts each picture in the Picture Gallery without asking.</p>
-<p>Show FPS / TPS Overlay adds a live frame and update rate readout to the menu bar.</p>
-<p>Skip The Intro opens straight into the house on launch; you can still open Welcome from the Help menu. Backup Reminders periodically offers a one-click household ZIP download. If a smaller ToyChest is full, extra toys stay in the room. Turn on Use Petz Reframed Carrying Case to use the Petz Carrying Case with its searchable toy shelves, skins, button colors and Petz door.</p></div></form></dialog>"""
+<p>Auto Save Photos puts each picture in the Picture Gallery without asking. Show FPS / TPS Overlay adds a live frame and update rate readout to the menu bar.</p>
+<p>Skip The Intro opens straight into the house on launch; you can still open Welcome from the Help menu. Backup Reminders periodically offers a one-click household ZIP download. Turn on Use Petz Reframed Carrying Case to use the Petz Carrying Case with its searchable toy shelves and Petz door; Case skins and Button Colors are shared with Petz Reframed in File &gt; File Manager &gt; Skinz.</p></div></form></dialog>"""
 
 
 def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
@@ -289,7 +288,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 </div>
 <label class="house-check babyz-creator-adv-check"><input type="checkbox" id="babyz-creator-advanced-toggle"><span>Advanced Settings</span></label>
 </div>
-<div class="classic-tab-body" data-creator-panel="basics">
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="basics">
 <fieldset><legend>Identity &amp; Heritage</legend>
 <div class="babyz-creator-name-row">
 <label class="house-field"><span>Name</span><input id="house-adopt-name" maxlength="255" required autofocus placeholder="Enter baby's name"></label>
@@ -314,7 +313,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <label class="house-field" hidden><span>Twin's name</span><input id="babyz-code-twin" maxlength="255" placeholder="Enter twin's name"></label>
 </fieldset>
 </div>
-<div class="classic-tab-body" data-creator-panel="body" hidden>
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="body" hidden>
 <fieldset><legend>Skin Tone</legend>
 <div id="babyz-creator-skin-swatches" class="creator-swatch-grid" role="group" aria-label="Skin tone"></div>
 </fieldset>
@@ -347,7 +346,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 </select></label>
 </fieldset>
 </div>
-<div class="classic-tab-body" data-creator-panel="hair" hidden>
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="hair" hidden>
 <fieldset><legend>Hair</legend>
 <label class="house-field"><span>Hairstyle</span><select id="babyz-creator-hairstyle"><option value="">Heritage Hairstyle</option></select></label>
 <div class="creator-sub-label">Hair Color</div>
@@ -376,7 +375,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <label class="creator-slider-row"><span>Lash Curl</span><input type="range" id="babyz-creator-lash-curl" min="0" max="45" value="15"><span id="babyz-creator-lash-curl-val">15</span></label>
 </fieldset>
 </div>
-<div class="classic-tab-body" data-creator-panel="outfit" hidden>
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="outfit" hidden>
 <fieldset><legend>Starting Wardrobe</legend>
 <label class="house-field"><span>Style</span><select id="babyz-creator-outfit-mode">
 <option value="preset">Complete Outfit Preset</option>
@@ -398,7 +397,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 </div>
 </fieldset>
 </div>
-<div class="classic-tab-body" data-creator-panel="advanced" hidden>
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="advanced" hidden>
 <fieldset><legend>Adoption Code &amp; Variation Seed</legend>
 <div class="babyz-creator-code-row">
 <label class="house-field"><span>Load Code</span><input id="babyz-code" maxlength="28" spellcheck="false" autocomplete="off" placeholder="e.g. 12345-abaa-aaaa-kfa"></label>
@@ -450,48 +449,16 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 </form>
 <footer class="house-dialog-footer"><button form="house-adopt-form" type="submit">Adopt Baby</button>
 <form method="dialog"><button>Cancel</button></form></footer>{outfits_script}</dialog>
-<dialog id="house-babies" class="house-panel" aria-labelledby="house-babies-title">
-<h2 id="house-babies-title">Babyz Manager</h2>
-<div class="classic-tabs" role="tablist" aria-label="Babyz Manager sections">
-<button type="button" class="classic-tab-btn is-active" role="tab" aria-selected="true" data-manager-tab="household">Household</button>
-<button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-manager-tab="playmates">Play Together</button>
-<button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-manager-tab="grandma">Grandma's House</button>
-</div>
-<div class="classic-tab-body" data-manager-panel="household">
-<fieldset><legend>Babies at Home</legend>
-<div id="babyz-stock-choice">
-<canvas id="babyz-stock-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
-<label class="house-field"><span>Baby</span><select id="babyz-stock-list" aria-describedby="babyz-stock-editing" disabled></select></label>
-<div class="house-inline-action" style="grid-column:2;margin:0">
-<button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
-<button type="button" id="babyz-manager-create">Create a Baby...</button>
-<button type="button" id="babyz-stock-import" disabled title="Open an original .baby or a Babyz Reframed .babyz.json file">Import Baby...</button>
-</div>
-</div>
-<form id="babyz-stock-rename" hidden>
-<label class="house-field"><span>New name</span><input id="babyz-stock-new-name" maxlength="255" required disabled></label>
-<button type="submit" disabled>Rename</button>
-</form></fieldset>
-<fieldset><legend>Active Baby Profile</legend>
-<form id="babyz-stock-form">
-<output id="babyz-stock-editing" aria-live="polite"></output>
-<label class="house-field"><span>Name</span>
-<input id="babyz-stock-name" maxlength="255" required disabled></label>
-<label class="house-field"><span>Appearance</span><select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
-<div class="house-button-row">
-<button type="submit" disabled>Save Profile</button>
-<button type="button" id="babyz-stock-add" hidden disabled>Adopt Another</button>
-</div>
-<input type="file" hidden id="babyz-stock-file" accept=".baby,.babyz.json"></form></fieldset>
-</div>
-<div class="classic-tab-body" data-manager-panel="playmates" hidden>
+<dialog id="house-playmates-dialog" class="house-panel" aria-labelledby="house-playmates-title">
+<h2 id="house-playmates-title">Play Together</h2>
 <form id="babyz-playmates">
 <fieldset id="babyz-playmates-list"><legend>Choose up to two playmates</legend></fieldset>
 <p>Selected playmates join your active baby across all seven rooms. Clear all boxes to play with one baby at a time.</p>
-<div class="house-inline-action"><button type="submit">Apply Playmates</button></div>
-</form>
-</div>
-<div class="classic-tab-body" data-manager-panel="grandma" hidden>
+<footer class="house-dialog-footer"><button type="submit">OK</button>
+<button type="button" data-close-dialog>Cancel</button></footer>
+</form></dialog>
+<dialog id="house-grandma-dialog" class="house-panel" aria-labelledby="house-grandma-title">
+<h2 id="house-grandma-title">Grandma's House</h2>
 <fieldset><legend>At Home</legend>
 <label class="house-field"><span>Baby</span><select id="babyz-grandma-home" disabled></select></label>
 <div class="house-inline-action"><button type="button" id="babyz-grandma-send" disabled>Send to Grandma's House</button>
@@ -501,8 +468,32 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <label class="house-field"><span>Baby</span><select id="babyz-grandma-list" disabled></select></label>
 <div class="house-inline-action"><button type="button" id="babyz-grandma-bring" disabled>Bring Home</button></div>
 </fieldset>
+<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>
+<dialog id="house-rename-dialog" class="house-panel" aria-labelledby="house-rename-title">
+<h2 id="house-rename-title">Rename Baby</h2>
+<fieldset><legend>Household Baby</legend>
+<div id="babyz-stock-choice">
+<canvas id="babyz-stock-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
+<label class="house-field"><span>Baby</span><select id="babyz-stock-list" aria-describedby="babyz-stock-editing" disabled></select></label>
 </div>
-<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>"""
+<output id="babyz-stock-editing" aria-live="polite"></output>
+<form id="babyz-stock-form">
+<label class="house-field"><span>Name</span>
+<input id="babyz-stock-name" maxlength="255" required disabled></label>
+<footer class="house-dialog-footer"><button type="submit" disabled>Rename</button>
+<button type="button" data-close-dialog>Cancel</button></footer></form>
+<form id="babyz-stock-rename" hidden>
+<label class="house-field"><span>Name</span><input id="babyz-stock-new-name" maxlength="255" required disabled></label>
+<footer class="house-dialog-footer"><button type="submit" disabled>Rename</button>
+<button type="button" data-close-dialog>Cancel</button></footer></form>
+</fieldset>
+<div hidden aria-hidden="true">
+<select id="babyz-stock-appearance" disabled>{"".join(options)}</select>
+<button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
+<button type="button" id="babyz-stock-add" disabled>Adopt Another</button>
+<button type="button" id="babyz-stock-import" disabled>Import Baby...</button>
+<input type="file" id="babyz-stock-file" accept=".baby,.babyz.json">
+</div></dialog>"""
     elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original
         # code, native save or adoption data apart from the display name goes into it as text.

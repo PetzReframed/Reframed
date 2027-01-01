@@ -320,14 +320,14 @@ class HousePageTests(unittest.TestCase):
                 self.assertIn("popover", menu)
                 self.assertEqual(menu["role"], "menu")
             self.assertFalse(page.having("popovertarget", "house-speech-menu"))
-            for dialog_id in ("house-babies", "house-adopt", "house-first-start",
+            for dialog_id in ("house-rename-dialog", "house-playmates-dialog", "house-grandma-dialog",
+                              "house-adopt", "house-first-start",
                               "house-options", "house-help", "babyz-welcome-dialog", "house-cleanup", "house-web"):
                 (tag, _), = page.having("id", dialog_id)
                 self.assertEqual(tag, "dialog", dialog_id)
-            for removed_dialog in ("house-playmates-dialog", "house-grandma-dialog", "house-code-dialog"):
+            for removed_dialog in ("house-babies", "house-code-dialog", "house-speech"):
                 self.assertFalse(page.having("id", removed_dialog), removed_dialog)
-            self.assertEqual([attrs["data-manager-tab"] for _, attrs in page.having("data-manager-tab")],
-                             ["household", "playmates", "grandma"])
+            self.assertFalse(page.having("data-manager-tab"))
             self.assertEqual([attrs["data-creator-tab"] for _, attrs in page.having("data-creator-tab")],
                              ["basics", "body", "hair", "outfit", "advanced"])
             (_, welcome_open), = page.having("id", "house-welcome-open")
@@ -463,12 +463,13 @@ class HousePageTests(unittest.TestCase):
         self.assertIn('<link rel="apple-touch-icon" href="data:image/png;base64,', html)
         self.assertIn('<p id="house-web-games" hidden><a href="/games/">Choose another game</a></p>', html)
         self.assertIn('href="https://discord.com/invite/6YS8SAqZsV"', html)
-        for name, checked in (("house-tips", True), ("house-name-tags", False), ("house-bubbles-off", False),
+        for name, checked in (("house-tips", True), ("house-name-tags", False),
                               ("house-fps-overlay", False),
                               ("house-skip-intro", False), ("house-backup-reminders", True)):
             (tag, control), = page.having("id", name)
             self.assertEqual((tag, control["type"], "checked" in control), ("input", "checkbox", checked))
-        for removed_id in ("house-goto", "house-original", "house-options-original-size", "house-viewbar", "house-pan", "house-fit"):
+        for removed_id in ("house-goto", "house-original", "house-options-original-size", "house-bubbles-off",
+                           "house-viewbar", "house-pan", "house-fit"):
             self.assertFalse(page.having("id", removed_id), removed_id)
         self.assertFalse(page.having("data-go-to"))
         for item_id in ("babyz-sound-options", "babyz-behavior-options", "babyz-keybind-options",
@@ -851,9 +852,7 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual(page.having("id", options["aria-controls"])[0][0], "dialog")
         self.assertEqual(page.having("id", "house-options-form")[0][1]["method"], "dialog")
         self.assertEqual(page.having("id", "house-tips")[0][1]["type"], "checkbox")
-        (_, bubbles), = page.having("id", "house-bubbles-off")
-        self.assertEqual(bubbles["type"], "checkbox")
-        self.assertNotIn("checked", bubbles)
+        self.assertFalse(page.having("id", "house-bubbles-off"))
         self.assertEqual(len(page.having("id", "babyz-progress")), 1)
         cleanup = page.having("id", "house-cleanup-button")[0][1]
         self.assertEqual(cleanup["aria-haspopup"], "dialog")
@@ -1015,10 +1014,8 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual(selector["aria-describedby"], "babyz-say-progress")
         self.assertEqual(page.having("id", "babyz-say-progress")[0][0], "output")
         self.assertFalse(page.having("popovertarget", "house-speech-menu"))
-        self.assertEqual(len(page.having("popovertarget", "house-tools-menu")), 1)
-        (speech_tag, _), = page.having("id", "house-speech")
-        self.assertEqual(speech_tag, "dialog")
-        self.assertEqual(len(page.having("id", "house-speech-open")), 1)
+        self.assertFalse(page.having("id", "house-speech"))
+        self.assertFalse(page.having("id", "house-speech-open"))
         self.assertEqual(len(page.having("id", "babyz-options-voice-commands")), 1)
         # The voice module runs after the travel's, from the page's import map.
         self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),

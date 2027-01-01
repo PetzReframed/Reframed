@@ -815,14 +815,21 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     ready().then(({settings}) => {
       box.checked = settings.autoSave;
       box.disabled = false;
+      let openingAutoSave = settings.autoSave;
       const refresh = () => { box.checked = settings.autoSave; };
       const save = () => settings.setAutoSave(box.checked);
+      settings.subscribe(refresh);
+      box.addEventListener("change", save);
       if (form) {
-        form.addEventListener("babyz-options-open", refresh);
+        form.addEventListener("babyz-options-open", () => {
+          openingAutoSave = settings.autoSave;
+          refresh();
+        });
+        form.addEventListener("babyz-options-cancel", () => {
+          if (settings.autoSave !== openingAutoSave) settings.setAutoSave(openingAutoSave);
+          refresh();
+        });
         form.addEventListener("submit", save);
-      } else {
-        settings.subscribe(refresh);
-        box.addEventListener("change", save);
       }
     }, () => {});
   }

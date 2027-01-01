@@ -432,14 +432,14 @@ function assertSelected(page, name) {
   }
 }
 
-test("a ToyChest preview leaves the active chest alone until General Options is confirmed", () => {
+test("selecting a ToyChest in General Options applies live immediately and Cancel restores the opening chest", () => {
   const form = new EventTarget(), storage = memoryStorage(), page = house(storage, true, form);
   form.dispatchEvent(new Event("babyz-options-open"));
   page.choose("Hippo");
-  assert.equal(page.models.Hippo.chest.getAttribute("display"), "none");
-  assert.equal(page.previews.find(image => !image.hidden).dataset.chestPreview, "Hippo");
-  form.dispatchEvent(new Event("babyz-options-open"));
+  assertSelected(page, "Hippo");
+  form.dispatchEvent(new Event("babyz-options-cancel"));
   assertSelected(page, "Frog");
+  form.dispatchEvent(new Event("babyz-options-open"));
   page.choose("Chest");
   form.dispatchEvent(new Event("submit"));
   assertSelected(page, "Chest");
@@ -523,7 +523,7 @@ test("changing the open chest keeps its displayed centre, selection and thumbnai
   assert.deepEqual(again.models.Chest.shown(), ["Open0", "OpenFront0"]);
 });
 
-test("confirming a ToyChest change uses the hand and the replacement lid's offset for each free slot", () => {
+test("selecting a ToyChest uses the pointer hand and the replacement lid's offset for each free slot immediately", () => {
   for (const open of [false, true]) {
     const form = new EventTarget();
     const {choose, restore, press, key, models} = house(memoryStorage(), true, form);
@@ -533,30 +533,35 @@ test("confirming a ToyChest change uses the hand and the replacement lid's offse
       restore(old).toy.addEventListener("babyz-chest-transfer", ({detail}) => transfers.push([old, detail.slot]));
     }
     form.dispatchEvent(new Event("babyz-options-open"));
-    choose("Hippo");
     press("pointerdown", 753, 631, form);
     press("pointerup", 754, 631, form);
-    assert.deepEqual(transfers, []);
-    form.dispatchEvent(new Event("submit"));
+    choose("Hippo");
     // The scaled hand is at (754,631). Slots 2 and 5 tie at 8 when open.
     // When closed, slot 5 is at distance zero and slot 2 at one.
     const order = open ? [2, 5, 8] : [5, 2, 8];
     assert.deepEqual(transfers, [0, 2, 5].map((old, i) => [old, order[i]]));
     assert.deepEqual(models.Hippo.items.children.map(item => Number(item.getAttribute("data-slot"))), order);
+    form.dispatchEvent(new Event("submit"));
+    assert.deepEqual(transfers, [0, 2, 5].map((old, i) => [old, order[i]]));
   }
 });
 
-test("keyboard confirmation does not reuse a pointer from a preview or a cancelled change", () => {
-  for (const reset of ["keydown", "babyz-options-open"]) {
+test("keyboard selection does not reuse a pointer from an earlier press or a cancelled change", () => {
+  for (const reset of ["keydown", "babyz-options-cancel"]) {
     const form = new EventTarget();
     const {choose, restore, press, models} = house(memoryStorage(), true, form);
     restore(3);
     form.dispatchEvent(new Event("babyz-options-open"));
     press("pointerdown", 754, 631, form);
-    choose("Hippo");
-    form.dispatchEvent(new Event(reset));
-    if (reset === "babyz-options-open") choose("Hippo");
-    form.dispatchEvent(new Event("submit"));
+    if (reset === "keydown") {
+      form.dispatchEvent(new Event("keydown"));
+      choose("Hippo");
+    } else {
+      choose("Hippo");
+      form.dispatchEvent(new Event("babyz-options-cancel"));
+      form.dispatchEvent(new Event("babyz-options-open"));
+      choose("Hippo");
+    }
     assert.equal(models.Hippo.items.children[0].getAttribute("data-slot"), "0");
   }
 });

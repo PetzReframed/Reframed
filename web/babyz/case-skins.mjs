@@ -1,6 +1,11 @@
-// Custom Carrying Case skins and preferences for Babyz Reframed.
-// Custom 800x600 24-bit .bmp (and converted .png) Case skins share Babyz's Local Files database
-// (storage.mjs BABYZ_LOCAL_FILES_DATABASE) under the "skinz" folder as lossless JPEG XL packages.
+// Custom Carrying Case skins and preferences for Babyz Reframed, shared directly with Petz Reframed:
+// - Button colors share Petz Reframed's "petz.case.buttonColors" setting (and mirror into
+//   BABYZ_PETZ_CASE_COLORS_KEY so Babyz backups carry them too).
+// - Selected Case skin shares Petz Reframed's "CASE SKINNAME" option checkpoint (and mirrors into
+//   BABYZ_PETZ_CASE_SKIN_KEY).
+// - Custom 800x600 24-bit .bmp (and converted .png) Case skins share Petz Reframed's Local Files
+//   IndexedDB ("petz-local-files.v1", folder "skinz") as lossless JPEG XL packages, with transparent
+//   fallback to any skins kept in Babyz's own Local Files database (BABYZ_LOCAL_FILES_DATABASE).
 
 import {createCaseButtonColors} from "../shared/browser-case-colors.js";
 import {BabyzFileError, PHOTO_NAME_LIMIT, photoName} from "./local-files-plan.mjs";
@@ -24,6 +29,13 @@ export {
   checkSkinBitmap,
   NATIVE_SKIN_BMP_BYTES,
 };
+
+export const PETZ_CASE_COLORS_KEY = "petz.case.buttonColors";
+export const PETZ_LOCAL_FILES_DATABASE = "petz-local-files.v1";
+export const PETZ_LOCAL_FILES_ACTIVE_KEY = "petz-local-files.active";
+const PETZ_OPTION_CHECKPOINT_KEY = "petz-native.application.v1:world-checkpoint.v1";
+const PETZ_OPTION_REGISTRY_KEY = "petz-native.application.v1:80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4.00.00";
+const PETZ_CASE_SKIN_VALUE_NAME = "CASE SKINNAME";
 
 export const BABYZ_PETZ_CASE_ENABLED_KEY = BABYZ_STORAGE_PREFIX + "petz-case-enabled";
 export const BABYZ_PETZ_CASE_SKIN_KEY = BABYZ_STORAGE_PREFIX + "petz-case-skin";
@@ -130,7 +142,85 @@ export async function readBundledCaseSkinBmp(doc, skinId, {
   return bmpBytes;
 }
 
+function skinFileNameFromNormalized(normalized) {
+  if (normalized.startsWith("custom:")) return normalized.slice(7);
+  const bundled = BUNDLED_CASE_SKINS.find(skin => skin.id.toLowerCase() === normalized.toLowerCase());
+  return bundled ? bundled.name : "Default.bmp";
+}
+
+function readPetzRegistrySkinName(storage) {
+  if (!storage) return null;
+  try {
+    let regRaw = null;
+    const checkpointRaw = storage.getItem(PETZ_OPTION_CHECKPOINT_KEY);
+    if (checkpointRaw !== null) {
+      const checkpoint = JSON.parse(checkpointRaw);
+      const found = Array.isArray(checkpoint?.entries)
+        ? checkpoint.entries.find(row => Array.isArray(row) && row[0] === PETZ_OPTION_REGISTRY_KEY)
+        : null;
+      if (found) regRaw = found[1];
+    }
+    if (regRaw === null) regRaw = storage.getItem(PETZ_OPTION_REGISTRY_KEY);
+    if (!regRaw) return null;
+    const data = JSON.parse(regRaw);
+    const row = Array.isArray(data?.values)
+      ? data.values.find(v => String(v?.name ?? "").toUpperCase() === PETZ_CASE_SKIN_VALUE_NAME)
+      : null;
+    if (!Array.isArray(row?.bytes) || !row.bytes.length) return null;
+    const end = row.bytes.indexOf(0);
+    const slice = end >= 0 ? row.bytes.slice(0, end) : row.bytes;
+    const path = String.fromCharCode(...slice).trim();
+    if (!path) return null;
+    const leaf = path.split(/[\\/]/).pop() ?? "";
+    return leaf ? normalizeSelectedCaseSkin(leaf) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePetzRegistrySkinName(storage, normalized) {
+  if (!storage) return;
+  try {
+    const fileName = skinFileNameFromNormalized(normalized);
+    const winPath = normalized === "Default" ? "\\Skinz\\default.bmp" : `C:\\Petz\\Skinz\\${fileName}`;
+    const bytes = new Array(260).fill(0);
+    for (let i = 0; i < Math.min(259, winPath.length); i++) bytes[i] = winPath.charCodeAt(i) & 0xff;
+    const nextRow = {name: PETZ_CASE_SKIN_VALUE_NAME, type: 3, bytes};
+
+    const checkpointRaw = storage.getItem(PETZ_OPTION_CHECKPOINT_KEY);
+    if (checkpointRaw !== null) {
+      const checkpoint = JSON.parse(checkpointRaw);
+      if (checkpoint?.version === 1 && Array.isArray(checkpoint.entries)) {
+        const entries = checkpoint.entries.map(pair => [...pair]);
+        const idx = entries.findIndex(pair => pair[0] === PETZ_OPTION_REGISTRY_KEY);
+        const currentRaw = idx >= 0 ? entries[idx][1] : storage.getItem(PETZ_OPTION_REGISTRY_KEY);
+        const parsed = currentRaw ? JSON.parse(currentRaw) : {version: 1, values: []};
+        const values = Array.isArray(parsed?.values) ? parsed.values.slice() : [];
+        const rowIdx = values.findIndex(v => String(v?.name ?? "").toUpperCase() === PETZ_CASE_SKIN_VALUE_NAME);
+        if (rowIdx >= 0) values[rowIdx] = nextRow;
+        else values.push(nextRow);
+        const updatedRaw = JSON.stringify({version: 1, values});
+        if (idx >= 0) entries[idx][1] = updatedRaw;
+        else entries.push([PETZ_OPTION_REGISTRY_KEY, updatedRaw]);
+        storage.setItem(PETZ_OPTION_CHECKPOINT_KEY, JSON.stringify({version: 1, entries}));
+        return;
+      }
+    }
+    const existingRaw = storage.getItem(PETZ_OPTION_REGISTRY_KEY);
+    const parsed = existingRaw ? JSON.parse(existingRaw) : {version: 1, values: []};
+    const values = Array.isArray(parsed?.values) ? parsed.values.slice() : [];
+    const rowIdx = values.findIndex(v => String(v?.name ?? "").toUpperCase() === PETZ_CASE_SKIN_VALUE_NAME);
+    if (rowIdx >= 0) values[rowIdx] = nextRow;
+    else values.push(nextRow);
+    storage.setItem(PETZ_OPTION_REGISTRY_KEY, JSON.stringify({version: 1, values}));
+  } catch {
+    // Keep session and Babyz storage keys intact if Petz option storage cannot be updated.
+  }
+}
+
 export function readSelectedCaseSkin(storage) {
+  const shared = readPetzRegistrySkinName(storage);
+  if (shared) return shared;
   try {
     return normalizeSelectedCaseSkin(storage?.getItem(BABYZ_PETZ_CASE_SKIN_KEY));
   } catch {
@@ -145,15 +235,28 @@ export function writeSelectedCaseSkin(storage, value) {
   } catch {
     // Session preference still applies in memory.
   }
+  writePetzRegistrySkinName(storage, normalized);
   return normalized;
 }
 
 export function createBabyzCaseButtonColors(storage, apply = () => {}) {
-  return createCaseButtonColors(storage, apply, {
-    key: BABYZ_PETZ_CASE_COLORS_KEY,
-    legacyTextKey: null,
-    legacyBackgroundKey: null,
+  try {
+    if (storage && storage.getItem(PETZ_CASE_COLORS_KEY) === null) {
+      const legacyBabyz = storage.getItem(BABYZ_PETZ_CASE_COLORS_KEY);
+      if (legacyBabyz) storage.setItem(PETZ_CASE_COLORS_KEY, legacyBabyz);
+    }
+  } catch {
+    // Ignore read-only storage during migration check.
+  }
+  const shared = createCaseButtonColors(storage, async colors => {
+    try {
+      storage?.setItem(BABYZ_PETZ_CASE_COLORS_KEY, JSON.stringify(colors));
+    } catch {
+      // Best-effort mirror for Babyz backups.
+    }
+    await apply(colors);
   });
+  return shared;
 }
 
 export async function prepareSkinUpload(fileName, bytes, {load = loadShared} = {}) {
@@ -185,37 +288,179 @@ export async function prepareSkinUpload(fileName, bytes, {load = loadShared} = {
   return {name: leaf, bytes, converted: false};
 }
 
-export function openBabyzCaseSkinStore({indexedDB, keeper = null, load = loadShared, create = true} = {}) {
-  return openBabyzTextureStore({indexedDB, keeper, load, create});
+let sharedSkinKeeper = null;
+
+async function openPetzSharedSkinStore({indexedDB, storage = null, keeper = null, load = loadShared, create = true} = {}) {
+  if (!indexedDB) {
+    if (!create) return null;
+    throw new BabyzFileError("unavailable", "This browser does not allow IndexedDB storage for local files.");
+  }
+  const [{openLocalFilesStoreCore}, {LocalFileError, localFileLimits}, pictureKeep] = await Promise.all([
+    load("browser-local-files-store-core.js"),
+    load("browser-local-files-core.js"),
+    keeper ? Promise.resolve(null) : load("browser-picture-keep.js"),
+  ]);
+  const activeKeeper = keeper ?? (sharedSkinKeeper ??= pictureKeep.browserPictureKeeper());
+  const validate = (folder, name, bytes) => {
+    if (folder !== BABYZ_SKINZ_FOLDER) return true;
+    try {
+      photoName(name);
+      checkSkinBitmap(bytes);
+      return true;
+    } catch (error) {
+      throw new LocalFileError(error?.code ?? "skin-format", error?.message ?? "");
+    }
+  };
+  const kinds = Object.freeze({
+    kept: folder => typeof folder === "string" && folder.length > 0,
+    check: validate,
+    checkStored: validate,
+    checkHead(folder, name, head, size) {
+      if (folder !== BABYZ_SKINZ_FOLDER) return;
+      try {
+        photoName(name);
+      } catch (error) {
+        throw new LocalFileError(error?.code ?? "name", error?.message ?? "");
+      }
+      if (size !== NATIVE_SKIN_BMP_BYTES || head.length < 2 || head[0] !== 0x42 || head[1] !== 0x4d) {
+        throw new LocalFileError("skin-size");
+      }
+    },
+    pictured: (folder, name) => ["skinz", "splash", "palettes", "textures"].includes(folder) && !/\.json$/i.test(String(name ?? "")),
+    sounded: folder => folder === "songz",
+    whole: () => false,
+    folderLimits: folder => folder === BABYZ_SKINZ_FOLDER
+      ? {files: BABYZ_SKIN_LIMIT, totalBytes: BABYZ_SKIN_TOTAL_BYTES}
+      : null,
+  });
+  let core;
+  try {
+    core = await openLocalFilesStoreCore({
+      name: PETZ_LOCAL_FILES_DATABASE,
+      indexedDB,
+      limits: localFileLimits(),
+      keeper: activeKeeper,
+      kinds,
+      create,
+    });
+  } catch (error) {
+    if (!create && error?.code === "store" && error?.detail === "absent") return null;
+    throw error;
+  }
+  const syncActiveCount = async () => {
+    if (!storage) return;
+    try {
+      const rows = await core.list();
+      if (rows.length > 0) storage.setItem(PETZ_LOCAL_FILES_ACTIVE_KEY, String(rows.length));
+      else storage.removeItem?.(PETZ_LOCAL_FILES_ACTIVE_KEY);
+    } catch {
+      // Ignore read-only storage when syncing active count.
+    }
+  };
+  return {
+    ...core,
+    async put(entry) {
+      const kept = await core.put(entry);
+      await syncActiveCount();
+      return kept;
+    },
+    async remove(key, id) {
+      const res = await core.remove(key, id);
+      await syncActiveCount();
+      return res;
+    },
+    async restoreFiles(entries) {
+      const res = await core.restoreFiles(entries);
+      await syncActiveCount();
+      return res;
+    },
+  };
 }
 
-export function babyzCaseSkinStore({indexedDB, keeper = null, load = loadShared} = {}) {
+export function openBabyzCaseSkinStore({indexedDB, storage = null, keeper = null, load = loadShared, create = true} = {}) {
+  return openPetzSharedSkinStore({indexedDB, storage, keeper, load, create});
+}
+
+export function babyzCaseSkinStore({indexedDB, storage = null, keeper = null, load = loadShared} = {}) {
   return {
-    open: ({create = false} = {}) => openBabyzCaseSkinStore({indexedDB, keeper, load, create}),
+    open: ({create = false} = {}) => openBabyzCaseSkinStore({indexedDB, storage, keeper, load, create}),
     async listSkins() {
-      const store = await openBabyzCaseSkinStore({indexedDB, keeper, load, create: false});
-      if (!store) return [];
+      const [sharedStore, legacyStore] = await Promise.all([
+        openPetzSharedSkinStore({indexedDB, storage, keeper, load, create: false}).catch(() => null),
+        openBabyzTextureStore({indexedDB, keeper, load, create: false}).catch(() => null),
+      ]);
       try {
-        return (await store.list()).filter(row => row.folder === BABYZ_SKINZ_FOLDER);
+        const byKey = new Map();
+        if (legacyStore) {
+          for (const row of await legacyStore.list()) {
+            if (row.folder === BABYZ_SKINZ_FOLDER) byKey.set(row.key, row);
+          }
+        }
+        if (sharedStore) {
+          for (const row of await sharedStore.list()) {
+            if (row.folder === BABYZ_SKINZ_FOLDER) byKey.set(row.key, row);
+          }
+        }
+        return [...byKey.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
       } finally {
-        store.close();
+        sharedStore?.close();
+        legacyStore?.close();
       }
     },
     async readSkin(nameOrKey) {
-      const store = await openBabyzCaseSkinStore({indexedDB, keeper, load, create: false});
-      if (!store) return null;
-      try {
-        const raw = String(nameOrKey ?? "").toLowerCase().replace(/^custom:/, "");
-        const key = raw.startsWith(BABYZ_SKINZ_FOLDER + "\\") ? raw : BABYZ_SKINZ_FOLDER + "\\" + raw;
-        return await store.read(key);
-      } finally {
-        store.close();
+      const raw = String(nameOrKey ?? "").toLowerCase().replace(/^custom:/, "");
+      const key = raw.startsWith(BABYZ_SKINZ_FOLDER + "\\") ? raw : BABYZ_SKINZ_FOLDER + "\\" + raw;
+      const sharedStore = await openPetzSharedSkinStore({indexedDB, storage, keeper, load, create: false}).catch(() => null);
+      if (sharedStore) {
+        try {
+          const found = await sharedStore.read(key);
+          if (found) return found;
+        } finally {
+          sharedStore.close();
+        }
       }
+      const legacyStore = await openBabyzTextureStore({indexedDB, keeper, load, create: false}).catch(() => null);
+      if (!legacyStore) return null;
+      try {
+        return await legacyStore.read(key);
+      } finally {
+        legacyStore.close();
+      }
+    },
+    async removeSkin(key, id) {
+      let removed = false;
+      const sharedStore = await openPetzSharedSkinStore({indexedDB, storage, keeper, load, create: false}).catch(() => null);
+      if (sharedStore) {
+        try {
+          const rows = await sharedStore.list();
+          const match = rows.find(r => r.key === key);
+          if (match) {
+            await sharedStore.remove(key, match.id);
+            removed = true;
+          }
+        } finally {
+          sharedStore.close();
+        }
+      }
+      const legacyStore = await openBabyzTextureStore({indexedDB, keeper, load, create: false}).catch(() => null);
+      if (legacyStore) {
+        try {
+          const rows = await legacyStore.list();
+          const match = rows.find(r => r.key === key);
+          if (match) {
+            await legacyStore.remove(key, id ?? match.id);
+            removed = true;
+          }
+        } finally {
+          legacyStore.close();
+        }
+      }
+      return removed;
     },
     async putSkin({name, bytes, replace = false, time = Math.trunc(Date.now() / 1000)}) {
       photoName(name);
       checkSkinBitmap(bytes);
-      const store = await openBabyzCaseSkinStore({indexedDB, keeper, load, create: true});
+      const store = await openBabyzCaseSkinStore({indexedDB, storage, keeper, load, create: true});
       try {
         return await store.put({
           folder: BABYZ_SKINZ_FOLDER,

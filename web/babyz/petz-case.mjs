@@ -27,7 +27,6 @@ import {
   scaleMenuImageBlackOnWhite,
   speciesMask16ToImage,
 } from "../shared/browser-case-colors.js";
-import {openCaseTextColorPicker} from "../shared/browser-case-color-picker.js";
 import {createBrowserI18n} from "../shared/browser-i18n.js";
 import {createPetzCaseFramework} from "../shared/browser-petz-case-bridge.js";
 import {
@@ -37,13 +36,11 @@ import {
   BABYZ_PETZ_CASE_LOCKS_KEY,
   BABYZ_PETZ_CASE_STATE_KEY,
   BABYZ_PETZ_DOOR_LOCKED_KEY,
-  BUNDLED_CASE_SKINS,
   babyzCaseSkinStore,
   createBabyzCaseButtonColors,
   makeBottomUpSkinBmpBuffer,
   normalizeSelectedCaseSkin,
   readSelectedCaseSkin,
-  writeSelectedCaseSkin,
 } from "./case-skins.mjs";
 import {createBabyzCasePopups} from "./petz-case-popup.mjs";
 
@@ -334,7 +331,7 @@ export function bindPetzCase(doc, {
   const catalogByKind = new Map(catalog.map(item => [item.kind, item]));
   const badgePalette = bundle.badgePalette ?? {};
   const i18n = createBrowserI18n();
-  const skinStore = activeIndexedDB ? babyzCaseSkinStore({indexedDB: activeIndexedDB}) : null;
+  const skinStore = activeIndexedDB ? babyzCaseSkinStore({indexedDB: activeIndexedDB, storage: activeStorage}) : null;
 
   // Image loader cache for bundled skin PNGs, CASEDOOR frames, menu icons, and toy #chest-picture-<kind> frames.
   const imageCache = new Map();
@@ -2217,31 +2214,10 @@ export function bindPetzCase(doc, {
   // General Options (#house-options) & Tools > Toy Case (#house-toy-case) wiring.
   const optionsBlock = doc.getElementById("babyz-petz-case-options");
   const enabledCheckbox = doc.getElementById("babyz-petz-case-enabled");
-  const skinSelect = doc.getElementById("babyz-petz-case-skin");
-  const colorsButton = doc.getElementById("babyz-petz-case-colors");
   const doorLockedCheckbox = doc.getElementById("babyz-petz-door-locked");
   const chestChoice = doc.getElementById("babyz-chest-choice");
   const optionsForm = doc.getElementById("house-options-form");
   const optionsChestHolder = doc.getElementById("house-options-chest");
-
-  async function refreshSkinSelectOptions(selectedValue = currentSkinId) {
-    if (!skinSelect) return;
-    const customRows = skinStore ? await skinStore.listSkins().catch(() => []) : [];
-    const options = [
-      ...BUNDLED_CASE_SKINS.map(skin => ({value: skin.id, label: skin.label})),
-      ...customRows.map(row => ({value: "custom:" + row.name.toLowerCase(), label: row.name.replace(/\.bmp$/i, "")})),
-    ];
-    while (skinSelect.firstChild) skinSelect.firstChild.remove();
-    for (const opt of options) {
-      const node = doc.createElement("option");
-      node.value = opt.value;
-      node.textContent = opt.label;
-      skinSelect.append(node);
-    }
-    const normalized = normalizeSelectedCaseSkin(selectedValue);
-    const match = options.find(opt => opt.value.toLowerCase() === normalized.toLowerCase());
-    skinSelect.value = match ? match.value : "Default";
-  }
 
   function syncGeneralOptionsDraftUi() {
     if (!enabledCheckbox) return;
@@ -2254,15 +2230,13 @@ export function bindPetzCase(doc, {
         preview.hidden = draftEnabled || preview.dataset.chestPreview !== chestChoice.value;
       }
     }
-    if (skinSelect) skinSelect.disabled = !draftEnabled;
-    if (colorsButton) colorsButton.disabled = !draftEnabled;
     if (doorLockedCheckbox) doorLockedCheckbox.disabled = !draftEnabled;
   }
 
   function syncGeneralOptionsControls() {
     if (enabledCheckbox) enabledCheckbox.checked = enabled;
     if (doorLockedCheckbox) doorLockedCheckbox.checked = doorLocked;
-    void refreshSkinSelectOptions(currentSkinId).then(syncGeneralOptionsDraftUi);
+    syncGeneralOptionsDraftUi();
   }
 
   if (optionsBlock && optionsChestHolder) {
@@ -2271,22 +2245,39 @@ export function bindPetzCase(doc, {
   }
 
   if (enabledCheckbox && optionsForm) {
-    enabledCheckbox.addEventListener("change", syncGeneralOptionsDraftUi);
-    colorsButton?.addEventListener("click", () => {
-      openCaseTextColorPicker(colorsButton, buttonColorSetting, i18n.t, null);
+    let openingCase = {enabled, doorLocked, chestName: chestChoice?.value ?? null};
+    enabledCheckbox.addEventListener("change", () => {
+      const wantEnabled = Boolean(enabledCheckbox.checked);
+      if (wantEnabled && !enabled) {
+        activatePetzCase(false);
+      } else if (!wantEnabled && enabled) {
+        deactivatePetzCase(chestChoice?.value ?? null);
+      }
+      syncGeneralOptionsDraftUi();
     });
-    optionsForm.addEventListener("babyz-options-open", syncGeneralOptionsControls);
+    doorLockedCheckbox?.addEventListener("change", () => {
+      setDoorLocked(Boolean(doorLockedCheckbox.checked), enabled);
+    });
+    optionsForm.addEventListener("babyz-options-open", () => {
+      openingCase = {
+        enabled,
+        doorLocked,
+        chestName: chestChoice?.value ?? null,
+      };
+      syncGeneralOptionsControls();
+    });
+    optionsForm.addEventListener("babyz-options-cancel", () => {
+      if (openingCase.enabled && !enabled) {
+        activatePetzCase(false);
+      } else if (!openingCase.enabled && enabled) {
+        deactivatePetzCase(openingCase.chestName);
+      }
+      setDoorLocked(openingCase.doorLocked, enabled);
+      syncGeneralOptionsControls();
+    });
     optionsForm.addEventListener("submit", () => {
       const wantEnabled = Boolean(enabledCheckbox.checked);
-      const wantSkin = skinSelect ? writeSelectedCaseSkin(activeStorage, skinSelect.value) : currentSkinId;
       const wantDoorLocked = Boolean(doorLockedCheckbox?.checked);
-
-      if (wantSkin !== currentSkinId) {
-        currentSkinId = wantSkin;
-        if (wantEnabled || caseAssetsRequested) {
-          void applySelectedSkin(wantSkin);
-        }
-      }
       if (wantEnabled && !enabled) {
         activatePetzCase(false);
       } else if (!wantEnabled && enabled) {
@@ -2296,23 +2287,31 @@ export function bindPetzCase(doc, {
     });
   }
 
-  // Listen for File Manager skin selection / upload / deletion events.
-  doc.addEventListener("babyz-case-skin-changed", () => {
+  // Listen for File Manager skin selection / upload / deletion events (and cross-tab Petz Reframed changes).
+  const refreshSkinFromStorage = () => {
     const next = readSelectedCaseSkin(activeStorage);
     parsedSkins.delete(next);
     currentSkinId = next;
     if (enabled || caseAssetsRequested) {
       void applySelectedSkin(next);
     }
-    if (optionsForm?.closest?.("dialog")?.open) {
-      void refreshSkinSelectOptions(next);
-    }
-  });
-  doc.addEventListener("babyz-case-colors-changed", () => {
+  };
+  const refreshColorsFromStorage = () => {
     const reloaded = createBabyzCaseButtonColors(activeStorage);
     colorOverrides = caseButtonOverrides(reloaded.value);
     updateSearchTheme();
     paintCase();
+  };
+  doc.addEventListener("babyz-case-skin-changed", refreshSkinFromStorage);
+  doc.addEventListener("babyz-case-colors-changed", refreshColorsFromStorage);
+  doc.defaultView?.addEventListener?.("storage", event => {
+    const key = event?.key;
+    if (key === null || key === "petz.case.buttonColors" || key === "babyz:petz-case-button-colors") {
+      refreshColorsFromStorage();
+    }
+    if (key === null || key?.startsWith?.("petz-native.application.v1") || key === "babyz:petz-case-skin") {
+      refreshSkinFromStorage();
+    }
   });
 
   // Tools > Toy Case (#house-toy-case) dialog.
@@ -2427,12 +2426,6 @@ export function bindPetzCase(doc, {
   // Initial startup activation: keep disabled-mode startup zero-cost (no 800x600 skin parse or IDB open).
   if (enabledCheckbox) enabledCheckbox.checked = enabled;
   if (doorLockedCheckbox) doorLockedCheckbox.checked = doorLocked;
-  if (skinSelect) {
-    const match = Array.from(skinSelect.options ?? []).find(
-      opt => opt.value.toLowerCase() === currentSkinId.toLowerCase(),
-    );
-    if (match) skinSelect.value = match.value;
-  }
   syncGeneralOptionsDraftUi();
   if (enabled) {
     activatePetzCase(true);

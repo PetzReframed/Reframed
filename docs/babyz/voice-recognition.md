@@ -177,7 +177,7 @@ The [voice controls](../../web/babyz/voice.mjs) and microphone use the same reac
 
 ### Speaking to one baby
 
-To call a baby without a microphone, open **Tools > Speak to Baby...** and press **Call** beside the baby's name. Each baby in the room has a button. During a [toy lesson](#teaching-with-a-toy), calling the learner can keep the conversation going. Calling another baby can end the lesson. The next word goes to the baby you called. Use **Say to** instead to change listeners quietly.
+With the microphone on, say a baby's name to address that baby or say the name and a word together. On standalone single-room pages prepared with `--voice`, each baby in the room also has a **Call** button beside **Say to**. During a [toy lesson](#teaching-with-a-toy), calling the learner can keep the conversation going, while calling another baby can end the lesson and direct the next word to the baby you called.
 
 In [Play Together](storage.md#play-together), **Say to** starts at **All babies**. Choose a name to direct recognized words, **Yes**, **No**, **Shh**, **Say** and **Teach with toy** to that baby. For a lesson with one baby, choose that baby before giving the first reply. With **All babies** selected, the group can hear that reply. The first learner to use it becomes the selection for later words. A choice you make while the reply is waiting takes precedence. The choice follows the baby across rooms. If you leave that baby in a crib, its name becomes unavailable until you return and the choice resets to **All babies**.
 
@@ -208,7 +208,7 @@ When the baby stops to [talk about a toy](autonomous-play.md#talking-about-a-toy
 
 ### Listening and repeating words
 
-Open **Tools > Speak to Baby...** and choose a **Word to say**. The note below the buttons shows how familiar the word is. Choose **All babies** to compare playmates or select one baby to see just their progress. You can check words without turning on the microphone or starting a lesson.
+On standalone single-room pages prepared with `--voice` (and in the house's internal speech state), choosing a **Word to say** shows how familiar the word is below the controls. Choose **All babies** to compare playmates or select one baby to see just their progress without starting a lesson. In the house, **Help > Babyz Help...** shows each baby's progress card with learned and practiced words alongside **Options > Voice Commands...**.
 
 If a baby prefers another word for the same thing, try that word or keep practicing the one you picked. If a sound is missing, show the baby the [matching object](#learning-an-objects-name). Picture book prompts without a pronunciation point you to the book.
 

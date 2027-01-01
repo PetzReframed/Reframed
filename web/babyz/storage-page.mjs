@@ -1304,7 +1304,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const photos = indexedDB ? photoReader : null;
   const textureReader = storage && hosted ? babyzTextureStore({indexedDB, load: loadShared}) : null;
   const textures = indexedDB ? textureReader : null;
-  const skinReader = storage && hosted ? babyzCaseSkinStore({indexedDB, load: loadShared}) : null;
+  const skinReader = storage && hosted ? babyzCaseSkinStore({indexedDB, storage, load: loadShared}) : null;
   const skins = indexedDB ? skinReader : null;
   let refreshRosterPreview = null;
   async function syncHouseTextures() {
@@ -1464,28 +1464,46 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const importButton = doc.getElementById("babyz-stock-import");
   const importFile = doc.getElementById("babyz-stock-file");
   const editing = doc.getElementById("babyz-stock-editing");
+  const renameDialog = doc.getElementById("house-rename-dialog");
+  const renameOpen = doc.getElementById("house-rename-baby-open");
+  const canLiveSwitch = Boolean(doc.getElementById("babyz-house") && doc.querySelector?.("section.house-room"));
   let editorBusy = false, renameId;
   function updateEditor() {
     // The portrait follows the list. These fields still belong to the active baby's draft.
     const preview = (kept && list.value !== baby.id) || (emptyHouse && Boolean(list.options.length));
+    const activeSubmit = naming.querySelector("button[type=submit]");
+    const otherSubmit = renameForm?.querySelector("button[type=submit]");
     if (renameForm) {
       renameForm.hidden = !preview;
-      newName.disabled = renameForm.querySelector("button[type=submit]").disabled = editorBusy || !preview;
+      newName.disabled = otherSubmit.disabled = editorBusy || !preview;
       if (preview && renameId !== list.value) newName.value = choiceOf(list)?.textContent ?? "";
       renameId = preview ? list.value : null;
     }
-    nameInput.disabled = appearanceInput.disabled = naming.querySelector("button[type=submit]").disabled =
+    if (renameDialog) {
+      naming.hidden = preview;
+      activeSubmit?.classList?.toggle?.("nd-default", !preview);
+      otherSubmit?.classList?.toggle?.("nd-default", preview);
+    }
+    nameInput.disabled = appearanceInput.disabled = activeSubmit.disabled =
       add.disabled = editorBusy || !kept || preview;
     if (editing) {
-      editing.textContent = emptyHouse
-        ? (emptyBecauseGrandma
-            ? "All Babyz are visiting Grandma's House."
-            : "No Babyz are in the house yet. Choose Create a Baby or Import Baby to add one.")
-        : !kept
-          ? ""
-          : preview
-            ? "Switch Baby to change appearance. The fields below are for " + adoptionName + "."
-            : "Editing " + adoptionName + ".";
+      if (renameDialog) {
+        editing.textContent = emptyHouse
+          ? (emptyBecauseGrandma
+              ? "All Babyz are visiting Grandma's House."
+              : "No Babyz are in the house yet.")
+          : "";
+      } else {
+        editing.textContent = emptyHouse
+          ? (emptyBecauseGrandma
+              ? "All Babyz are visiting Grandma's House."
+              : "No Babyz are in the house yet. Choose Create a Baby or Import Baby to add one.")
+          : !kept
+            ? ""
+            : preview
+              ? "Switch Baby to change appearance. The fields below are for " + adoptionName + "."
+              : "Editing " + adoptionName + ".";
+      }
     }
   }
   let activeTransfer = false;
@@ -1520,7 +1538,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (adoptButton) adoptButton.disabled = houseDisabled;
       if (codeControls) codeControls.disabled = houseDisabled || !catalog;
       if (importButton) importButton.disabled = houseDisabled;
-      list.disabled = switchBaby.disabled = (recovery || emptyHouse) ? value || !list.options.length : disabled || list.options.length < 2;
+      if (renameOpen) renameOpen.disabled = houseDisabled || !list.options.length;
+      list.disabled = switchBaby.disabled = (recovery || emptyHouse) ? value || !list.options.length : disabled || (renameDialog ? !list.options.length : list.options.length < 2);
       home.disabled = houseDisabled || !home.options.length;
       updateSend();
       away.disabled = bring.disabled = (recovery ? value : houseDisabled) || !away.options.length;
@@ -1540,7 +1559,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         select.append(option);
       }
     }
-    const menu = doc.getElementById("house-babies"), portrait = doc.getElementById("babyz-stock-portrait");
+    const menu = renameDialog ?? doc.getElementById("house-babies"), portrait = doc.getElementById("babyz-stock-portrait");
     const panelOpen = node => Boolean(node && (node.open || node.matches?.(":popover-open")));
     const closePanel = node => {
       if (!node) return;
@@ -1802,7 +1821,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (atHome) atHome.textContent = name;
         playmates?.rename?.(name, id);
         updateEditor();
+        syncQuickBabiesMenu(houseBabies(storage, first));
         show(record.name + " is now called " + name + ".");
+        if (renameDialog) closePanel(renameDialog);
       } catch (error) {
         if (editing) editing.textContent = error.message;
         show(error.message);
@@ -1819,7 +1840,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // There was no active visit to continue or to include in the new group.
       reload();
     }
-    function playWith(id, additions = [], {returning = false, departing = null, guests = [], liveSwitch = false} = {}) {
+    function playWith(id, additions = [], {returning = false, departing = null, guests = [], liveSwitch = canLiveSwitch} = {}) {
       if (returning) {
         // The return dialog counts the babies in the house, including any in a crib (0x517e14).
         guests = playing();
@@ -1836,9 +1857,22 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         ? playmates.prepareDeparture(departing)
         : playmates?.stop(departing);
       busy(true);
+      const closeHouseholdDialogs = () => {
+        closePanel(menu);
+        closePanel(doc.getElementById("house-adopt"));
+        closePanel(doc.getElementById("babyz-certificate"));
+        closePanel(doc.getElementById("house-grandma-dialog"));
+        closePanel(doc.getElementById("house-playmates-dialog"));
+        closePanel(doc.getElementById("house-code-dialog"));
+        services.localFiles?.close?.();
+      };
       const complete = () => {
-        if (liveSwitch) switchHouseholdInPlace(id, handoff);
-        else continueHouse(id);
+        if (liveSwitch) {
+          closeHouseholdDialogs();
+          switchHouseholdInPlace(id, handoff);
+        } else {
+          continueHouse(id);
+        }
       };
       // Save first so a closed tab or an interrupted pickup cannot lose the visit.
       if (departing) {
@@ -1854,8 +1888,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           if (actor.dispatchEvent(event) !== false) remaining--;
         }
         if (remaining > 0) {
-          closePanel(menu);
-          closePanel(doc.getElementById("house-grandma-dialog"));
+          closeHouseholdDialogs();
           return;
         }
       }
@@ -2406,9 +2439,17 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (appearance !== selected) {
           // All seven rooms share one live model, including its collision and clothing geometry.
           appearance = selected;
-          playmates?.stop();
-          continueHouse(baby.id);
-        } else show(keptLine());
+          if (canLiveSwitch) {
+            closePanel(menu);
+            switchHouseholdInPlace(baby.id, captureVisitHandoff());
+          } else {
+            playmates?.stop();
+            continueHouse(baby.id);
+          }
+        } else {
+          show(keptLine());
+          if (renameDialog) closePanel(renameDialog);
+        }
       } catch (error) {
         // A failed rename must not discard a meal that Back Up can still retry.
         pending.set(recordKey, imported ? babyRecord({room, save: baby.save}) : adoptionRecord(adoptionName));
@@ -2423,7 +2464,18 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   if (naming && kept) {
     const selected = active || houseBaby(storage, first);
     if (selected) playmates = bindPlaymates(doc, {
-      storage, getSession, first, active: selected, reload: () => continueHouse(baby.id), show, flushProgress,
+      storage,
+      getSession,
+      first,
+      active: selected,
+      reload: canLiveSwitch
+        ? () => {
+            closePanel(doc.getElementById("house-playmates-dialog"));
+            switchHouseholdInPlace(baby.id, captureVisitHandoff());
+          }
+        : () => continueHouse(baby.id),
+      show,
+      flushProgress,
       bind(actor, id) {
         if (!id || id === baby.id || houseBaby(storage, first)?.id !== baby.id) return null;
         const panel = actor.getElementById("babyz-storage");
@@ -2594,7 +2646,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         play: (...args) => services.delegates.houseFiles.play(...args),
         read: (...args) => services.delegates.houseFiles.read(...args),
       } : undefined;
-      bindFiles(doc, {
+      services.localFiles = bindFiles(doc, {
         storage,
         indexedDB,
         say: show,

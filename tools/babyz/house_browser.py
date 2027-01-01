@@ -167,7 +167,8 @@ body[data-babyz-phone-side=true] #babyz-touch-bar { border-top:0; border-left:1p
 .nd-window .house-dialog-footer form { display:contents }
 .nd-window .house-inline-action { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin:4px 0 2px }
 .nd-window .house-button-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
-dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-action, #babyz-stock-rename, #babyz-say) :is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }
+dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-action, #babyz-stock-rename, .classic-tabs, .babyz-creator-name-row, .babyz-creator-code-row) :is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }
+.nd-window input[type=number].nd-edit { height:21px }
 .nd-window fieldset + fieldset { margin-top:8px }
 .house-options-columns { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; align-items:start }
 .house-options-column > fieldset[hidden] { display:none }
@@ -186,66 +187,72 @@ dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-acti
 .nd-window .house-cleanup-checks { display:flex; flex-direction:column; gap:2px; margin:0 0 8px 44px }
 .nd-window .house-cleanup-checks .house-check { margin:2px 0 }
 .nd-window .house-portrait-box { display:flex; justify-content:center; margin:0 0 8px }
-#house-adopt-portrait:not([hidden]) { display:block; max-width:100%; height:auto; background:#f8f4ea; cursor:ew-resize;
+#house-adopt-portrait:not([hidden]) { display:block; width:220px; max-width:100%; height:auto; background:#f8f4ea; cursor:ew-resize;
   touch-action:none; box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8; padding:2px }
-.classic-tabs { display:flex; flex-wrap:wrap; gap:2px; margin:0 0 -1px; position:relative; z-index:1 }
-.classic-tab-btn { padding:3px 9px; font:inherit; background:#c8c4bc; color:#000; border:0; border-radius:2px 2px 0 0; cursor:pointer;
-  box-shadow:inset 1px 1px #fff, inset -1px 0 #404040, inset -2px 0 #808080 }
-.classic-tab-btn[hidden] { display:none }
-.classic-tab-btn.is-active { background:#d4d0c8; font-weight:700; padding-bottom:4px;
-  box-shadow:inset 1px 1px #fff, inset -1px 0 #404040, inset -2px 0 #808080 }
-.classic-tab-body:not([hidden]) { padding:8px; background:#d4d0c8;
-  box-shadow:inset 1px 1px #fff, inset -1px -1px #404040, inset 2px 2px #dfdfdf, inset -2px -2px #808080 }
-.babyz-creator-studio { display:grid; grid-template-columns:232px minmax(0, 1fr); gap:10px; align-items:start }
-.babyz-creator-preview-col { display:flex; flex-direction:column; gap:6px }
+.classic-tabs { display:flex; flex-wrap:wrap; gap:3px; margin:0 }
+dialog.nd-window[data-classic-flow] .classic-tabs :is(.nd-push, .nd-push:hover:not(:disabled)) {
+  height:23px; min-width:66px; padding:0 9px; margin:0 }
+dialog.nd-window[data-classic-flow] .classic-tabs .nd-push[hidden] { display:none }
+dialog.nd-window[data-classic-flow] .classic-tabs .nd-push[aria-selected=true] {
+  font-weight:700; background:#dfdcd5;
+  box-shadow:inset 1px 1px #404040, inset -1px -1px #fff, inset 2px 2px #808080, inset -2px -2px #d4d0c8 }
+.classic-tab-body:not([hidden]) { margin-top:6px; padding:0 }
+.babyz-creator-studio { display:grid; grid-template-columns:224px minmax(0, 1fr); gap:10px; align-items:start }
+.babyz-creator-preview-col { display:flex; flex-direction:column; gap:6px; min-width:0 }
 .babyz-creator-stage { margin:0 }
-.babyz-creator-turn-bar { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:4px; align-items:center }
-.babyz-creator-turn-bar input[type=range] { width:100%; margin:0 }
-.babyz-creator-stage-selects .house-field { grid-template-columns:56px minmax(0,1fr); margin:3px 0 }
-.babyz-creator-quick-row { display:grid; grid-template-columns:1fr 1fr; gap:5px }
-.babyz-creator-tabbar-wrap { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:4px }
-.babyz-creator-adv-check { margin:0 2px 4px !important; font-weight:700 }
-.babyz-creator-controls-col .classic-tab-body:not([hidden]) { max-height:min(380px, 56dvh); overflow-y:auto }
+.babyz-creator-turn-bar { display:grid; grid-template-columns:23px minmax(0,1fr) 23px 23px; gap:4px; align-items:center }
+.babyz-creator-turn-bar input[type=range] { width:100%; min-width:0; margin:0 }
+dialog#house-adopt.nd-window[data-classic-flow] .babyz-creator-turn-bar :is(.nd-push, .nd-push:hover:not(:disabled)) {
+  width:23px; min-width:23px; height:21px; padding:0; margin:0; font-size:10px; line-height:21px }
+.babyz-creator-stage-selects .house-field { grid-template-columns:58px minmax(0,1fr); margin:3px 0 }
+.babyz-creator-quick-row { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+dialog#house-adopt.nd-window[data-classic-flow] .babyz-creator-quick-row :is(.nd-push, .nd-push:hover:not(:disabled)) {
+  width:100%; min-width:0; margin:0; padding:0 6px }
+dialog#house-adopt.nd-window[data-classic-flow] :is(.babyz-creator-name-row, .babyz-creator-code-row) :is(.nd-push, .nd-push:hover:not(:disabled)) {
+  height:21px; min-width:66px; padding:0 8px; margin:0 }
+dialog#house-adopt.nd-window[data-classic-flow] [data-milestone-preset]:is(.nd-push, .nd-push:hover:not(:disabled)) {
+  min-width:0; padding:0 8px; margin:0 }
+.babyz-creator-controls-col { min-width:0 }
+.babyz-creator-tabbar-wrap { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px }
+.babyz-creator-adv-check { margin:0 2px !important; font-weight:700 }
+.babyz-creator-controls-col .classic-tab-body:not([hidden]) { max-height:min(384px, 56dvh); overflow-y:auto; padding:0 4px 2px 0 }
 .babyz-creator-name-row, .babyz-creator-code-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:center; margin:4px 0 }
 .babyz-creator-name-row .house-field, .babyz-creator-code-row .house-field { margin:0 }
-.creator-slider-row { display:grid; grid-template-columns:76px minmax(80px,1fr) 40px; gap:6px; align-items:center; margin:4px 0 }
-.creator-slider-row input[type=range] { width:100%; margin:0 }
+.creator-slider-row { display:grid; grid-template-columns:78px minmax(80px,1fr) 40px; gap:6px; align-items:center; margin:4px 0 }
+.creator-slider-row input[type=range] { width:100%; min-width:0; margin:0 }
 .creator-slider-row > span:last-child { text-align:right; font-variant-numeric:tabular-nums }
-.creator-sub-label { margin:6px 0 3px; font-weight:700; color:#202020 }
-.creator-swatch-grid { display:flex; flex-wrap:wrap; gap:4px; margin:3px 0 5px }
-.creator-swatch { width:22px; height:20px; padding:0; border:0; background:var(--swatch-color, #d4d0c8); cursor:pointer;
+.creator-sub-label { margin:6px 0 3px; font-weight:700; color:#000 }
+.creator-swatch-grid { display:flex; flex-wrap:wrap; gap:4px; padding:1px; margin:3px 0 5px }
+.creator-swatch { box-sizing:border-box; width:22px; height:20px; padding:0; border:0; border-radius:0;
+  background:var(--swatch-color, #d4d0c8); cursor:default; outline:none;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
-.creator-swatch[data-swatch-auto=true] { width:auto; padding:0 5px; font:10px Tahoma,sans-serif; color:#000; background:#ece9e2 }
-.creator-swatch[aria-pressed=true] { outline:2px solid #0a246a; outline-offset:1px }
+.creator-swatch[data-swatch-auto=true] { width:auto; min-width:40px; padding:0 7px; font:inherit; color:#000; background:#d4d0c8;
+  box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #d4d0c8 }
+.creator-swatch:not([data-swatch-auto=true])[aria-pressed=true] {
+  box-shadow:0 0 0 1px #000, inset 0 0 0 1px #fff, inset 0 0 0 2px #000 }
+.creator-swatch[data-swatch-auto=true][aria-pressed=true] {
+  font-weight:700; background:#dfdcd5;
+  box-shadow:inset 1px 1px #404040, inset -1px -1px #fff, inset 2px 2px #808080, inset -2px -2px #d4d0c8 }
+.creator-swatch:focus-visible { outline:1px dotted #000; outline-offset:1px }
 .creator-palette-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; margin-top:6px }
 .creator-palette-grid label { display:grid; grid-template-columns:auto minmax(0,1fr) 16px; gap:4px; align-items:center }
 .creator-palette-grid input { width:100%; min-width:0 }
-.creator-palette-grid i { display:block; width:16px; height:16px; box-shadow:inset 1px 1px #404040, inset -1px -1px #fff }
+.creator-palette-grid i { display:block; width:16px; height:16px; box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
 #house-adopt-error:not(:empty) { display:block; margin-top:6px; color:#8b0000; font-weight:700 }
 @media (max-width:640px) {
   .babyz-creator-studio { grid-template-columns:minmax(0,1fr) }
   .babyz-creator-controls-col .classic-tab-body:not([hidden]) { max-height:42dvh }
 }
-#babyz-stock-choice { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 8px; align-items:center }
-#babyz-stock-portrait { grid-row:1/3; width:min(96px, 28vw); height:auto; background:#fff; padding:2px;
+#babyz-stock-choice { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 8px; align-items:center; margin-bottom:6px }
+#babyz-stock-portrait:not([hidden]) { width:min(96px, 28vw); height:auto; background:#fff; padding:2px;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
-#babyz-stock-choice .house-field, #babyz-stock-switch { grid-column:2; margin:0 }
-#babyz-stock-choice .house-field { grid-template-columns:auto minmax(0,1fr) }
-#babyz-stock-switch { justify-self:end; margin:0 }
-#babyz-stock-rename:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; margin-top:6px }
-#babyz-stock-rename .house-field { grid-template-columns:auto minmax(0,1fr); margin:0 }
-#babyz-stock-editing:not(:empty), #babyz-code-info:not(:empty) { display:block; margin:0 0 6px; color:#404040 }
+#babyz-stock-choice .house-field { grid-template-columns:46px minmax(0,1fr); margin:0 }
+#babyz-stock-editing:not(:empty), #babyz-code-info:not(:empty) { display:block; margin:4px 0 6px; color:#404040 }
 #house-options-camera label:not([hidden]) { display:flex; align-items:center; gap:5px; margin:5px 0 }
 #house-options-chest p { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0 }
 #house-options-chest img { max-width:45%; height:auto; background:#fff; padding:2px;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
 #babyz-playmates-list label { display:flex; align-items:center; gap:6px; margin:4px 0 }
-#house-speech p { margin:0 0 6px }
-#house-speech #babyz-say:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:0 0 8px }
-#house-speech #babyz-say-word { flex:1 1 180px; min-width:0 }
-#babyz-say-calls:not([hidden]) { display:flex; flex-wrap:wrap; gap:5px; flex-basis:100% }
-#babyz-say-progress:not(:empty), #babyz-lesson:not(:empty), #babyz-voice-heard:not(:empty) {
-  display:block; flex-basis:100%; white-space:pre-line; overflow-wrap:anywhere }
 #babyz-progress details { margin:0 0 6px; padding:4px 6px; background:#fff;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
 #babyz-progress summary { cursor:pointer; font-weight:700; padding:2px 0; overflow-wrap:anywhere }
@@ -416,7 +423,7 @@ def banner_tips(library: PeFile) -> list[dict]:
                  34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 46}
     requires = {6: "house-adopt-button", 9: "babyz-mic-button", 11: "babyz-mic-button"}
     for row in (12, 13, 14, 17, 18, 23, 26, 32, 42):
-        requires[row] = "babyz-say-word"
+        requires[row] = "babyz-mic-button"
     for row in (19, 21, 38, 41):
         requires[row] = "house-camera-button"
     tips = []
@@ -796,17 +803,14 @@ Loose toys and clothing will be put away.</p></div>
     babies_menu = ("""<div popover id="house-babies-menu" class="house-menu" role="menu" aria-label="Babyz">
 <hr id="house-babies-quick-sep" class="house-menu-sep" hidden>
 <button type="button" id="house-adopt-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-adopt" disabled>Create a Baby...</button>
-<button type="button" id="house-manage-babies-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-babies">Babyz Manager...</button>
+<button type="button" id="house-playmates-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-playmates-dialog" disabled>Play Together...</button>
+<button type="button" id="house-grandma-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-grandma-dialog">Grandma's House...</button>
+<button type="button" id="house-rename-baby-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-rename-dialog" disabled>Rename Baby...</button>
 </div>""" if stock_house else "")
-    speech = (f'<dialog id="house-speech" class="house-panel" aria-labelledby="house-speech-title">'
-              f'<h2 id="house-speech-title">Speak to Baby</h2>{VOICE_LINE}'
-              '<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>'
-              if voice else "")
+    voice_state = VOICE_LINE if voice else ""
     tools_rows = []
     if petz_case:
         tools_rows.append('<button type="button" id="house-toy-case-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-toy-case">Toy Case...</button>')
-    if voice:
-        tools_rows.append('<button type="button" id="house-speech-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-speech">Speak to Baby...</button>')
     tools = '<button type="button" popovertarget="house-tools-menu">Tools</button>' if tools_rows else ""
     tools_menu = (f'<div popover id="house-tools-menu" class="house-menu" role="menu" aria-label="Tools">\n'
                   + "\n".join(tools_rows) + "\n</div>" if tools_rows else "")
@@ -845,11 +849,11 @@ Loose toys and clothing will be put away.</p></div>
 <button type="button" id="house-licence-open" role="menuitem" hidden>Licence...</button>
 <button type="button" id="house-help-guide" role="menuitem">Babyz Guide</button>
 </div>
-{speech}{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
+{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
 {rooms_html}
 {named}<output id="house-cleanup-status" class="house-sr-only" aria-live="polite"></output>
 {storage}{book_artwork(game_dir)}{photo_palette(colors)}
-{help_panels}<div id="house-internal-state" hidden aria-hidden="true">{care}<output id="baby-touch" aria-live="polite"></output></div>
+{help_panels}<div id="house-internal-state" hidden aria-hidden="true">{care}{voice_state}<output id="baby-touch" aria-live="polite"></output></div>
 {frame_model}{chest}{petz_case}{controls}{pose_view}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
     data += movable_dolls(game_dir, colors, {name for part in order for name in part.dolls})

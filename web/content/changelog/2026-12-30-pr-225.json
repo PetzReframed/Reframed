@@ -2,15 +2,15 @@
   "changes": [
     {
       "type": "add",
-      "message": "Babyz Reframed now organizes its menu bar, grouped General Options, and classic options windows to match Petz Reframed, adding Game Speed (Pause and 0.5x to 3x), Name Tags, FPS / TPS readout, Voice Command Feedback, Skip The Intro, Backup Reminders, a remappable M shortcut to hide or show the menu bar, and Help > Report a Bug..., Welcome..., About..., and Licence... dialogs."
+      "message": "Babyz Reframed now organizes its menu bar, live-applying General Options, and classic Windows 2000 options windows to match Petz Reframed, adding Game Speed (Pause and 0.5x to 3x), Name Tags, FPS / TPS readout, Voice Command Feedback, Skip The Intro, Backup Reminders, a remappable M shortcut to hide or show the menu bar, and Help > Report a Bug..., Welcome..., About..., and Licence... dialogs."
     },
     {
       "type": "add",
-      "message": "Babyz Reframed now includes 5-category Sound Options (Master, Babyz, Toys And Effects, Ambience, Music, and Interface volume sliders plus background mute), Behavior Options (per-goal toggles, game-started reaction switches, and offline illness and hunger/tiredness drift protection), Keybind Options (camera, menu bar, and Toy Car controls), a per-room Scene menu (butterflies, Back Yard bunny and outdoor noises, Kitchen leaking faucet and refrigerator hum, and bubbles), Online Options, and Debug Options."
+      "message": "Babyz Reframed now includes 5-category Sound Options (Master, Babyz, Toys And Effects, Ambience, Music, and Interface volume sliders plus background mute), Behavior Options (per-goal toggles, game-started reaction switches, and offline illness and hunger/tiredness drift protection), Keybind Options (camera, menu bar, and Toy Car controls), a per-room Scene menu (butterflies, Back Yard bunny and outdoor noises, Kitchen leaking faucet and refrigerator hum, and per-room Turn Off Bubbles), Online Options, Debug Options, and shared Petz Reframed Case skins and button colors in File > File Manager > Skinz."
     },
     {
       "type": "add",
-      "message": "Added a Create a Baby character creator studio and unified tabbed Babyz Manager (Household, Play Together, and Grandma's House) to Babyz Reframed, with direct baby quick-switching in the Babyz menu, live rotatable multi-pose previews, skin, hair, eye, proportion, facial sculpting, and wardrobe customization, plus an Advanced Settings toggle for adoption codes, variation seeds, development milestones, starting care, favorites, heterochromia, and palette overrides."
+      "message": "Added a classic Windows 2000 Create a Baby character creator studio to Babyz Reframed alongside direct Babyz menu commands (live baby switching, Create a Baby..., Play Together..., Grandma's House..., and Rename Baby...), featuring rotatable multi-pose previews, skin, hair, eye, proportion, facial sculpting, and wardrobe customization, plus an Advanced Settings toggle for adoption codes, variation seeds, development milestones, starting care, favorites, heterochromia, and palette overrides."
     },
     {
       "type": "tweak",
@@ -22,11 +22,11 @@
     },
     {
       "type": "fix",
-      "message": "Sending Babyz to Grandma's House now updates the household in place without reloading the game."
+      "message": "Switching Babyz, updating Play Together playmates, and sending or returning Babyz at Grandma's House now update the household live in place without reloading the game."
     },
     {
       "type": "remove",
-      "message": "Removed the top-bar Go To menu, duplicate Voice Rec menu (moving Speak to Baby... into Tools), and Original Room Size option from Babyz Reframed so its menu bar and window-fitted room scaling match Petz Reframed."
+      "message": "Removed the top-bar Go To menu, duplicate Voice Rec / Speak to Baby controls, and Original Room Size option from Babyz Reframed so its menu bar and window-fitted room scaling match Petz Reframed."
     }
   ]
 }

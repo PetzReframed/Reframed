@@ -18,14 +18,13 @@ const ALERT_DURATION_MS = 8000;
 
 const CLASSIC_DIALOGS = [
   {id: "house-options", heading: "#house-options-title", width: 560, primary: "#house-options-form button[type=submit]"},
-  {id: "house-adopt", heading: "#house-adopt-title", width: 660, primary: "#house-adopt button[type=submit]"},
+  {id: "house-adopt", heading: "#house-adopt-title", width: 650, primary: "#house-adopt button[type=submit]"},
   {id: "babyz-certificate", title: "Adoption Certificate", width: 648, primary: "#adoption-confirm"},
-  {id: "house-babies", heading: "#house-babies-title", width: 520, primary: "#babyz-stock-form button[type=submit]"},
+  {id: "house-rename-dialog", heading: "#house-rename-title", width: 380, primary: "#babyz-stock-form button[type=submit]"},
   {id: "house-first-start", heading: "#house-first-start-title", width: 400, primary: "#house-first-start-create"},
   {id: "house-playmates-dialog", heading: "#house-playmates-title", width: 360, primary: "#babyz-playmates button[type=submit]"},
-  {id: "house-grandma-dialog", heading: "#house-grandma-title", width: 360},
+  {id: "house-grandma-dialog", heading: "#house-grandma-title", width: 380, primary: "#house-grandma-dialog form[method=dialog] button"},
   {id: "house-code-dialog", heading: "#house-code-title", width: 380, primary: "#babyz-code-form button[type=submit]"},
-  {id: "house-speech", heading: "#house-speech-title", width: 420, nonModal: true},
   {id: "house-help", heading: "#house-help-title", width: 480, resizable: true, primary: "#house-help form[method=dialog] button"},
   {id: "house-cleanup", heading: "#house-cleanup-title", width: 380, primary: "#house-cleanup [data-cleanup-cancel], #house-cleanup form[method=dialog] button:last-child"},
   {id: "house-toy-case", heading: "#house-toy-case-title", width: 420, primary: "#house-toy-case form[method=dialog] button"},
@@ -42,31 +41,13 @@ function openDialog(dialog, {nonModal = false, onOpen} = {}) {
 }
 
 function bindDialogOpeners(doc, view) {
-  const babiesDialog = doc.getElementById("house-babies");
+  const renameDialog = doc.getElementById("house-rename-dialog");
+  const renameOpen = doc.getElementById("house-rename-baby-open");
   const adoptDialog = doc.getElementById("house-adopt");
-  doc.getElementById("house-manage-babies-open")?.addEventListener("click", () => {
-    openDialog(babiesDialog, {onOpen: () => babiesDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
-  });
-  if (babiesDialog) {
-    const managerTabs = Array.from(babiesDialog.querySelectorAll("[data-manager-tab]"));
-    const managerPanels = Array.from(babiesDialog.querySelectorAll("[data-manager-panel]"));
-    const activateManagerTab = tabName => {
-      for (const btn of managerTabs) {
-        const active = btn.dataset.managerTab === tabName;
-        btn.setAttribute("aria-selected", String(active));
-        btn.classList.toggle("is-active", active);
-      }
-      for (const panel of managerPanels) {
-        panel.hidden = panel.dataset.managerPanel !== tabName;
-      }
-    };
-    for (const btn of managerTabs) {
-      btn.addEventListener("click", () => activateManagerTab(btn.dataset.managerTab));
+  renameOpen?.addEventListener("click", () => {
+    if (!renameOpen.disabled) {
+      openDialog(renameDialog, {onOpen: () => renameDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
     }
-  }
-  doc.getElementById("babyz-manager-create")?.addEventListener("click", () => {
-    babiesDialog?.close?.();
-    openDialog(adoptDialog, {onOpen: () => adoptDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
   });
 
   const firstStartDialog = doc.getElementById("house-first-start");
@@ -130,38 +111,24 @@ function bindDialogOpeners(doc, view) {
 
   const adoptOpen = doc.getElementById("house-adopt-open");
   const adoptBar = doc.getElementById("house-adopt-button");
-  const managerCreate = doc.getElementById("babyz-manager-create");
-  if (adoptBar && (adoptOpen || managerCreate)) {
+  if (adoptBar && adoptOpen) {
     const syncAdopt = () => {
-      if (adoptOpen) adoptOpen.disabled = adoptBar.disabled;
-      if (managerCreate) managerCreate.disabled = adoptBar.disabled;
+      adoptOpen.disabled = adoptBar.disabled;
     };
     syncAdopt();
     if (typeof view?.MutationObserver === "function") {
       new view.MutationObserver(syncAdopt).observe(adoptBar, {attributes: true, attributeFilter: ["disabled"]});
     }
-  } else if (adoptOpen) {
     adoptOpen.addEventListener("click", () => {
       if (!adoptOpen.disabled) {
         openDialog(adoptDialog, {onOpen: () => adoptDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
       }
     });
-  }
-
-  const speechDialog = doc.getElementById("house-speech");
-  doc.getElementById("house-speech-open")?.addEventListener("click", () => {
-    if (!speechDialog) return;
-    openDialog(speechDialog, {
-      nonModal: true,
-      onOpen: () => speechDialog.dispatchEvent(new Event("toggle")),
-    });
-  });
-  if (speechDialog) {
-    doc.addEventListener("keydown", event => {
-      if (event.key !== "Escape" || !speechDialog.open) return;
-      if (doc.querySelector?.("dialog:modal")) return;
-      event.preventDefault();
-      speechDialog.close?.();
+  } else if (adoptOpen) {
+    adoptOpen.addEventListener("click", () => {
+      if (!adoptOpen.disabled) {
+        openDialog(adoptDialog, {onOpen: () => adoptDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
+      }
     });
   }
 
@@ -218,7 +185,7 @@ function dressHouseDialogs(doc, view) {
     const dialog = doc.getElementById(spec.id);
     if (!dialog) continue;
     const heading = spec.heading ? dialog.querySelector(spec.heading) : null;
-    const buttons = Array.from(dialog.querySelectorAll("button:not(.creator-swatch):not(.classic-tab-btn)"));
+    const buttons = Array.from(dialog.querySelectorAll("button:not(.creator-swatch)"));
     const combos = Array.from(dialog.querySelectorAll("select"));
     const edits = Array.from(dialog.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea"));
     classicFlowDialog(dialog, {
@@ -233,16 +200,6 @@ function dressHouseDialogs(doc, view) {
       resizable: spec.resizable === true,
     });
     if (spec.primary) dialog.querySelector(spec.primary)?.classList.add("nd-default");
-  }
-
-  // Keep dynamically added call buttons inside Speak to Baby styled as classic push buttons.
-  const calls = doc.getElementById("babyz-say-calls");
-  if (calls && typeof view.MutationObserver === "function") {
-    const styleCalls = () => {
-      for (const button of calls.querySelectorAll("button")) button.classList.add("nd-push");
-    };
-    styleCalls();
-    new view.MutationObserver(styleCalls).observe(calls, {childList: true});
   }
 }
 

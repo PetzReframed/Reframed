@@ -110,7 +110,7 @@ Between labels, the banner cycles through 32 tips from `BCYCLE_GLOBAL`. [The hou
 
 Help shows the current room's instructions and how to move around the house. Open a baby's name in Help to see what the baby wants right now and any favorite toy or food. Picking up a baby who wants attention clears that request. A favorite stays on the card until the baby changes their mind. The same card suggests activities that suit their [movement, grasp, speech and music skills](locomotion.md#the-development-stages). Each baby in group play has a separate entry.
 
-When a baby starts trying syllables, the card lists familiar words for toys, food and animals. **Tools > Speak to Baby...** and **Options > Voice Commands...** use the same words. The card lists one pronunciation per object and follows changes during a lesson. An early syllable needs less practice than a whole word. A word may move back to the practice list when a baby starts trying whole words.
+When a baby starts trying syllables, the card lists familiar words for toys, food and animals. **Options > Voice Commands...** uses the same words. The card lists one pronunciation per object and follows changes during a lesson. An early syllable needs less practice than a whole word. A word may move back to the practice list when a baby starts trying whole words.
 
 The minutes update as you play. Five game minutes count for the day. Music and standing also improve through practice. A baby without readable development data has no entry.
 
@@ -148,16 +148,16 @@ The original shell builds a popup from menu 122 in `WinMenu::BuildGotoMenu` (VA 
 
 ### General Options
 
-Open **Options > General Options...** above the room ([menus and options windows](options-and-menus.md#general-options)). **OK** applies the changes. **Cancel** and Escape leave the game as it was. You can read **Help** without leaving the dialog.
+Open **Options > General Options...** above the room ([menus and options windows](options-and-menus.md#general-options)). Changes take effect live as you adjust each setting. **OK**, the title-bar `X` and Escape keep your changes, while **Cancel** restores the values from when the window opened. You can read **Help** without leaving the dialog.
 
-- **Gameplay**: **Game Speed** (`Pause`, `0.5×` to `3×` for this session), **Draw Name Tags On Babyz** (`babyz:name-tags`), and **Turn Off Bubbles** (`babyz:bubbles-off`, synchronized with **Scene > Turn Off Bubbles**). Turning off bubbles stops new bubbles from the [Bubble Machine](toys.md#the-bubble-machine), bathtub and [bubble suit](clothing.md#the-bath-and-the-bubble-suit) while existing bubbles drift and pop as usual.
+- **Gameplay**: **Game Speed** (`Pause`, `0.5×` to `3×` for this session) and **Draw Name Tags On Babyz** (`babyz:name-tags`). Turning off bubbles lives per room under **Scene > Turn Off Bubbles** (`babyz:bubbles-off`), stopping new bubbles from the [Bubble Machine](toys.md#the-bubble-machine), bathtub and [bubble suit](clothing.md#the-bath-and-the-bubble-suit) in that room while existing bubbles drift and pop as usual.
 - **Help**: **Show On-Screen Tips** (`babyz:tips`) turns off the rotating messages while keeping button labels on hover or focus, and **Show Voice Command Feedback** (`babyz:voice-feedback`) displays recognized voice commands at the top of the room.
 - **Camera**: **Auto Save Photos** sends the next [picture](photos-and-baby-book.md#the-camera-on-the-house-page) straight to the gallery.
 - **Display**: **Show FPS / TPS Overlay** (`babyz:petz-port.fps-overlay`).
 - **Intro**: **Skip The Intro** (`babyz:skip-intro`) opens straight into the house on launch while keeping **Help > Welcome...** available.
 - **Backups**: **Backup Reminders** (`babyz:backup-reminders`) enables periodic non-modal household backup reminders.
-- **Choose A ToyChest**: Previews the available chests and moves packed toys only when you press **OK**. A smaller chest leaves extra toys in the room.
-- **Use Petz Reframed Carrying Case**: Replaces the Babyz chest with the [Petz Reframed Carrying Case](rooms.md#petz-reframed-carrying-case), enabling **Case Skin** (`Default`, `Mythos Case`, `Travel` and any custom skins added in [File Manager](photos-and-baby-book.md#local-files)), **Button Colors...** and **Petz Door Locked**. Changes apply when you press **OK**.
+- **Choose A ToyChest**: Switches live between the available chests and moves packed toys immediately (leaving extra toys in the room when switching to a smaller chest).
+- **Use Petz Reframed Carrying Case**: Replaces the Babyz chest live with the [Petz Reframed Carrying Case](rooms.md#petz-reframed-carrying-case) and enables **Petz Door Locked**. Case skins and button colors are configured in **File > File Manager... > Skinz** ([File Manager](photos-and-baby-book.md#local-files)) and shared with Petz Reframed.
 
 Sound levels live in **Options > Sound Options...** ([Sound Options](options-and-menus.md#sound-options)), with one-time migration from legacy `babyz:sound` flags. Standalone single-room previews retain their inline three-checkbox Sound Options block. The gallery switch requires photo storage and the chest selector needs two or more chest models.
 

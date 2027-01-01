@@ -18,7 +18,7 @@
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
 import {browserRoomTipTextCss} from "../shared/browser-name-tags.js";
 import {installBabyzSimulationClock} from "./game-speed.mjs";
-import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_BUBBLES_OFF_KEY, BABYZ_TIPS_KEY, houseBaby, isStockHouseEmpty} from "./storage.mjs";
+import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_TIPS_KEY, houseBaby, isStockHouseEmpty} from "./storage.mjs";
 
 export function inside([left, top, right, bottom], [x, y]) {
   // The bar's and the house's tests take the left and top edges and leave out the right and bottom ones.
@@ -457,55 +457,54 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   }
   if (showTips && tips.length) cycleTimer = clock.setTimeout(cycle, 30);
 
-  // General Options (dialog 128) edits a draft. Reopening after Escape or
-  // Cancel restores the choices actually in use by the room.
+  // General Options (dialog 128) applies changes live as controls are toggled.
+  // OK, Escape and the caption's close button keep them; Cancel restores the opening values.
   const options = doc.getElementById("house-options");
   if (options) {
     const form = doc.getElementById("house-options-form"), box = doc.getElementById("house-tips");
-    const bubbles = doc.getElementById("house-bubbles-off");
-    // Each room can load its own bubble module. All of them read the same confirmed choice.
-    if (bubbles) {
-      const settings = doc.documentElement.dataset;
-      try {
-        if (storage?.getItem(BABYZ_BUBBLES_OFF_KEY) === "true") settings.bubblesOff = "true";
-      } catch {
-        // CShlGlobals starts with bubbles enabled (0x4cafe6).
-      }
-      form.addEventListener("babyz-options-open", () => {
-        bubbles.checked = settings.bubblesOff === "true";
-      });
-      form.addEventListener("submit", () => {
-        if (bubbles.checked === (settings.bubblesOff === "true")) return;
-        if (bubbles.checked) settings.bubblesOff = "true";
-        else delete settings.bubblesOff;
-        try {
-          storage?.setItem(BABYZ_BUBBLES_OFF_KEY, String(bubbles.checked));
-        } catch {
-          // The change still applies for this visit.
+    let openingTips = showTips;
+    let openingTipsStored = null;
+    const applyShowTips = (next, rawStored = undefined) => {
+      next = Boolean(next);
+      if (showTips !== next) {
+        showTips = next;
+        if (showTips && tips.length) {
+          if (cycleTimer == null) cycleTimer = clock.setTimeout(cycle, 30);
+        } else {
+          if (cycleTimer != null) clock.clearTimeout(cycleTimer);
+          cycleTimer = null;
+          hint = null;
+          if (banner) drawBanner();
         }
-      });
-    }
-    doc.getElementById("house-options-button").addEventListener("click", () => {
-      if (options.open || !handFree()) return;
-      box.checked = showTips;
-      form.dispatchEvent(new Event("babyz-options-open"));
-      options.showModal();
-    });
-    doc.getElementById("house-options-cancel").addEventListener("click", () => options.close());
-    form.addEventListener("submit", () => {
-      if (showTips === box.checked) return;
-      showTips = box.checked;
-      if (showTips && tips.length) cycleTimer = clock.setTimeout(cycle, 30);
-      else {
-        if (cycleTimer != null) clock.clearTimeout(cycleTimer);
-        hint = null;
-        if (banner) drawBanner();
       }
       try {
-        storage?.setItem(BABYZ_TIPS_KEY, String(showTips));
+        if (rawStored === null) storage?.removeItem?.(BABYZ_TIPS_KEY);
+        else storage?.setItem(BABYZ_TIPS_KEY, rawStored ?? String(showTips));
       } catch {
         // Continue with the chosen setting for this visit.
       }
+    };
+    doc.getElementById("house-options-button").addEventListener("click", () => {
+      if (options.open || !handFree()) return;
+      openingTips = showTips;
+      try {
+        openingTipsStored = storage?.getItem(BABYZ_TIPS_KEY) ?? null;
+      } catch {
+        openingTipsStored = null;
+      }
+      if (box) box.checked = showTips;
+      form.dispatchEvent(new Event("babyz-options-open"));
+      options.showModal();
+    });
+    box?.addEventListener("change", () => applyShowTips(box.checked));
+    doc.getElementById("house-options-cancel").addEventListener("click", () => {
+      applyShowTips(openingTips, openingTipsStored);
+      if (box) box.checked = openingTips;
+      form.dispatchEvent(new Event("babyz-options-cancel"));
+      options.close();
+    });
+    form.addEventListener("submit", () => {
+      if (box && showTips !== box.checked) applyShowTips(box.checked);
     });
   }
   controls.addEventListener("focusin", ({target}) => {
