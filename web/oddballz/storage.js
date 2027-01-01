@@ -5,6 +5,7 @@
 import {completeOddballzLearnedBrain} from './brain.js';
 import {OddballzEggVisitDateConflict,possibleOddballzVisitDate} from './egg-profile-import.js';
 import {browserOptionsKept} from '../shared/browser-game-page.js';
+import {clearCustomLoadingScreenCache} from '../shared/browser-loading-picture.js';
 export const ODDBALLZ_STORAGE_PREFIX='oddballz.';
 // The name of a cache or a settings key: "files.v1" -> "oddballz.files.v1".
 export const oddballzStorageName=name=>{if(typeof name!=='string'||!/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(name))throw TypeError('Invalid Oddballz storage name.');return ODDBALLZ_STORAGE_PREFIX+name;};
@@ -700,6 +701,7 @@ export async function resetOddballzStorage({storage,indexedDB=globalThis.indexed
   request.onsuccess=()=>resolve();request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Oddballz storage is in use by another tab.'));
  });
  for(const name of await cacheStorage?.keys()??[])if(name.startsWith(ODDBALLZ_STORAGE_PREFIX))await cacheStorage.delete(name);
+ await clearCustomLoadingScreenCache({caches:cacheStorage},'oddballz');
  const keys=[];
  for(let i=0;i<storage.length;i++){const key=storage.key(i);if(key?.startsWith(ODDBALLZ_STORAGE_PREFIX))keys.push(key);}
  for(const key of keys)storage.removeItem(key);

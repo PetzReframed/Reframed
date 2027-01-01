@@ -507,8 +507,10 @@ def check_browser(origin, name='chromium', out=None):
                 page.goto(origin+'/games/', wait_until='domcontentloaded', timeout=remaining())
                 page.locator('a[data-game="oddballz"][href="/oddballz/"]').click(timeout=remaining())
                 page.wait_for_url(origin+'/oddballz/', wait_until='domcontentloaded', timeout=remaining())
-                # The page starts as Petz 5's does: the start button with the game's icon, pressed, loads the playpen.
-                page.locator('button.run-button.run-icon').click(timeout=remaining())
+                # Oddballz auto-starts on page open; press the fallback Run button only if a deployment kept it idle.
+                start_button = page.locator('button.run-button.run-icon')
+                if start_button.is_visible():
+                    start_button.click(timeout=remaining())
                 canvas = page.locator('#oddballz-playpen')
                 canvas.wait_for(state='visible', timeout=remaining())
                 page.wait_for_function("()=>Number(document.querySelector('#oddballz-playpen')?.dataset.updates)>=2",

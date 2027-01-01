@@ -4,7 +4,7 @@
 
 PF.Magic released Babyz in 1999. Reframed brings all seven rooms of the house to the browser and to Windows, macOS and Linux desktop apps, with single, twin and imported `.baby` adoptions, group play for up to three babies, voice controls, records and Baby Books.
 
-Open **Babyz Reframed** from the [game chooser](https://reframed.petzonline.party/games/), download a [desktop installer](https://github.com/PetzReframed/Reframed/releases), or [build the stock house locally](assets.md). The hosted house opens on the same start screen as Petz Reframed and Oddballz Reframed: press the Babyz icon button in the middle of the frame to load the rooms and start playing, or use the **File**, **Web** and **Help** menus beforehand to back up, restore or open the Picture Gallery.
+Open **Babyz Reframed** from the [game chooser](https://reframed.petzonline.party/games/), download a [desktop installer](https://github.com/PetzReframed/Reframed/releases), or [build the stock house locally](assets.md). The hosted house opens on the same full-window loading screen as Petz Reframed and Oddballz Reframed, automatically loads the rooms while showing original Babyz tips on the progress bar, and lets you swap the startup logo in **File > File Manager** under **Loading Screen**.
 
 To adopt a baby, open **Babyz > Manage Babyz...**, enter a name, choose a look and press **Save**. Choose [Go To](travel.md#go-to) or press the house on the [corner bar](travel.md#the-button-bar) to change rooms. Hold a toy out to the baby or drag the baby to a new spot. **Help > Babyz Help...** suggests things to try in the current room and shows each baby's card with current wants, likes and skills to practice next.
 

@@ -35,6 +35,7 @@
 // A new kind needs a row in ODDBALLZ_LOCAL_FILE_KINDS (its folder and ending), a folder that accepts it, and its two
 // checks here; the store and the runtime read this table.
 import {LOCAL_FILE_HEAD_BYTES,LocalFileError,checkLocalFileBytes,localFileNameWith,localWaveFile,localCompressedMusic,cleanLocalWave} from '../shared/browser-local-files-core.js';
+import {LOADING_SCREEN_FOLDER,checkLoadingScreenBmp,checkLoadingScreenBmpHead} from '../shared/browser-loading-picture.js';
 import {PALETTE_FILE_LIMITS,PaletteFileError,isReframedPaletteJsonBytes,paletteFileName,readActPalette,readPaletteFile,writeReframedPaletteJson} from '../shared/browser-palette-file.js';
 import {readOddballzWaveFormat} from './sound-wave.js';
 import {popBoxCapacity,popBoxImportBytes,popBoxSongPath} from './pop-box-tunes.js';
@@ -51,12 +52,14 @@ export const ODDBALLZ_LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'colours',accepts:'palette',switch:true},
  {id:'shelf',accepts:'shelf',switch:true},
  {id:'toys',accepts:'toy',switch:true},
+ {id:LOADING_SCREEN_FOLDER,accepts:'splash',switch:true},
 ].map(Object.freeze));
 export const ODDBALLZ_LOCAL_FILE_KINDS=Object.freeze({
  music:Object.freeze({folder:'songs',extension:'.wav'}),
  palette:Object.freeze({folder:'colours',extension:'.bmp'}),
  shelf:Object.freeze({folder:'shelf',extension:'.bmp'}),
  toy:Object.freeze({folder:'toys',extension:'.bmp'}),
+ splash:Object.freeze({folder:LOADING_SCREEN_FOLDER,extension:'.bmp'}),
 });
 export const oddballzLocalFileFolder=id=>ODDBALLZ_LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)??null;
 const SONGS=oddballzLocalFileFolder('songs'),PALETTES=oddballzLocalFileFolder('colours');
@@ -145,6 +148,11 @@ export function checkOddballzLocalFile(folder,name,bytes){
   if(found.name!==name)reject('stored','name');
   return found;
  }
+ if(folder===LOADING_SCREEN_FOLDER){
+  let fileName=null;try{fileName=localFileNameWith(name,ODDBALLZ_LOCAL_FILE_KINDS.splash.extension);}catch{}
+  if(fileName!==name)reject('stored','name');
+  try{return{kind:'splash',folder,name,bytes,info:checkLoadingScreenBmp(bytes),converted:false};}catch{reject('stored','kind');}
+ }
  if(Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder)){
   const target=oddballzPictureTarget(name);if(target?.folder!==folder||target.name!==name)reject('stored','name');
   try{return picture(target,bytes);}catch{reject('stored','kind');}
@@ -173,6 +181,12 @@ export function checkOddballzLocalFileHead(folder,name,head,size){
   if(head.length<54||head[0]!==66||head[1]!==77||d.getUint32(14,true)!==40||d.getUint16(26,true)!==1||d.getUint16(28,true)!==8||d.getUint32(30,true)!==0||size<54+1024||size>PALETTE_FILE_LIMITS.fileBytes)reject('stored','head');
   return;
  }
+ if(folder===LOADING_SCREEN_FOLDER){
+  let fileName=null;try{fileName=localFileNameWith(name,ODDBALLZ_LOCAL_FILE_KINDS.splash.extension);}catch{}
+  if(fileName!==name)reject('stored','name');
+  try{checkLoadingScreenBmpHead(head,size);}catch{reject('stored','head');}
+  return;
+ }
  if(Object.hasOwn(ODDBALLZ_PICTURE_STEMS,folder)){
   const target=oddballzPictureTarget(name);if(target?.folder!==folder||target.name!==name)reject('stored','name');
   if(size>ODDBALLZ_PICTURE_BYTES||!pictureSize(head,size))reject('stored','head');
@@ -186,11 +200,11 @@ export function checkOddballzLocalFileHead(folder,name,head,size){
 // player's together), checked by the store inside the transaction that adds a song, so two pages cannot pass them
 // together. Without it (the move of the songs a player already has) the folder has none.
 export const oddballzLocalFileKinds=({stockSongs=null,totalSongBytes=popBoxImportBytes}={})=>Object.freeze({kept,check:checkOddballzLocalFile,checkStored:checkOddballzLocalFile,checkHead:checkOddballzLocalFileHead,
- pictured:(folder,name)=>['palette','shelf','toy'].includes(oddballzLocalFileFolder(folder)?.accepts)&&!/\.json$/i.test(String(name??'')),sounded:folder=>oddballzLocalFileFolder(folder)?.accepts==='music',whole:()=>true,
+ pictured:(folder,name)=>['palette','shelf','toy','splash'].includes(oddballzLocalFileFolder(folder)?.accepts)&&!/\.json$/i.test(String(name??'')),sounded:folder=>oddballzLocalFileFolder(folder)?.accepts==='music',whole:()=>true,
  folderLimits:folder=>Number.isInteger(stockSongs)&&folder===SONGS.id?{files:Math.max(0,popBoxCapacity-stockSongs),totalBytes:totalSongBytes}:null});
 // The sentence for a refusal (Petz 5's own, content/ui-en.json localFiles.refused.<code>); a code without a sentence
 // reads as "could not be stored".
-const REFUSALS=new Set(['too-large','empty','unreadable','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','exists','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store']);
+const REFUSALS=new Set(['too-large','empty','unreadable','original-name','png-unreadable','splash-size','splash-format','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','exists','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store']);
 export function oddballzLocalFileRefusal(error,t){
  const code=typeof error?.code==='string'?error.code:'other',detail=String(error?.detail??'').slice(0,80);
  if(code==='name')return t('localFiles.refused.name.'+(['empty','length','characters'].includes(detail)?detail:'characters'));

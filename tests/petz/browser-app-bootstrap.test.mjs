@@ -32,7 +32,7 @@ test('slow configuration keeps localized status visible and does not import or e
  f.gates[0].resolve({hidden:['toolbar.start']});f.gates[1].resolve({topics:[]});await settle();assert.deepEqual(f.calls,[0,1,2]);assert.deepEqual(f.root.children,[f.status]);
  f.gates[2].resolve({pages:[]});await settle();assert.deepEqual(f.calls,[0,1,2,3]);assert.equal(f.status.textContent,'Interface pending');assert.equal(f.root.hidden,false);
  let mounted;const session={};f.gates[3].resolve({mountNativeApplicationPage:(root,options)=>{mounted=options;root.replaceChildren({tag:'game'});return session;}});
- assert.equal(await f.result,session);assert.deepEqual(mounted.uiConfiguration,{hidden:['toolbar.start'],introPages:{pages:[]}});assert.deepEqual(mounted.helpMenu,{topics:[]});assert.equal(mounted.language.locale,'en');assert.equal(f.document.documentElement.lang,'en');assert.deepEqual(f.root.children,[{tag:'game'}]);assert.deepEqual(f.errors,[]);
+ assert.equal(await f.result,session);assert.equal(mounted.autoStart,true);assert.deepEqual(mounted.uiConfiguration,{hidden:['toolbar.start'],introPages:{pages:[]}});assert.deepEqual(mounted.helpMenu,{topics:[]});assert.equal(mounted.language.locale,'en');assert.equal(f.document.documentElement.lang,'en');assert.deepEqual(f.root.children,[{tag:'game'}]);assert.deepEqual(f.errors,[]);
 });
 test('the update feed receives the configured URL after a web mount and stays off on desktop',async()=>{
  const updateFeedUrl='https://directory.example/frame.php',pages={pages:[]};

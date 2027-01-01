@@ -169,7 +169,7 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
  }
  assert.deepEqual(imports.filter(row=>!row.path.startsWith('./')).map(row=>row.name+' '+row.path),
   ['app.js ../shared/browser-i18n.js','app.js ../shared/browser-application-menu-platform.js','app.js ../shared/browser-menu-bar-gear.js','app.js ../shared/browser-back-up-now.js',
-   'app.js ../shared/browser-rate-overlay.js','app.js ../shared/browser-game-page.js',
+   'app.js ../shared/browser-rate-overlay.js','app.js ../shared/browser-game-page.js','app.js ../shared/browser-loading-tips.js','app.js ../shared/browser-loading-picture.js','app.js ../shared/browser-local-files-store-core.js',
    'app.js ../shared/ui-availability.js','app.js ../shared/browser-options-panels.js','app.js ../shared/browser-sound-output.js','app.js ../shared/browser-desktop-update.js','app.js ../shared/browser-server-update.js','app.js ../shared/browser-game-speed-slider.js','app.js ../shared/browser-name-tags.js',
    'backup-page.js ../shared/browser-player-transfer-panel.js','backup-page.js ../shared/browser-backup-reminder.js','backup-page.js ../shared/browser-back-up-now.js','backup-page.js ../shared/browser-game-files.js','backup-page.js ../shared/browser-refusal.js',
    'backup.js ../shared/browser-file-backup.js','backup.js ../shared/browser-backup-core.js','backup.js ../shared/browser-local-files-core.js','backup.js ../shared/browser-local-files-store-core.js','backup.js ../shared/browser-native-photo-storage.js',
@@ -177,9 +177,9 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
    'bundle.js ../shared/browser-picture-keep.js','bundle.js ../shared/browser-packet-form.js','bundle.js ../shared/browser-sound-flac.js',
    'camera.js ../shared/browser-photo-encoding.js','classic-dialogs.js ../shared/browser-classic-dialog-layout.js','classic-dialogs.js ../shared/browser-i18n.js','classic-dialogs.js ../shared/browser-photo-options.js','classic-dialogs.js ../shared/browser-postcards.js','classic-dialogs.js ../shared/browser-mobile-layout.js',
    'game-speed.js ../shared/browser-game-speed-slider.js','help.js ../shared/browser-help-viewer.js','help.js ../shared/browser-help-pages.js','help.js ../shared/browser-help-find.js',
-   'local-files-page.js ../shared/browser-file-manager-folders.js','local-files-page.js ../shared/browser-local-files-window.js','local-files-page.js ../shared/browser-local-files-core.js','local-files-page.js ../shared/browser-local-files-store-core.js','local-files-page.js ../shared/browser-classic-dialog-style.js',
+   'local-files-page.js ../shared/browser-file-manager-folders.js','local-files-page.js ../shared/browser-local-files-window.js','local-files-page.js ../shared/browser-local-files-core.js','local-files-page.js ../shared/browser-loading-picture.js','local-files-page.js ../shared/browser-local-files-store-core.js','local-files-page.js ../shared/browser-classic-dialog-style.js',
    'local-files-runtime.js ../shared/browser-local-files-store-core.js','local-files-runtime.js ../shared/browser-local-files-core.js','local-files-runtime.js ../shared/browser-picture-keep.js',
-   'local-files-types.js ../shared/browser-local-files-core.js','local-files-types.js ../shared/browser-palette-file.js',
+   'local-files-types.js ../shared/browser-local-files-core.js','local-files-types.js ../shared/browser-loading-picture.js','local-files-types.js ../shared/browser-palette-file.js',
    'name-tags.js ../shared/browser-name-tags.js','original-files.js ../shared/browser-game-files.js','original-files.js ../shared/browser-i18n.js',
    'phone-view.js ../shared/browser-phone-view.js','phone-view.js ../shared/browser-stage-layout.js',
    'photo-gallery-data.js ../shared/browser-game-photo-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
@@ -191,9 +191,9 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
    // The reports both games make: the crash popup, the calm window, Report a Bug... and Online Options' Crash and bug reports.
    'reports-page.js ../shared/browser-error-report.js','reports-page.js ../shared/browser-recovered-error-report.js','reports-page.js ../shared/browser-report-server.js',
    'reports-page.js ../shared/browser-report-attachments.js','reports-page.js ../shared/browser-online-options.js','reports-page.js ../shared/ui-availability.js','reports-page.js ../shared/browser-back-up-now.js',
-   'shelf-gear.js ../shared/browser-menu-bar-gear.js','shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
+   'shelf-gear.js ../shared/browser-menu-bar-gear.js','shelf-sound.js ../shared/browser-sound-output.js','storage.js ../shared/browser-game-page.js','storage.js ../shared/browser-loading-picture.js','text-tips-canvas.js ../shared/browser-palette-platform.js',
    'welcome-page.js ../shared/browser-intro-welcome.js','welcome-page.js ../shared/browser-classic-dialog-layout.js','welcome-page.js ../shared/ui-availability.js']);
- assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./brain.js','./egg-profile-import.js','../shared/browser-game-page.js']);
+ assert.deepEqual(imports.filter(row=>row.name==='storage.js').map(row=>row.path),['./brain.js','./egg-profile-import.js','../shared/browser-game-page.js','../shared/browser-loading-picture.js']);
  // Desktop opens and resets its profile store lazily. Every other dependency is listed above.
  const storage=read('storage.js').replaceAll("import('./desktop-profiles.js')",'');
  assert.doesNotMatch(storage,/\bimport\s*\(/);
@@ -319,7 +319,7 @@ test('the page is a plain frame without a title area: its own files, the way bac
  // The page's colours are Petz 5's page's; the game window is in the game area from row 26 down. The game area is
  // the whole browser window (the shared frame's fill; the fit of Petz 5's fixed window is not used), so the page never scrolls.
  assert.match(css,/body\{margin:0;overflow:hidden;background:var\(--cream\);/);assert.match(css,/#oddballz-window\{position:absolute;inset:26px 0 0;/);
- assert.match(read('app.js'),/createBrowserGameFrame\(doc,\{[^}]*fill:true\}\)/);assert.doesNotMatch(read('app.js'),/createBrowserMobileLayout/);
+ assert.match(read('app.js'),/createBrowserGameFrame\(doc,\{[\s\S]*?fill:true\}\)/);assert.doesNotMatch(read('app.js'),/createBrowserMobileLayout/);
 });
 
 test('the playpen step: the stage fills the box on the canvas and follows its size; without the bundle the page says the art is not there',async()=>{

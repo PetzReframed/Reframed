@@ -342,6 +342,7 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
    for(const row of rows){
     if(row.folder==='sounds'){soundCount++;continue;}
     if(localFileFolder(row.folder)?.item){itemRows.push(row);continue;}
+    if(localFileFolder(row.folder)?.browserOnly){mounted.set(row.key,{key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size});continue;}
     if(isOff(row.folder,row.name))hidden.push({folder:row.folder,name:row.name,size:row.size});
     else if(localFileFolder(row.folder)?.prepared){if(breeds()!==null)mounted.set(row.key,{key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size});}
     else wanted.push(row);

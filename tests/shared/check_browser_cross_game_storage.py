@@ -133,8 +133,9 @@ def check(page, origin):
     assert not errors, errors
     assert content_statuses.keys() == BOOTSTRAP_CONTENT and all(
         200 <= status < 400 for statuses in content_statuses.values() for status in statuses), content_statuses
-    assert not [url for url in requests if ('/api/oddballz/bundle/' in url or '/native-application/' in url
-                                           or url.endswith('/browser-native-application-worker.js'))], requests
+    assert not [url for url in requests if (
+        ('/api/oddballz/bundle/' in url and urlsplit(url).path != '/api/oddballz/bundle/manifest.json')
+        or '/native-application/' in url or url.endswith('/browser-native-application-worker.js'))], requests
 
 
 def main():
