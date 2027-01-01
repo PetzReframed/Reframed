@@ -107,6 +107,17 @@ class WebReleaseTests(unittest.TestCase):
                 identifier, directory, _ = make_image(Path(temporary) / str(index), mutate=change)
                 with self.subTest(index=index), self.assertRaises(ValueError):
                     load_release(directory, identifier)
+            extra = [{'path': f'chunk-{i}.js', 'size': 2, 'sha256': hashlib.sha256(b'{}').hexdigest()} for i in range(600)]
+            def add_chunks(manifest):
+                manifest['files'].extend(extra)
+            identifier, directory, _ = make_image(Path(temporary) / 'many', mutate=add_chunks)
+            for row in extra:
+                (directory / row['path']).write_bytes(b'{}')
+            self.assertGreater(len(load_release(directory, identifier).files), 512)
+            overflow = [{'path': f'over-{i}.js', 'size': 2, 'sha256': hashlib.sha256(b'{}').hexdigest()} for i in range(1025)]
+            identifier, directory, _ = make_image(Path(temporary) / 'overflow', mutate=lambda m: m['files'].extend(overflow))
+            with self.assertRaisesRegex(ValueError, 'Invalid release inventory'):
+                load_release(directory, identifier)
 
     def test_payload_tampering_after_startup_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
