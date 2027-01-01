@@ -453,11 +453,12 @@ def check_progress(page):
     options.locator("#babyz-auto-save").check()
     assert page.evaluate("localStorage.getItem('babyz:name-tags')") == "true"
     assert page.evaluate("localStorage.getItem('babyz:petz-port.photo-auto-save')") == "true"
-    assert page.evaluate("JSON.parse(localStorage.getItem('babyz:toy-chest')).type") == next_chest
+    assert page.evaluate("JSON.parse(localStorage.getItem('babyz:toy-chest')).name") == next_chest
     options.locator("#house-options-cancel").click()
     expect(options).to_be_hidden()
     assert page.evaluate("localStorage.getItem('babyz:name-tags')") == "false"
     assert page.evaluate("localStorage.getItem('babyz:petz-port.photo-auto-save')") in (None, "false")
+    assert page.evaluate("JSON.parse(localStorage.getItem('babyz:toy-chest')).name") == previous
     open_menu(page, "settings")
     open_options.click()
     expect(chest).to_have_value(previous)
@@ -915,7 +916,9 @@ def check_code_adoption(page):
     for name in (first, other):
         if name == other:
             open_menu(page, "babies-menu")
-            page.locator("#house-babies-menu [data-quick-baby-id]").filter(has_text=other).click()
+            page.locator("#house-babies-menu [data-quick-baby-id]").filter(
+                has_text=re.compile(rf"^{re.escape(other)}(?: \(playing\))?$")
+            ).click()
             assert roster.input_value() != identity
         expect(page.locator("#babyz-stock-name")).to_have_value(name)
         expect(page.locator("#babyz-stock-appearance")).to_have_value("WGX")
