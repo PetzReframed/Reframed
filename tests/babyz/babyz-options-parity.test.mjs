@@ -10,7 +10,7 @@ import {
   createBabyzBehaviorSettings,
 } from "../../web/babyz/behavior-options.mjs";
 import {syncHelpMenu, syncOptionsMenu} from "../../web/babyz/classic-menubar.mjs";
-import {collectGeometryBoxes, createBabyzDebugController} from "../../web/babyz/debug-options.mjs";
+import {collectBabyzGeometry, collectGeometryBoxes, createBabyzDebugController} from "../../web/babyz/debug-options.mjs";
 import {bindDrawOrder} from "../../web/babyz/draw-order.mjs";
 import {createBabyzSimulationClock} from "../../web/babyz/game-speed.mjs";
 import {bindBabyzHelpDialogs} from "../../web/babyz/help-dialogs.mjs";
@@ -772,4 +772,149 @@ test("bindDrawOrder keeps active Petz Carrying Case above unheld rabbit near bot
   bindDrawOrder(doc, clock);
   assert.ok(Number(rabbit.style.zIndex) < Number(chest.style.zIndex));
   assert.ok(Number(chest.style.zIndex) < Number(ballSvg.style.zIndex));
+});
+
+test("collectBabyzGeometry and debug controller render floor horizon, merged regions, cabinet/Case cells and baby hit-balls", async () => {
+  const surface = {
+    dataset: {
+      floorCell: "8",
+      roomFloors: "416,416,408,408",
+      roomLedges: "712,54,832,74;295,170,437,190",
+    },
+  };
+  const fridge = {
+    dataset: {
+      open: "true",
+      container: "0,85,298,448",
+      slots: "76,105,136,177;137,105,206,176",
+      closing: "0,85,42,448",
+      freezerOpen: "false",
+      freezerOpening: "60,0,293,86",
+    },
+    getAttribute: () => null,
+  };
+  const chest = {
+    dataset: {
+      petzCaseActive: "true",
+      drawRect: "700,500,990,748",
+      petzCaseGrid: "825,550,977,714",
+      petzCaseCells: "825,550,875,605;875,550,925,605",
+      petzCaseButtons: "710,510,750,534",
+      petzCaseDoor: "721,618,805,716;712,683,754,711",
+      petzCaseSlider: "830,713,849,724",
+    },
+    getAttribute: () => null,
+  };
+  const sink = {
+    id: "kitchen-sink",
+    getAttribute: () => null,
+    querySelectorAll: sel => sel === "image[data-faucet-on]"
+      ? [{dataset: {faucetOn: "LFaucet"}, getAttribute: k => ({x: "458", y: "145", width: "42", height: "29"})[k]}]
+      : [],
+  };
+  const poseUse = {
+    getAttribute: k => ({href: "#baby-pose-0", transform: "translate(400 320)"})[k] ?? null,
+  };
+  const poseDef = {
+    dataset: {hitBalls: JSON.stringify([[1, 20, 30, 14], [2, 25, 10, 2]])},
+  };
+  const madeCanvases = [];
+  const doc = {
+    getElementById: id => id === "baby-pose-0" ? poseDef : null,
+    addEventListener() {},
+    createElement(tag) {
+      const calls = [];
+      const ctx = {
+        measureText: text => ({width: text.length * 6}),
+        setTransform() {},
+        clearRect() {},
+        strokeRect: (...a) => calls.push(["rect", ...a]),
+        beginPath() {},
+        moveTo: (...a) => calls.push(["move", ...a]),
+        lineTo: (...a) => calls.push(["line", ...a]),
+        closePath() {},
+        stroke() {},
+        arc: (...a) => calls.push(["arc", ...a]),
+        fillRect() {},
+        strokeText: (...a) => calls.push(["text", ...a]),
+        fillText() {},
+      };
+      const node = {
+        tag,
+        calls,
+        dataset: {},
+        style: {},
+        hidden: false,
+        width: 0,
+        height: 0,
+        setAttribute() {},
+        getContext: () => ctx,
+        remove() { this.removed = true; },
+      };
+      madeCanvases.push(node);
+      return node;
+    },
+    querySelector: sel => sel.includes(".scene") ? scene : null,
+  };
+  const appended = [];
+  const scene = {
+    ownerDocument: doc,
+    dataset: {
+      room: "Kitchen",
+      chairRect: "501,284,666,559",
+      chairTray: "471,304,666,364",
+      magnetZones: "71,15,253,71;71,71,253,120",
+    },
+    appendChild(node) { appended.push(node); },
+    getBoundingClientRect: () => ({width: 1024, height: 768}),
+    querySelector(sel) {
+      if (sel === "[data-room-floors]") return surface;
+      if (sel === "#babyz-chest") return chest;
+      if (sel === "#kitchen-sink") return sink;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === ".fridge-contents") return [fridge];
+      if (sel.includes("room-entry-pose")) return [poseUse];
+      return [];
+    },
+    dispatchEvent(ev) {
+      if (ev.type === "babyz-draw-order" && ev.detail) {
+        ev.detail.rect = [380, 290, 460, 420];
+      }
+    },
+  };
+
+  const geometry = collectBabyzGeometry(scene);
+  const horizon = geometry.polygons.find(p => p.label === "Floor horizon");
+  assert.deepEqual(horizon, {
+    kind: "room",
+    label: "Floor horizon",
+    closed: false,
+    points: [[0, 416], [16, 416], [16, 408], [1024, 408]],
+  });
+  // Two edge-adjacent magnet rectangles merge into a single 71..253 x 15..120 region rectangle.
+  assert.deepEqual(
+    geometry.rects.filter(r => r.label === "Magnet zone"),
+    [{kind: "region", label: "Magnet zone", x: 71, y: 15, width: 182, height: 105}],
+  );
+  assert.ok(geometry.rects.some(r => r.kind === "shelf" && r.label === "Ledge 1" && r.x === 712));
+  assert.ok(geometry.rects.some(r => r.kind === "shelf" && r.label === "High chair" && r.x === 501));
+  assert.ok(geometry.rects.some(r => r.kind === "shelf" && r.label === "Fridge inventory" && r.width === 298));
+  assert.ok(geometry.rects.some(r => r.kind === "hit" && r.label === "Freezer door" && r.x === 60));
+  assert.ok(geometry.rects.some(r => r.kind === "shelf" && r.label === "Case inventory" && r.x === 825));
+  assert.ok(geometry.rects.some(r => r.kind === "hit" && r.label === "Case door" && r.x === 721));
+  assert.ok(geometry.rects.some(r => r.kind === "hit" && r.label === "Left faucet" && r.x === 458));
+  assert.ok(geometry.rects.some(r => r.kind === "draw" && r.label === "Baby" && r.x === 380));
+  assert.deepEqual(geometry.circles, [{kind: "hit", label: "", x: 420, y: 350, radius: 14}]);
+
+  const controller = createBabyzDebugController({doc, i18n: {t: k => k}});
+  await controller.setGeometry(true);
+  assert.equal(madeCanvases.length, 1);
+  assert.equal(appended.length, 1);
+  assert.equal(madeCanvases[0].dataset.debugGeometry, "true");
+  assert.equal(madeCanvases[0].dataset.babyzDebugGeometry, "true");
+  assert.ok(madeCanvases[0].calls.some(c => c[0] === "arc" && c[1] === 420 && c[2] === 350 && c[3] === 14));
+  await controller.setGeometry(false);
+  assert.equal(madeCanvases[0].removed, true);
 });

@@ -10,7 +10,11 @@
     },
     {
       "type": "add",
-      "message": "Added Petz-style ledges across all seven Babyz Reframed rooms (including the Back Yard stone wall and tree limbs, Nursery windowsill and bookcase top, Playroom windowsills, Kitchen stove top, windowsills and counters, Family Room sofa arm, and Attic boxes and TV top) so non-baby items and the visiting rabbit can land and rest on visible ledges, and added live ledge, fixture and Petz actor hitboxes to Options > Debug Options... > Show Room Boundaries And Hitboxes."
+      "message": "Added Petz-style ledges across all seven Babyz Reframed rooms (including the Back Yard stone wall and tree limbs, Nursery windowsill and bookcase top, Playroom windowsills, Kitchen stove top, windowsills and counters, Family Room sofa arm, and Attic boxes and TV top) so non-baby items and the visiting rabbit can land and rest on visible ledges."
+    },
+    {
+      "type": "add",
+      "message": "Upgraded Options > Debug Options... > Show Room Boundaries And Hitboxes across Babyz Reframed and Petz Reframed with a shared labeled canvas overlay featuring non-overlapping leader labels, stepped floor surface horizons, merged outer region polygons, closet, refrigerator, cabinet and Carrying Case shelf cells and toolbar buttons, clickable windows, switches, sinks and doors, draw bounds for non-grabbable creatures and live plants, and live spherical pickup hit-balls on Babyz."
     },
     {
       "type": "fix",

@@ -594,14 +594,20 @@ page (see [testing](../testing/options-and-windows.md#options-general-options-an
 
 **Show room boundaries and hitboxes** adds colored outlines over the current
 room. Cyan marks the viewport and floor horizon, yellow marks room regions,
-green marks ledges and shelf cells, and magenta marks pointer and grab bounds.
-The Toy Closet, Clothes Closet and open Toy Case show their inventory cells.
-The legend identifies each kind of line. Each yellow region block shows its
-number and known purpose, such as digging and burying, planting seeds, rolling,
-or a claw-sharpening target. Regions with no confirmed purpose retain their
-number without an inferred description.
+green marks ledges and shelf cells, magenta marks pointer and grab bounds, and
+silver marks draw bounds for non-grabbable creatures and live plants such as
+mice, planted seeds and flower bowls. The Toy Closet, Clothes Closet, open
+Kitchen cabinets and refrigerator, and open Toy Case show their inventory cells,
+while shut Kitchen cabinets, active Toy Case toolbar buttons and scroll slider,
+and clickable room props (windows, fireplace switch, sink, mobile, saloon door,
+pump handles, interactive Circus props and pet doors) show their hit-test
+bounds. The legend identifies each kind of line. Each yellow region block shows
+its number and known purpose, such as digging and burying, planting seeds,
+rolling, or a claw-sharpening target. Regions with no confirmed purpose retain
+their number without an inferred description.
 
-Labels use nearby free space to stay separated from each other and the legend.
+Labels use nearby free space to stay separated from each other and the legend,
+clamping anchors of partially off-screen regions into the visible viewport.
 Colored connector lines link moved labels to their original boundaries. Long
 labels use an ellipsis. If a crowded view cannot fit every label, the legend
 reports the hidden count while all outlines remain visible.
@@ -617,11 +623,16 @@ with dynamic predicate callbacks are omitted because evaluating those callbacks
 can change game state. Custom Editor outlines use their stored points.
 
 The [geometry collector](../../../web/petz/browser-debug-geometry.js) publishes
-read-only frame snapshots. Coordinates use the displayed front surface's origin
-and its final screen-copy offset, including the renderer's offscreen margin.
-The transform is retained with that frame for immediate toggles. The
-[overlay renderer](../../../web/petz/browser-debug-geometry-frames.js) draws on a
-separate canvas in both runtime modes. Verification is described in
+read-only frame snapshots using the shared
+[region outline merger](../../../web/shared/browser-debug-region-outlines.js).
+Coordinates use the displayed front surface's origin and its final screen-copy
+offset, including the renderer's offscreen margin. The transform is retained
+with that frame for immediate toggles. The shared
+[overlay renderer](../../../web/shared/browser-debug-geometry-frames.js)
+(re-exported by
+[`browser-debug-geometry-frames.js`](../../../web/petz/browser-debug-geometry-frames.js)
+and also used by Babyz Reframed) draws on a separate canvas in both runtime
+modes. Verification is described in
 [Options checks](../testing/options-and-windows.md#room-boundary-and-hitbox-overlay).
 
 ## Options: Screen Saver Options

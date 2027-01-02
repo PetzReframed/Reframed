@@ -11,7 +11,8 @@ function fixture(){
    setTransform(...args){calls.push(['transform',...args]);},clearRect(...args){calls.push(['clear',...args]);},
    strokeRect(...args){calls.push(['rect',this.strokeStyle,...args]);},beginPath(){calls.push(['begin']);},
    moveTo(...args){calls.push(['move',...args]);},lineTo(...args){calls.push(['line',...args]);},closePath(){calls.push(['close']);},stroke(){calls.push(['stroke',this.strokeStyle]);},
-   strokeText(...args){calls.push(['strokeText',...args]);},fillText(...args){calls.push(['text',this.fillStyle,...args]);},fillRect(...args){calls.push(['fill',this.fillStyle,...args]);}
+   strokeText(...args){calls.push(['strokeText',...args]);},fillText(...args){calls.push(['text',this.fillStyle,...args]);},fillRect(...args){calls.push(['fill',this.fillStyle,...args]);},
+   arc(...args){calls.push(['arc',...args]);}
   };
   const node={tag,calls,context,dataset:{},style:{},hidden:false,width:0,height:0,attributes:{},
    setAttribute(k,v){this.attributes[k]=v;},getContext:()=>context,remove(){this.removed=true;}};
@@ -187,4 +188,22 @@ test('dense region labels report overflow instead of painting unreadable overlap
  const omitted=Number(note[2].match(/\d+/)[0]);
  assert.equal(labels.length+omitted,300,'overflow count preserves the complete region count');
  assert.equal(calls.filter(call=>call[0]==='rect').length,300,'crowded text does not remove the actual geometry');
+});
+
+test('partially offscreen regions clamp label anchors into the viewport and circles render hit-balls',()=>{
+ const f=fixture(),api=createBrowserDebugGeometryFrames(f.view),visible=f.target(),element=f.host();visible.screenWidth=720;
+ const data={width:720,height:480,
+  rects:[{kind:'region',label:'Region 3: Hanging and mounting',x:410,y:-100,width:260,height:202},{kind:'draw',label:'Baby',x:300,y:240,width:80,height:120}],
+  polygons:[{kind:'region',label:'Window flight',points:[[-50,49],[91,49],[91,176],[-50,176]],closed:true}],
+  circles:[{kind:'hit',label:'',x:340,y:280,radius:14}]};
+ api.show(record(element,1,data),visible);
+ const calls=f.made[0].calls;
+ assertReadable(calls,720,480);
+ assert.deepEqual(calls.filter(call=>call[0]==='arc'),[['arc',340,280,14,0,Math.PI*2]]);
+ assert.ok(calls.some(call=>call[0]==='text'&&call[2]==='Draw bounds'));
+ assert.ok(calls.some(call=>call[0]==='text'&&call[2]==='Hit-test bounds'));
+ for(const path of strokedPaths(calls)){
+  const [[x0,y0]]=path;
+  if(path.length===2&&x0>=400)assert.ok(y0>=0,'partially negative wall region anchors its leader inside the visible top edge');
+ }
 });

@@ -1,7 +1,15 @@
 import {hiddenWallDecoration} from './native-wall-decorations.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import {isNativeCaseTable} from './native-case-construction.js';
+import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativeFlowersTable} from './native-sprite-flowers.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {wideBeachWaveBounds} from './native-wide-beach-wave.js';
 import {surfaceMapHorizonAt} from './native-area-surface-map.js';
@@ -28,10 +36,12 @@ const regionPurposes=Object.freeze({
 });
 const regionLabel=index=>'Region '+index+(regionPurposes[index]?': '+regionPurposes[index]:' bounds');
 const bytes=value=>nativeRuntimeMemoryFor(value)?.bytes(value)??null;
+const ownerBytes=value=>{const h=nativeRuntimeMemoryFor(value);return h?h.bytes(h.owner(value)):null;};
 const view=value=>{const b=bytes(value);return b?new DataView(b.buffer,b.byteOffset,b.byteLength):null;};
+const ownerView=value=>{const b=ownerBytes(value);return b?new DataView(b.buffer,b.byteOffset,b.byteLength):null;};
 const count=(value,available)=>Math.max(0,Math.min(value|0,available,LIMIT));
 const rect=(s,offset)=>[0,4,8,12].map(n=>s?.['field'+(offset+n).toString(16)]);
-const nativeRect=(s,offset)=>{const d=view(s);return d&&d.byteLength>=offset+16?[0,4,8,12].map(n=>d.getInt32(offset+n,true)):rect(s,offset);};
+const nativeRect=(s,offset)=>{const d=view(s)??ownerView(s);if(d&&d.byteLength>=offset+16)return[0,4,8,12].map(n=>d.getInt32(offset+n,true));const o=ownerView(s);return o&&o.byteLength>=offset+16?[0,4,8,12].map(n=>o.getInt32(offset+n,true)):rect(s,offset);};
 const pointerRows=(value,size,visit)=>{
  const h=nativeRuntimeMemoryFor(value);if(!h)return;
  for(let i=0,n=count(size,h.bytes(value).length/4);i<n;i++){const item=h.readPointer(value,i*4);if(item)visit(item,i);}
@@ -110,26 +120,59 @@ function collect(world,target,ox,oy){
  function actorGeometry(actor){
   if(seen.has(actor))return;seen.add(actor);
   const s=actor.execution;if(!s||s.flag1c8||hiddenWallDecoration(actor))return;
+  const propKind=nativeKitchenPropKind(s.field0);
   if(s.flag3667){
    add('hit','',rect(s,0x140));
    const grab=rect(s,0x3bb0);
    if(grab.some(value=>value!==undefined&&value!==0))add('hit','',grab);
   }
-  if(nativeKitchenPropKind(s.field0)==='bhwave'){
+  if(propKind==='bhwave'){
    const r=wideBeachWaveBounds(world,actor,{field0:s.field140,field4:s.field144,field8:s.field148,fieldc:s.field14c});
    add('region','Wave water',[r.field0,r.field4,r.field8,r.fieldc]);
   }
   if(s.field3678)add('shelf','Sprite boundary',nativeRect(s.field3678,12));
-  if(nativeKitchenPropKind(s.field0)==='salonclosetcase'){
+  if(propKind==='salonclosetcase'){
    add('shelf','Closet inventory',rect(s.field3cd0,0));
    add('hit','Closet drop area',rect(s.field3ce0,0));
    rectangles(s.field3d00?.field0,s.field3d00?.field4,'shelf','');
    add('hit','Closet previous',rect(s.field3c60,0));
    add('hit','Closet next',rect(s.field3c70,0));
   }
-  if(isNativeCaseTable(s.field0)&&s.field3c60===1){
-   add('shelf','Case inventory',rect(s,0x3de8));
-   rectangles(s.field3e0c,s.field3e10,'shelf','');
+  if(isNativeKitchenCabinetTable(s.field0)){
+   if(s.field353c===2){
+    add('shelf','Cabinet inventory',nativeRect(s,0x3c80));
+    rectangles(s.field3ca8,s.field3cac,'shelf','');
+    add('hit','Cabinet close',nativeRect(s,0x3c70));
+   }else add('hit','Cabinet door',nativeRect(s,0x3c60));
+  }
+  if(isNativeCaseTable(s.field0)){
+   const caseBytes=ownerBytes(s),inAdoption=isNativeAdoptionAreaTable(area.field0);
+   for(let i=0;i<10;i++){
+    if(inAdoption&&(i===0||i===1))continue;
+    const enabled=caseBytes&&caseBytes.length>0x3e30+i?(caseBytes[0x3e30+i]&255)!==0:Boolean(s['flag'+(0x3e30+i).toString(16)]);
+    if(enabled)add('hit','',nativeRect(s,0x3c74+i*16));
+   }
+   if(s.field3c60===1){
+    add('shelf','Case inventory',nativeRect(s,0x3de8));
+    rectangles(s.field3e0c,s.field3e10,'shelf','');
+    if((s.field3d30|0)!==0)add('hit','Case scroll',nativeRect(s,0x3ce4));
+   }
+  }
+  if(!s.flag3667){
+   const familyKind=nativeFamilyRoomBackgroundKind(s.field0),nurseryKind=nativeNurseryPropKind(s.field0);
+   if(familyKind==='background')add('hit','Fireplace switch',nativeRect(s,0x3c60));
+   else if(familyKind==='foreground'){
+    const r=nativeRect(s,0x140);
+    if(world.wideFamilyWindowActive?.()&&Number.isFinite(r[2]))r[2]=Math.min(r[2],world.restoredFamilyRoom===true?963:964);
+    add('hit','Window',r);
+   }else if(nurseryKind==='window'||propKind==='window'||propKind==='salondoor')add('hit','Window',nativeRect(s,0x140));
+   else if(nurseryKind==='mobile')add('hit','Mobile',nativeRect(s,0x140));
+   else if(propKind==='sink')add('hit','Sink',nativeRect(s,0x140));
+   else if(propKind==='westdoor')add('hit','Saloon door',nativeRect(s,0x140));
+   else if(propKind==='westhandle'||propKind==='salonhandle'||propKind==='circuspump')add('hit','Handle',nativeRect(s,0x140));
+   else if(propKind==='circusart'&&(s.field3c64|0)>=0)add('hit','Interactive prop',nativeRect(s,0x140));
+   else if(s.field0===NATIVE_DOOR_TABLES.root)add('hit','Door',nativeRect(s,0x140));
+   else if(s.field0===NATIVE_MOUSE_SPRITE_TABLES.root||nativeFamilyRoomToyKind(s.field0)==='seed'||isNativeFlowersTable(s.field0))add('draw','',nativeRect(s,0x140));
   }
   const kind=nativeEditorOutlineKind(s.field0);
   if(kind&&!['bmp','staticbmp'].includes(kind)){
