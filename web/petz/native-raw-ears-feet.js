@@ -35,12 +35,14 @@ const EAR_PAIRS = {
   cat: [[24, 9], [24, 11]],
   dog: [[52, 5], [52, 29], [5, 6], [29, 30]],
 };
+EAR_PAIRS.horse = EAR_PAIRS.cat;
 const FEET_PAIRS = {
   cat: [[23, 19], [23, 20], [23, 21], [22, 16], [22, 17], [22, 18],
     [42, 52], [42, 53], [42, 54], [41, 49], [41, 50], [41, 51]],
   dog: [[37, 33], [37, 34], [37, 35], [13, 9], [13, 10], [13, 11],
     [36, 44], [36, 45], [36, 46], [12, 20], [12, 21], [12, 22]],
 };
+FEET_PAIRS.horse = FEET_PAIRS.cat;
 
 // A frame built by createNativeRawFrameStorage, for in-range balls:
 // points[ball][axis] is the Int16 at 14 + ball * 10 + axis * 2, which the

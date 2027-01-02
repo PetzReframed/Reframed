@@ -47,6 +47,7 @@ const FACE = {
   cat: { from: 29, to: 37, targets: [37, 40, 7, 31, 30, 55, 56, 4, 5, 57, 58, 59, 60, 61, 62, 65, 65] },
   dog: { from: 53, to: 55, targets: [55, 56, 51, 39, 15, 63, 64, 17, 41, 65, 65] },
 };
+FACE.horse = FACE.cat;
 
 // A frame built by createNativeRawFrameStorage, for in-range balls:
 // points[ball][axis] is the Int16 at 14 + ball * 10 + axis * 2, which the

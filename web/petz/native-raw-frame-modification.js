@@ -39,8 +39,8 @@ export function createNativeRawFrameModification(actor, world) {
       if (read("field1b26c") > 0) stage("projectRawBallz");
       return;
     }
-    if (type !== 1 && type !== 2) return;
-    const species = type === 1 ? "cat" : "dog";
+    if (type !== 1 && type !== 2 && type !== 3) return;
+    const species = type === 1 || type === 3 ? "cat" : "dog";
     stage("updateRawFrameAlignment", species);
     const body = read("field118d8");
     if (body !== 0) stage("extendRawBody", species, body);

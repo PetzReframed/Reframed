@@ -5,6 +5,7 @@ import { nativeLnzAddedDefinition, nativeLnzProjectionDefinition } from "./nativ
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
 import { nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
+import { createHorseHairState, invalidateHorseHairPoseCache, stepHorseHairState } from "./native-horse-hair-physics.js";
 import { nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
 
 // Validated raw paths for added balls, projection rules and head rotation. For the canonical
@@ -209,6 +210,7 @@ export function createNativeFramePose(actor, world) {
     return result.map((value, axis) => (value + coordinate(pivot, axis)) | 0);
   };
   if (typeof world?.getRawFrameNode !== "function") fail("getRawFrameNode");
+  const horseHairStates = new WeakMap();
   return {
     apply(nodeKey, state, frame, rawFrame, capturedCount, words) {
       const node = object(world.getRawFrameNode(actor, nodeKey), "live receiver");
@@ -317,6 +319,36 @@ export function createNativeFramePose(actor, world) {
         const transformed = headRotation(state, coordinates, pivot);
         const destination = point(frame.field544, ball);
         for (let axis = 0; axis < 3; axis++) store(destination, axis, transformed[axis]);
+      }
+      const hairSpec = params(node)?.horseHairSpec ?? null;
+      if (hairSpec) {
+        const header = frame.field544;
+        const basePoints = Array.from({ length: capturedCount }, (_, b) => {
+          const p = point(header, b);
+          return [coordinate(p, 0), coordinate(p, 1), coordinate(p, 2)];
+        });
+        let entry = horseHairStates.get(node);
+        if (!entry || entry.spec !== hairSpec) {
+          entry = { spec: hairSpec, sim: createHorseHairState(hairSpec, basePoints), lastTick: null };
+          horseHairStates.set(node, entry);
+        }
+        const tick = world?.horseHairTick ?? null;
+        const shouldStep = tick === null || entry.lastTick !== tick;
+        const res = stepHorseHairState(hairSpec, entry.sim, basePoints, {
+          velocity: world?.horseHairVelocity ?? [0, 0, 0],
+          swishPhase: world?.horseHairSwishPhase ?? 0,
+          swishAmplitude: world?.horseHairSwishAmplitude ?? 0,
+          steps: shouldStep ? 1 : 0,
+        });
+        if (tick !== null) entry.lastTick = tick;
+        for (const [ball, [hx, hy, hz]] of res.positions) {
+          if (ball < 0 || ball >= capturedCount) continue;
+          const dest = point(header, ball);
+          store(dest, 0, hx);
+          store(dest, 1, hy);
+          store(dest, 2, hz);
+        }
+        invalidateHorseHairPoseCache(node, res.maxDelta);
       }
       if (integer(state.field50, "forced tilt byte", 0, 255) === 0) {
         const yaw = integer(state.field40, "actor yaw"), base = integer(node.field9a18, "tilt base");

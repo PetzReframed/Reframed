@@ -10,6 +10,7 @@ import { NATIVE_TEXTURE_REMAP, NATIVE_TEXTURE_BAND_REMAP } from "../native-textu
 import { createNativeBitmapPaletteTables } from "../native-texture-codec.js";
 import { NATIVE_BASE_BODY_AREAS } from "../native-lnz-ball-groups.js";
 import { NATIVE_HEAD_FLAGS } from "../native-base-ball-sizes.js";
+import { parseHorseHairSections } from "../native-horse-hair-physics.js";
 import { nativeDefinitionColor, nativeCircleColor } from "../color-state.js";
 import { PetEditorRefusal } from "./pet-editor-refusal.js";
 
@@ -51,7 +52,7 @@ export const BODY_GROUPS = Object.freeze(["body balls", "right leg balls", "left
   "left brow balls", "extra balls", "extra head balls"]);
 // Head size scaling selects the head categories, feet scaling the hand and foot categories 4 to 7
 // (native-base-ball-sizes.js); the head's pivot ball is the species'.
-const HEAD_PIVOTS = Object.freeze({ cat: 24, dog: 52 });
+const HEAD_PIVOTS = Object.freeze({ cat: 24, dog: 52, horse: 24 });
 const inHead = category => NATIVE_HEAD_FLAGS[category] === 1;
 const inFeet = category => category >= 4 && category <= 7;
 // 470a5f initializes all 14 added-ball words before reading columns; column 6 is discarded scratch.
@@ -128,9 +129,12 @@ export function previewDefinition(text, label, species, { loose = false, seed } 
     fail("model.inheritance");
   }
   const own = sections.get("species");
-  const expectedSpecies = species === "cat" ? 1 : 2;
-  if (!own || (!loose && own.length !== 1) || (loose ? looseInt(own[0], -1) !== expectedSpecies : whole(Math.trunc(numbers(own[0])[0])) !== expectedSpecies) ||
-      (!loose && own[0] !== String(expectedSpecies))) {
+  const actualSpecies = own ? (loose ? looseInt(own[0], -1) : whole(Math.trunc(numbers(own[0])[0]))) : -1;
+  const speciesOk = species === "cat" ? (actualSpecies === 1 || actualSpecies === 3)
+    : species === "horse" ? actualSpecies === 3
+    : actualSpecies === 2;
+  if (!own || (!loose && own.length !== 1) || !speciesOk ||
+      (!loose && own[0] !== String(actualSpecies))) {
     fail("model.species");
   }
   const ballCount = loose ? 67 : rows(sections, "ballz info").length;
@@ -916,8 +920,10 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
   }
   const [lines, addedLines, linePositions] = splitConnections(geometry.lines);
   const [whiskers, addedWhiskers, whiskerPositions] = splitConnections(geometry.whiskers);
+  const horseHair = parseHorseHairSections(adult);
   const model = {
     baseBallCount: count, geometryVersion: 2, breed: file.replace(/\.[^.]*$/, ""), species,
+    ...(horseHair ? { horseHair } : {}),
     balls: own, lines, whiskers,
     paintballs: geometry.paintballs.filter(row => row.ball < count),
     frames: geometry.frames.map(frame => frame.slice(0, count)),

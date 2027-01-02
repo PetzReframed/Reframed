@@ -25,6 +25,7 @@ import { prepareNativeLiveMoveFrames, prepareNativeLiveBaseProjectFrames,
   prepareNativeLiveAddedProjectFrames } from "./native-live-move-project.js";
 import { prepareNativeLiveCoordinateTransform } from "./native-live-coordinate-transform.js";
 import { prepareNativeLiveHeadRotationModel } from "./native-live-head-rotation.js";
+import { createHorseHairState, stepHorseHairState } from "./native-horse-hair-physics.js";
 
 export const BODY_SCALE = .75;
 
@@ -3221,6 +3222,21 @@ export function prepareBodyModel(base, {
   if (headRotations !== null) {
     bodyTextureRequests(model);
     model = prepareNativeLiveHeadRotationModel(model, headRotations);
+  }
+  if (model.horseHair && model.frames.length > 0) {
+    const sim = createHorseHairState(model.horseHair, model.frames[0]);
+    if (sim) {
+      const nextFrames = model.frames.map((frame, idx) => {
+        const res = stepHorseHairState(model.horseHair, sim, frame, { steps: idx === 0 ? 12 : 1 });
+        if (!res.positions.size) return frame;
+        const copy = frame.slice();
+        for (const [ball, pos] of res.positions) {
+          if (ball >= 0 && ball < copy.length) copy[ball] = pos;
+        }
+        return copy;
+      });
+      model = { ...model, frames: nextFrames };
+    }
   }
   if (actorRotations !== null) actorRotations = actorRotations.map((rotation, frame) =>
     resolveActorRotation(model, rotation, model.frameRotations[frame]));

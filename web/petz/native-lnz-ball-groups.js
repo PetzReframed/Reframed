@@ -20,7 +20,7 @@ const dog = Object.freeze([
   1, 1, 1, 15, 8, 15, 8, 15, 15, 13, 13, 13, 13, 13, 13, 16, 16, 0, 0,
 ]);
 // The same tables by species, for readers outside a live LnZ (the pet editor's preview, editor/preview-model.js).
-export const NATIVE_BASE_BODY_AREAS = Object.freeze({ cat, dog });
+export const NATIVE_BASE_BODY_AREAS = Object.freeze({ cat, dog, horse: cat });
 const fail = name => { throw new Error(`Native LnZ ball groups require ${name}.`); };
 const record = value => {
   if (!value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) fail("live LnZ record");
@@ -59,7 +59,7 @@ export function countNativeLnzBodyAreas(lnz) {
 
 export function updateNativeLnzBallGroups(lnz) {
   record(lnz);
-  const species = signed(lnz.field18), initial = species === 1 ? cat : species === 2 ? dog : null;
+  const species = signed(lnz.field18), initial = species === 1 || species === 3 ? cat : species === 2 ? dog : null;
   if (initial !== null) {
     for (let i = 0; i < initial.length; i++) write(lnz.field74, i, initial[i], "body categories");
   }
