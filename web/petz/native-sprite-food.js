@@ -3,6 +3,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
+import {nativeToyDispenserPath} from './native-breed-load-info.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeBannerLoading} from './native-banner-loading.js';
 import {createNativeToyPickup} from './native-toy-pickup.js';
@@ -61,7 +62,7 @@ export function createNativeSpriteFood(world,invokeVirtual){
  function banner(actor,path){const heap=nativeRuntimeMemoryFor(actor),member=actor.execution.field364c,views=createNativeHeapRecordViews(heap,heap.owner(actor));use('loadNativeStarterToyBanner',(a,m,t,p,v)=>createNativeBannerLoading(world).loadNativeBreedBanner(a,m,t,p,v),actor,member,member.field0,path,views.record(0x3650,12));}
  // Module +2f0 10001650: DLLNew(2, own path, 1) cast from XDownload to ToySprite.
  function dispense(actor){
-  const path=`\\Resource\\${actor.execution.field0.module.container.replaceAll('/','\\')}`,heap=nativeRuntimeMemoryFor(actor);
+  const path=nativeToyDispenserPath(actor),heap=nativeRuntimeMemoryFor(actor);
   const value=use('loadNativeHostToyDownload',(type,p,selector)=>createNativeDownloadLoading(world,heap).load(type,p,selector),2,path,1);
   if(nil(value))return null;if(world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(value?.execution?.field0??value?.field0))return value; //__RTDynamicCast XDownload->ToySprite of a known toy class
   return call('castNativeHostToyDownload',value,'XDownload','ToySprite');

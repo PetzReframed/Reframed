@@ -443,6 +443,9 @@ export function registerNativeResourceModules(registry, entries, {pinned = true,
 }
 
 const itemAppearance=new Set(['SPR','LNZ','CLZ','BMP']);
+const itemBannerRows=new Map([['Toyz/Candy Hearts.toy','BEVENT_TREA_H1']]);
+const allowsItemRow=(container,type,name)=>itemAppearance.has(type)||
+ type==='TXT'&&itemBannerRows.get(container)===nameKey(name);
 function itemTemplate(state,template){
   const identity=template&&publishedSnapshotModules.get(template.container.toLowerCase());
   const owner=state?.records.get(template);
@@ -462,7 +465,7 @@ export function nativeItemTemplateResources(registry,container,{readonly=false}=
   const state=moduleRegistries.get(registry),template=state?.modules.get(container.toLowerCase());
   const result=[];
   for(const {resource:{type,name,language},bytes} of itemTemplate(state,template).resources.values()){
-    if(!itemAppearance.has(type))continue;
+    if(!allowsItemRow(template.container,type,name))continue;
     if(!bytes)fail('unloaded item appearance');
     result.push({type,name,language,bytes:readonly?bytes:bytes.slice()});
   }
@@ -510,7 +513,7 @@ export function installNativeItemResources(registry,template,{container,id,origi
     ([...owner.resources.keys()].some(k=>k.startsWith('LNZ:'))||Boolean(sharedToyLnzRow(state,template)));
   for(const {type,name,language,bytes} of edits){
     const key=type+':'+nameKey(name),row=owner.resources.get(key);
-    if(!itemAppearance.has(type)||!(bytes instanceof Uint8Array)||!bytes.length||changes.has(key)||pictures.has(key))fail('invalid item appearance');
+    if(!allowsItemRow(template.container,type,name)||!(bytes instanceof Uint8Array)||!bytes.length||changes.has(key)||pictures.has(key))fail('invalid item appearance');
     if(!row&&type==='BMP'&&((kind==='clothes'&&template.container.startsWith('Clothes/')&&container.startsWith('Clothes/'))||hasToyLnz)){
       if(typeof language!=='string'||!/^\d{1,5}$/.test(language)||Number(language)>65535||bytes.length>RESOURCE_LIMIT)fail('invalid item appearance');
       validateNativeResourceBitmap(bytes);

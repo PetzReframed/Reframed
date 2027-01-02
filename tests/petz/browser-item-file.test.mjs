@@ -5,7 +5,9 @@ import {memoryIndexedDB} from './local-files-idb-model.mjs';
 import {inspectItemFile,itemResources,stockItemById,ItemFileError} from '../../web/petz/browser-item-file.js';
 import {encodeSprite,filmstripSprite,validateToySprite,scan} from '../../web/petz/browser-item-sprites.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from '../../web/petz/native-item-code-evidence.js';
-import {readItemModule,customBreedSha256} from '../../web/petz/custom-breed-file.js';
+import {NATIVE_ITEM_PROGRAM_SIGNATURES} from '../../web/petz/native-item-program-signatures.js';
+import {replaceModuleResourceTree} from '../../web/petz/breed-file.js';
+import {encodeIdentityStringsBlock,readItemModule,customBreedSha256} from '../../web/petz/custom-breed-file.js';
 import {gameFilesAvailable,gameFiles} from './game-files.mjs';
 
 const ball='Auto-Rolling Ball.toy',antlers='Antlers.clo';
@@ -1182,4 +1184,239 @@ test('Xmas Light Box clones convert all four numbered child filmstrips and clone
  pw32(exp+12,rva+40);pd.write('Lounge Chair.toy',exp+40);
  const pillowInfo=inspectItemFile('Lounge Chair.toy',pillowBytes);
  assert.equal(pillowInfo.templateId,'Toyz/Blue Pillow.toy');
+});
+
+function encodeAdjectiveCode(slots){
+ const chunks=[];
+ for(const slot of slots){
+  if(slot.length===2){
+   const [adj,val]=slot;
+   chunks.push(Uint8Array.of(0x6a,(val??0)&0xff,0x6a,adj&0xff,0x8b,0xce,0xff,0x90,0x90,0x01,0x00,0x00));
+  }else{
+   const [adj,base,mod]=slot;
+   const buf=new Uint8Array(17),dv=new DataView(buf.buffer);
+   buf[0]=0xb9;dv.setInt32(1,mod,true);
+   buf[5]=0xf7;buf[6]=0xf9;
+   buf[7]=0x83;buf[8]=0xc2;buf[9]=base&0xff;
+   buf[10]=0x52;buf[11]=0x6a;buf[12]=adj&0xff;
+   buf[13]=0xff;buf[14]=0x93;buf[15]=0x90;buf[16]=0x01;
+   chunks.push(buf,Uint8Array.of(0x00,0x00));
+  }
+ }
+ const out=new Uint8Array(512);
+ let at=16;
+ for(const c of chunks){out.set(c,at);at+=c.length;}
+ out[at]=0xc3;
+ return out;
+}
+
+function dllItemModule(size=2048){
+ const b=emptyItemModule(size);
+ b.writeUInt16LE(0x2102,150);
+ b.writeUInt32LE(4096,184);
+ b.writeUInt32LE(512,188);
+ b.writeUInt32LE(12288,208);
+ b.writeUInt32LE(512,212);
+ return b;
+}
+
+test('Candy Hearts clones map all three treat filmstrips and normalize blanked treat banners',t=>{
+ const template=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Toyz/Candy Hearts.toy');
+ const basePe=dllItemModule(2048);
+ basePe[512]=0x42;
+ const synthetic={...template,sha256:customBreedSha256(basePe.subarray(512,1024))};
+ NATIVE_ITEM_CODE_EVIDENCE.push(synthetic);
+ t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(synthetic),1));
+ const main=toyStrip(['RestingA',21]),away=toyStrip(['AwayA',22]);
+ const treats=[31,32,33].map(c=>toyStrip(['RestingA',c]));
+ const banner=Buffer.from(
+  '          \tX\t0\t0\t0\t0\t-1\t-1\t-1\t-1\t-1\t-1\t0\t1\t70\t1\r\n'+
+  '          \t0\t0\t0\t0\t-1\t-1\t-1\t-1\t-1\t-1\t0\t1\t70\t1\r\n','latin1');
+ const loadInfo=Buffer.alloc(148);
+ loadInfo.writeInt32LE(2,0);
+ loadInfo.write('Sprite_TBob_V1',4,'latin1');
+ loadInfo.writeInt32LE(10474,68);loadInfo.writeInt32LE(3,72);
+ loadInfo.write('Sprite_Treb_V1',76,'latin1');
+ loadInfo.writeInt32LE(10378,140);loadInfo.writeInt32LE(1,144);
+ const strings=encodeIdentityStringsBlock(new Map([[1001,'Cracker Treatz'],[1002,'TBob_V1']]));
+ const pe=replaceModuleResourceTree(basePe,[
+  {kind:'FLH',name:'TBOB_V1',language:1033,bytes:main.header},
+  {kind:'FLM',name:'TBOB_V1',language:1033,bytes:main.pixels},
+  {kind:'FLH',name:'TBOB_V1_AWAY',language:1033,bytes:away.header},
+  {kind:'FLM',name:'TBOB_V1_AWAY',language:1033,bytes:away.pixels},
+  ...treats.flatMap((tr,i)=>[
+   {kind:'FLH',name:'TREB_V'+(i+1),language:1033,bytes:tr.header},
+   {kind:'FLM',name:'TREB_V'+(i+1),language:1033,bytes:tr.pixels},
+  ]),
+  {kind:'TXT',name:'BEVENT_TREB_V1',language:1033,bytes:banner},
+  {kind:6,name:63,language:1033,bytes:strings},
+  {kind:10,name:1003,language:1033,bytes:loadInfo},
+ ]);
+ const info=inspectItemFile('Cracker Treatz.toy',pe);
+ assert.equal(info.templateId,'Toyz/Candy Hearts.toy');
+ assert.equal(info.id,10474);
+ const originals=[
+  ...['TBOX_H1','TBOX_H1_AWAY','TREA_H1','TREA_H2','TREA_H3'].map((name,i)=>({
+   type:'SPR',name,language:'1033',bytes:toyStrip([i===1?'AwayA':'RestingA',9]).sprite,
+  })),
+  {type:'TXT',name:'BEVENT_TREA_H1',language:'1033',bytes:Buffer.from('349\tX\t0\r\n','latin1')},
+ ];
+ const edits=itemResources(info,pe,originals);
+ assert.deepEqual(edits.map(r=>r.type+':'+r.name),[
+  'SPR:TBOX_H1','SPR:TBOX_H1_AWAY','SPR:TREA_H1','SPR:TREA_H2','SPR:TREA_H3','TXT:BEVENT_TREA_H1',
+ ]);
+ assert.match(new TextDecoder('latin1').decode(edits[5].bytes),/^0\tX\t0/);
+});
+
+test('Tinker-edited retail items verify against stock code digests and extract edited adjectives',t=>{
+ const templateId='Clothes/Pink Bow.clo';
+ const sig=NATIVE_ITEM_PROGRAM_SIGNATURES[templateId];
+ const legacy=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId===templateId);
+ const stockCode=encodeAdjectiveCode(sig.slots);
+ const basePe=dllItemModule(2048);
+ basePe.set(stockCode,512);
+ const synthetic={...legacy,sha256:customBreedSha256(basePe.subarray(512,1024))};
+ NATIVE_ITEM_CODE_EVIDENCE.push(synthetic);
+ t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(synthetic),1));
+
+ const editedSlots=sig.slots.map(s=>s[0]===6?[6,5]:s[0]===8?[8,60,11]:s);
+ const editedPe=Buffer.from(basePe);
+ editedPe.set(encodeAdjectiveCode(editedSlots),512);
+ const loadInfo=Buffer.alloc(76);
+ loadInfo.writeInt32LE(1,0);
+ loadInfo.write('Sprite_Clot_BowCustom',4,'latin1');
+ loadInfo.writeInt32LE(24138,68);loadInfo.writeInt32LE(3,72);
+ const clz=Buffer.from('[Add Clothing]\r\nHat\r\nend\r\n100 100 60\r\n-24 0 0 0 20 35 0 0 1 5 -1\r\nend\r\nend\r\n','latin1');
+ const strings=encodeIdentityStringsBlock(new Map([[1001,'Gingham Bow'],[1002,'Clot_BowCustom']]));
+ const packed=replaceModuleResourceTree(editedPe,[
+  {kind:'CLZ',name:'CLOT_BOWCUSTOM',language:1033,bytes:clz},
+  {kind:6,name:63,language:1033,bytes:strings},
+  {kind:10,name:1003,language:1033,bytes:loadInfo},
+ ]);
+ const info=inspectItemFile('Gingham Bow.clo',packed);
+ assert.equal(info.templateId,templateId);
+ assert.deepEqual(info.adjectives,{color:5,weight:60});
+
+ // Tampering with category adjective 2 or non-adjective code bytes must still fail.
+ const badCat=Buffer.from(packed);
+ badCat.set(encodeAdjectiveCode(sig.slots.map(s=>s[0]===2?[2,3]:s)),512);
+ assert.throws(()=>inspectItemFile('Gingham Bow.clo',badCat),refusal('program'));
+ const badByte=Buffer.from(packed);
+ badByte[512]^=0x90;
+ assert.throws(()=>inspectItemFile('Gingham Bow.clo',badByte),refusal('program'));
+});
+
+function buildSdkModule({
+ kind='toy',dllName='Blue Dog Food Bowl.toy',exeName='Petz 4.exe',crtName='VCRUNTIME140.dll',
+ majorLinker=14,rtti=['ToySprite','Sprite_Bowl','Sprite_BowlCustom'],adjectives=[[2,5],[6,11],[7,2]],
+ entries=[],
+}){
+ const bytes=Buffer.alloc(4608);
+ const u16=(at,n)=>bytes.writeUInt16LE(n,at),u32=(at,n)=>bytes.writeUInt32LE(n,at);
+ u16(0,0x5a4d);u32(60,128);u32(128,0x4550);u16(132,0x14c);u16(134,3);
+ u16(148,224);u16(150,0x2102);u16(152,0x10b);bytes[154]=majorLinker;
+ u32(184,4096);u32(188,512);u32(208,16384);u32(212,1024);
+ u32(244,16);
+ // Export dir in .rdata (RVA 8192, file offset 1536)
+ u32(248,8192);u32(252,200);
+ // Import dir in .rdata (RVA 8192+384, file offset 1536+384)
+ u32(256,8192+384);u32(260,80);
+ // Resource dir in .rsrc (RVA 12288, file offset 2048)
+ u32(264,12288);u32(268,2048);
+ const secs=[
+  [376,'.text',4096,1024,512,0x60000020],
+  [416,'.rdata',8192,1536,512,0x40000040],
+  [456,'.rsrc',12288,2048,2048,0x40000040],
+ ];
+ for(const [entry,name,rva,off,sz,flags] of secs){
+  bytes.write(name,entry,'ascii');
+  u32(entry+8,sz);u32(entry+12,rva);u32(entry+16,sz);u32(entry+20,off);u32(entry+36,flags);
+ }
+ bytes.set(encodeAdjectiveCode(adjectives),1024);
+ // Export directory at offset 1536 (RVA 8192)
+ const syms=['GetDLLVersion','GetFilmstrip','GetLoadInfo','GetSprite'];
+ u32(1536+12,8192+112);u32(1536+16,1);u32(1536+20,4);u32(1536+24,4);
+ u32(1536+28,8192+40);u32(1536+32,8192+56);u32(1536+36,8192+72);
+ let strOff=112+dllName.length+1;
+ bytes.write(dllName,1536+112,'ascii');
+ syms.forEach((sym,i)=>{
+  u32(1536+40+i*4,4096+4*i);
+  u32(1536+56+i*4,8192+strOff);
+  u16(1536+72+i*2,i);
+  bytes.write(sym,1536+strOff,'ascii');
+  strOff+=sym.length+1;
+ });
+ // Import directory at offset 1536+384 (RVA 8576)
+ [exeName,crtName,'KERNEL32.dll'].forEach((imp,i)=>{
+  const dOff=1536+384+i*20;
+  u32(dOff+12,8192+strOff);u32(dOff+16,8192+80+i*4);
+  bytes.write(imp,1536+strOff,'ascii');
+  strOff+=imp.length+1;
+ });
+ // RTTI strings in .rdata
+ for(const cls of rtti){
+  const tag='.?AV'+cls+'@@';
+  bytes.write(tag,1536+strOff,'ascii');
+  strOff+=tag.length+1;
+ }
+ return replaceModuleResourceTree(bytes,entries);
+}
+
+test('community C++ SDK bowls resolve food and water templates with extracted adjectives while rejecting corrupted retail modules',()=>{
+ const foodSeqs=[...[...'ABCDEF'].flatMap(s=>[['Grabbed'+s,21],['Dropped'+s,22],['Resting'+s,23],['Used'+s,24]]),['FrontA',25]];
+ const waterSeqs=[['GrabbedA',21],['DroppedA',22],['RestingA',23],['UsedA',24],['FrontA',25]];
+ const foodStrip=toyStrip(...foodSeqs),waterStrip=toyStrip(...waterSeqs),away=toyStrip(['AwayA',26]);
+ const loadInfo=id=>{
+  const b=Buffer.alloc(76);
+  b.writeInt32LE(1,0);b.write('Sprite_BowlCustom',4,'latin1');
+  b.writeInt32LE(id,68);b.writeInt32LE(3,72);
+  return b;
+ };
+ const catFoodBowl=buildSdkModule({
+  adjectives:[[2,5],[6,11],[7,2]],
+  entries:[
+   {kind:'FLH',name:'BOWLCUSTOM',language:1033,bytes:foodStrip.header},
+   {kind:'FLM',name:'BOWLCUSTOM',language:1033,bytes:foodStrip.pixels},
+   {kind:'FLH',name:'BOWLCUSTOM_AWAY',language:1033,bytes:away.header},
+   {kind:'FLM',name:'BOWLCUSTOM_AWAY',language:1033,bytes:away.pixels},
+   {kind:6,name:63,language:1033,bytes:encodeIdentityStringsBlock(new Map([[1001,'Clear Cat Food Bowl'],[1002,'BowlCustom']]))},
+   {kind:10,name:1003,language:1033,bytes:loadInfo(14501)},
+  ],
+ });
+ const foodInfo=inspectItemFile('Clear Cat Food Bowl.toy',catFoodBowl);
+ assert.equal(foodInfo.templateId,'Toyz/Blue Dog Food Bowl.toy');
+ assert.equal(foodInfo.source,'Petz 4');
+ assert.deepEqual(foodInfo.adjectives,{color:11,material:2});
+
+ const waterBowl=buildSdkModule({
+  adjectives:[[2,5],[6,11],[7,14]],
+  entries:[
+   {kind:'FLH',name:'BOWLCUSTOM',language:1033,bytes:waterStrip.header},
+   {kind:'FLM',name:'BOWLCUSTOM',language:1033,bytes:waterStrip.pixels},
+   {kind:'FLH',name:'BOWLCUSTOM_AWAY',language:1033,bytes:away.header},
+   {kind:'FLM',name:'BOWLCUSTOM_AWAY',language:1033,bytes:away.pixels},
+   {kind:6,name:63,language:1033,bytes:encodeIdentityStringsBlock(new Map([[1001,'Clear Water Bowl'],[1002,'BowlCustom']]))},
+   {kind:10,name:1003,language:1033,bytes:loadInfo(14502)},
+  ],
+ });
+ const waterInfo=inspectItemFile('Clear Water Bowl.toy',waterBowl);
+ assert.equal(waterInfo.templateId,'Toyz/Brown Water Bowl.toy');
+ assert.deepEqual(waterInfo.adjectives,{color:11});
+
+ // Retail MSVC6 linker + stock leaf RTTI without SHA-256 match must still be rejected.
+ const stockLeafLoad=Buffer.alloc(76);
+ stockLeafLoad.writeInt32LE(1,0);stockLeafLoad.write('Sprite_Bowl_D2',4,'latin1');
+ stockLeafLoad.writeInt32LE(14503,68);stockLeafLoad.writeInt32LE(3,72);
+ const fakeRetail=buildSdkModule({
+  exeName:'Petz 5.exe',crtName:'MSVCRT.dll',majorLinker:6,
+  rtti:['ToySprite','Sprite_Bowl','Sprite_Bowl_D2'],
+  adjectives:[[2,5],[6,5],[7,1]],
+  entries:[
+   {kind:'SPR',name:'BOWL_D2',language:1033,bytes:foodStrip.sprite},
+   {kind:'SPR',name:'BOWL_D2_AWAY',language:1033,bytes:away.sprite},
+   {kind:6,name:63,language:1033,bytes:encodeIdentityStringsBlock(new Map([[1001,'Corrupted Bowl'],[1002,'Bowl_D2']]))},
+   {kind:10,name:1003,language:1033,bytes:stockLeafLoad},
+  ],
+ });
+ assert.throws(()=>inspectItemFile('Corrupted Bowl.toy',fakeRetail),refusal('program'));
 });

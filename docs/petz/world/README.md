@@ -244,3 +244,4 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Wall decorations moved when changing room sizes](bugs/port/wall-items-on-room-switch.md) | Mounted wall items shifted onto curtains or wrong walls when switching between widescreen and Classic rooms. |
 | [Leaving the widescreen Circus could stop the game](bugs/port/widescreen-circus-fixture-travel.md) | Leaving the widescreen Circus could stop the game while tearing down room fixtures. |
 | [The Yarn Ball string was compressed or missing](bugs/port/yarn-string.md) | The Yarn Ball strand used byte offsets for horizontal motion on a 3-byte-per-pixel surface. |
+| [Custom item templates and multi-record dispensers were refused on import](bugs/port/custom-item-templates-and-dispensers.md) | Multi-record dispenser clones, adjective-edited retail items and C++ SDK item modules failed template or closet checks. |

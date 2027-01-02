@@ -1206,3 +1206,4 @@ Boundaries:
 - [Butterflies teach pets about themselves](bugs/original/butterflies-teach-pets-about-themselves.md) (original game): The butterfly's learning loop targets each pet itself.
 - [A butterfly choosing the cursor, a hole or the Enchanted Box stopped the game](bugs/port/butterfly-choosing-the-cursor-a-hole-or-the-enchanted-box-stopped-the-game.md) (port): Butterfly targets lacked routes, and the hold point was misread.
 - [A failed dance frame load raised an error instead of failing quietly](../pets/bugs/port/failed-dance-frame-load-raised-an-error.md) (port): The half-built frame node's library went to the XMemory destructor.
+- [Custom item templates and multi-record dispensers were refused on import](bugs/port/custom-item-templates-and-dispensers.md) (port): Multi-record dispenser clones, adjective-edited retail items and C++ SDK item modules failed template or closet checks.

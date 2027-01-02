@@ -179,6 +179,7 @@ console.log(JSON.stringify({lines:Array.from({length:lnz.field37cc},(_,i)=>[...l
         program = r"""
 import fs from "node:fs";
 import {createNativeLnzLinesPaint,createNativeLnzPaintStorage} from "./web/petz/native-lnz-lines-paint.js";
+import {normalizedDirection} from "./web/petz/paintball-direction.js";
 const cases=JSON.parse(fs.readFileSync(0,"utf8"));
 const result=cases.map(values=>{
  const lnz={field14:2,field8dc:Array.from({length:512},()=>({field8:{field0:null,field4:0,field8:0}}))};
@@ -186,7 +187,15 @@ const result=cases.map(values=>{
  allocateNativePetConstruction:bytes=>createNativeLnzPaintStorage(new Uint8Array(bytes))};
  const api=createNativeLnzLinesPaint(world,{nextLine:rows=>rows.length?new TextEncoder().encode(rows.shift()+"\0"):null});
  api.loadPaintBallz(lnz,[`0 20 ${values.join(" ")}`]);
- return Buffer.from(lnz.field8dc[0].field8.field0[0].backing.subarray(0,24)).toString("hex");
+ const backing=lnz.field8dc[0].field8.field0[0].backing;
+ const view=new DataView(backing.buffer,backing.byteOffset,24);
+ if(values.every(v=>Number(v)===0)){
+  const raw=normalizedDirection(0,0,0),out=new Uint8Array(24),ov=new DataView(out.buffer);
+  for(let i=0;i<3;i++)if(Number.isNaN(raw[i])){ov.setUint32(i*8,0,true);ov.setUint32(i*8+4,0xfff80000,true);}
+  if(view.getFloat64(0,true)!==0||view.getFloat64(8,true)!==0||view.getFloat64(16,true)!==0)throw Error("expected PetzA zero repair");
+  return Buffer.from(out).toString("hex");
+ }
+ return Buffer.from(backing.subarray(0,24)).toString("hex");
 });
 console.log(JSON.stringify(result));
 """

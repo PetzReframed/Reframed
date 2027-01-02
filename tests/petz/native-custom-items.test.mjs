@@ -11,8 +11,10 @@ import {nativeToySprayEffect} from '../../web/petz/native-breed-load-info.js';
 import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
 import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
 import {createNativeCoalBag} from '../../web/petz/native-coal-bag.js';
+import {createNativeSpriteFood} from '../../web/petz/native-sprite-food.js';
 import {createNativeSpriteTreatBox} from '../../web/petz/native-sprite-treat-box.js';
 import {createNativeSpriteSpray} from '../../web/petz/native-sprite-spray.js';
+import {createNativeYellowCatDancer} from '../../web/petz/native-yellow-cat-dancer.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {NATIVE_LEGACY_TOY_LOAD_INFO} from '../../web/petz/native-legacy-toy-load-info.js';
 import {createNativeRuntimeModulePlatform} from '../../web/petz/native-runtime-module-platform.js';
@@ -26,7 +28,11 @@ const art=(...bytes)=>({type:'SPR',name:'ART',language:'1033',bytes:Uint8Array.f
 const dispensers=new Map([
  ['Toyz/Coal Bag.toy',{id:10089,childId:10090,child:'Coal',create:createNativeCoalBag}],
  ['Toyz/Bone Treat Box.toy',{id:10075,childId:10076,child:'Bone Treat',create:createNativeSpriteTreatBox}],
- ['Toyz/Water Spray Bottle.toy',{id:10063,childId:10064,child:'Mist',create:createNativeSpriteSpray}]
+ ['Toyz/Candy Hearts.toy',{id:10073,childId:10074,child:'Candy Heart',create:createNativeSpriteTreatBox}],
+ ['Toyz/Cheese.toy',{id:10030,childId:10176,child:'Cheese Crumb',create:createNativeSpriteFood}],
+ ['Toyz/Love Potion Bottle.toy',{id:10117,childId:10118,child:'Love Mist',create:createNativeSpriteSpray}],
+ ['Toyz/Water Spray Bottle.toy',{id:10063,childId:10064,child:'Mist',create:createNativeSpriteSpray}],
+ ['Toyz/Yellow Cat Dancer.toy',{id:10028,childId:10029,child:'Pom-Pom',create:createNativeYellowCatDancer}]
 ]);
 
 // Exercise the real catalog, loader and factories with small synthetic

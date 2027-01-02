@@ -3,6 +3,7 @@ import {createNativeHeapRecordViews,nativeActorRecordViews,nativePlainHeapRecord
 import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
 import {createNativeHostInitialization} from './native-host-initialization.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
+import {nativeToyDispenserPath} from './native-breed-load-info.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeSoundStartup} from './native-sound-startup.js';
@@ -98,7 +99,7 @@ export function createNativeYellowCatDancer(world,invokeVirtual){
  const foley=(actor,event,flavor)=>sound(actor,event,flavor,true),pomFoley=(actor,event,flavor)=>sound(actor,event,flavor,false);
  // Dancer +2f0 100016e0: DLLNew(2, own path, 1) cast from XDownload to ToySprite.
  function dispense(actor){
-  const path=`\\Resource\\${NATIVE_YELLOW_CAT_DANCER_CONTAINER.replaceAll('/','\\')}`,heap=nativeRuntimeMemoryFor(actor);
+  const path=nativeToyDispenserPath(actor),heap=nativeRuntimeMemoryFor(actor);
   const value=use('loadNativeHostToyDownload',(type,p,selector)=>createNativeDownloadLoading(world,heap).load(type,p,selector),2,path,1);
   if(nil(value))return null;if(world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(value?.execution?.field0??value?.field0))return value;
   return call('castNativeHostToyDownload',value,'XDownload','ToySprite');

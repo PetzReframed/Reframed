@@ -11,6 +11,12 @@ import {nativeSignedRound} from './color-state.js';
 export function writeNativePaintOffsets(data,radius,round){
  const x=data.getFloat64(0,true),y=data.getFloat64(8,true),z=data.getFloat64(16,true);
  data.setInt32(0x20,radius,true);
+ if(x===0&&y===0&&z===0){
+  data.setInt32(0x28,0,true);
+  data.setInt32(0x2c,0,true);
+  data.setInt32(0x30,0,true);
+  return;
+ }
  const scale=radius/Math.sqrt(x*x+y*y+z*z);
  data.setInt32(0x28,round(x*scale),true);
  data.setInt32(0x2c,round(y*scale),true);

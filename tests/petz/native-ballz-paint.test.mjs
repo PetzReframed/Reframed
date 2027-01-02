@@ -83,9 +83,27 @@ test('actual paint vector traverses backwards, uses live model after draw and sh
  const events=[];f.world.drawNativeSurfaceCircle467500=(_s,p)=>{events.push(p.field4);ballz.field184=nextModel;};f.api.draw({},ballz,{},0,parent,state,frame);assert.deepEqual(events,[38,47]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
 
-test('zero-length normalized paint direction retains original x87 indefinite DWORDs',()=>{
+test('zero-length paint direction centers unprojected marks while culling projected horizon marks',()=>{
  const f=fixture(),point={};f.d.setFloat64(16,0,true);f.api.prepare(f.paint,10,point);
- assert.deepEqual(point,{field0:-2147483648,field4:-2147483648,field8:-2147483648});
+ assert.deepEqual(point,{field0:0,field4:0,field8:0});
+ const parent={field0:0,field4:0,field8:11,fieldc:11};
+ f.d.setUint8(0x44,1);assert.equal(f.api.place(f.paint,point,parent),false);
+ f.d.setUint8(0x44,0);assert.equal(f.api.place(f.paint,point,parent),true);
+ assert.deepEqual([0x6c,0x70,0x74,0x78].map(o=>f.d.getInt32(o,true)),[2,2,8,8]);
+ // Layered centered eye markings (42% white, 70% black pupil, 20% white eyeshine) also prepare cleanly in preview geometry.
+ const model={
+  balls:[{visible:true,fuzz:0}],
+  paintballs:[
+   {ball:0,sizePercent:20,direction:[0,-0,0],project:false,color:'#ffffff',colorIndex:245,texture:-1,outline:-1,outlineColor:null,fuzz:0},
+   {ball:0,sizePercent:70,direction:[0,0,0],project:false,color:'#000000',colorIndex:244,texture:-1,outline:-1,outlineColor:null,fuzz:0},
+   {ball:0,sizePercent:42,direction:[0,-0,0],project:false,color:'#ffffff',colorIndex:245,texture:-1,outline:-1,outlineColor:null,fuzz:0},
+  ],
+  frameRadii:[[10]],
+  frameRotations:[[[15,-20,30]]],
+ };
+ const prepared=preparePaintballRendering(model,new Map(),new Map(),45);
+ assert.deepEqual(prepared.frames[0].map(s=>s.geometry.center),[[0,0],[0,0],[0,0]]);
+ assert.deepEqual(prepared.frames[0].map(s=>s.geometry.diameter),[3,13,7]);
 });
 
 test('resizing a paint ball preserves the sign and order of all three authored offsets',()=>{

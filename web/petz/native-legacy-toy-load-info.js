@@ -13,6 +13,8 @@ export const legacyToyChildren=new Map([
  ['Toyz/Bacon Treat Box.toy','TREA_B2'],
  ['Toyz/Beef Treat Box.toy','TREA_B1'],
  ['Toyz/Bone Treat Box.toy','TREA_O1'],
+ ['Toyz/Candy Hearts.toy','TREA_H1'],
+ ['Toyz/Cheese.toy','CRUM_C1'],
  ['Toyz/Chicken Treat Box.toy','TREA_C1'],
  ['Toyz/Cotton Candy Treat Box.toy','TREA_C2'],
  ['Toyz/Fish Treat Box.toy','TREA_F1'],
@@ -21,6 +23,7 @@ export const legacyToyChildren=new Map([
  ['Toyz/Popcorn Treat Box.toy','TREA_P1'],
  ['Toyz/Spider Snacks Box.toy','TREA_S1'],
  ['Toyz/Flea Spray Bottle.toy','MIST_F1'],
+ ['Toyz/Love Potion Bottle.toy','MIST_L1'],
  ['Toyz/Perfume Spray Bottle.toy','MIST_P1'],
  ['Toyz/Water Spray Bottle.toy','MIST_W1'],
  ['Toyz/Carrot Seeds.toy','SEED_C1'],
@@ -33,10 +36,12 @@ export const legacyToyChildren=new Map([
  ['Toyz/Exotic Seeds II.toy','FLOWER_E2'],
  ['Toyz/Sunflower Seeds.toy','SEED_S1'],
  ['Toyz/Xmas Light Box.toy','XMAS_L1'],
- ['Toyz/Xmas Ornament Box.toy','XMAS_B1']
+ ['Toyz/Xmas Ornament Box.toy','XMAS_B1'],
+ ['Toyz/Yellow Cat Dancer.toy','PPOM_Y1']
 ]);
 
 const legacyToyChildSeriesCount=new Map([
+ ['Toyz/Candy Hearts.toy',3],
  ['Toyz/Xmas Light Box.toy',4],
  ['Toyz/Xmas Ornament Box.toy',3]
 ]);

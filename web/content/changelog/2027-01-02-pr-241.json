@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Fixed custom .toy and .clo imports in File Manager for Candy Hearts, Cheese, Love Potion Bottle, and Yellow Cat Dancer dispenser clones, Tinker and hex-edited retail items, and community C++ SDK item modules, applying their configured colors, flavors, and item traits automatically."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed centered 0, 0, 0 paintball markings (such as pupils and eyeshines on addball 3D toys, hexed pets, and custom clothes) so they render in gameplay, previews, and Image Maker."
+    }
+  ]
+}

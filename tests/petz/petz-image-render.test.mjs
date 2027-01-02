@@ -690,7 +690,7 @@ test("applyClothingToBody resolves negative and out-of-range ball, paint, and li
   assert.equal(dressed.balls[3].outline, 1);
   assert.equal(dressed.balls[3].outlineColor, palette[32]);
 
-  // Zero-direction paintball is skipped; remaining paintball clamps outline to -4, colorGroup to -1, and fill -1 to 245.
+  // Projected zero-direction paintball is skipped; remaining paintball clamps outline to -4, colorGroup to -1, and fill -1 to 245.
   assert.equal(dressed.paintballs.length, 1);
   const mark = dressed.paintballs[0];
   assert.equal(mark.colorIndex, 245);
@@ -699,6 +699,25 @@ test("applyClothingToBody resolves negative and out-of-range ball, paint, and li
   assert.equal(mark.colorGroup, -1);
   assert.equal(mark.texture, -1);
   assert.doesNotThrow(() => validateClippedMaterial(mark, true));
+
+  // Unprojected zero-direction paintballs (column 12 = 0) are preserved centered on the clothed ball.
+  const unprojectedZeroClz = new TextEncoder().encode(
+    new TextDecoder().decode(clzBytes).replace(
+      "41, 40, 0, 0, 0, 25, -1, 0, -1, 0, -1, 1",
+      "41, 20, 0, 0, 0, 245, -1, 0, -1, -1, -1, 0",
+    ),
+  );
+  const dressedCentered = applyClothingToBody(baseModel, {
+    species: "cat",
+    age: 100,
+    garments: [{ clzBytes: unprojectedZeroClz, bitmaps: new Map() }],
+    textureSources: new Map(),
+    resolveBitmap: () => null,
+    originalPalette: palette,
+  });
+  assert.equal(dressedCentered.paintballs.length, 2);
+  assert.deepEqual(dressedCentered.paintballs[0].direction, [0, 0, 0]);
+  assert.equal(dressedCentered.paintballs[0].project, false);
 
   // Line leftColor=0 aliases to 244, fill=300 clamps to 0, and non-standard outline mode hides line width.
   assert.equal(dressed.lines[0].colorIndex, 0);
