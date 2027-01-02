@@ -20,8 +20,12 @@ function fixture() {
     drafts.set(assetId, asset);
     return { assetId };
   };
+  const replace = (id, asset) => {
+    drafts.set(id, asset);
+    return { assetId: id, replaced: true };
+  };
   const { assetId } = stage({ kind: "pet", name: savedPetFilename(bytes), bytes });
-  const context = { get: id => drafts.get(id), stage, palette: async () => new Uint8Array(1024) };
+  const context = { get: id => drafts.get(id), stage, replace, palette: async () => new Uint8Array(1024) };
   const { call } = createTraitTools(context);
   const voice = (species, name) => createSoundTools(context).call("create_sound_pack", {
     name, species, clips: [{ name: "call.wav", wavBase64: Buffer.from(playsceneWave()).toString("base64") }],
@@ -156,4 +160,19 @@ test("invalid proportions, categorical changes and wrong voice roots do not stag
   }
   assert.deepEqual(drafts.get(assetId).bytes, original);
   assert.equal(drafts.size, 2);
+});
+
+test("pet_scale and pet_set_traits support replace: true in place and reject empty replace edits", async () => {
+  const { assetId, drafts, call } = fixture();
+  await assert.rejects(call("pet_set_traits", { assetId, replace: true }), /at least one/);
+  const updated = await call("pet_set_traits", { assetId, adult: { head: 130 }, replace: true });
+  assert.equal(updated.assetId, assetId);
+  assert.equal(updated.replaced, true);
+  assert.equal(drafts.size, 1);
+  assert.equal((await call("pet_traits", { assetId })).adult.head, 130);
+  const scaled = await call("pet_scale", { assetId, stage: "adult", percent: 150, replace: true });
+  assert.equal(scaled.assetId, assetId);
+  assert.equal(scaled.replaced, true);
+  assert.equal(drafts.size, 1);
+  assert.equal((await call("pet_traits", { assetId })).adult.bodyScale, 152);
 });

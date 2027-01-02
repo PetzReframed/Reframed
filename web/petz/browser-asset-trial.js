@@ -9,6 +9,8 @@ import {NATIVE_GARMENT_RESOURCE_INVENTORY} from './native-garment-resource-inven
 import {caseTextRgb} from './browser-case-text-color.js';
 import {drainTrialScene,removeTrialToy} from './browser-asset-trial-cleanup.js';
 import {prepareDesktopAssetTrial,prepareDraftBreed} from './browser-asset-trial-files.js';
+import { createNativePetAlertActions } from './native-pet-alert-actions.js';
+import { createNativeSoundPlayback } from './native-sound-playback.js';
 import {captureTrialFrame,openTrialScene,spawnTrialToy} from './browser-asset-trial-scene.js';
 
 // These primary sprites can be placed on the floor and removed with their
@@ -189,9 +191,32 @@ export function createBrowserAssetTrial(context){
    return captureTrialFrame(context);
   });
  }
+ async function playSound({row,event,volume=100,pan=0}={}){
+  const s=session;
+  if(!s?.ready||s.stopping||world.global66a820!==s.scene.area)throw Error('Start a live Test Pen trial first.');
+  if(!s.pet?.actor)throw Error('Live sound playback requires a pet in the Test Pen.');
+  if((row===undefined)===(event===undefined))throw Error('Supply either row (0 to 1023) or event (1 to 57).');
+  if(row!==undefined&&(!Number.isInteger(row)||row<0||row>1023))throw Error('Sound row must be an integer from 0 to 1023.');
+  if(event!==undefined&&(!Number.isInteger(event)||event<1||event>57))throw Error('Vocal event must be an integer from 1 to 57.');
+  if(!Number.isInteger(volume)||volume<0||volume>100)throw Error('Volume must be an integer from 0 to 100.');
+  if(!Number.isInteger(pan)||pan<-100||pan>100)throw Error('Pan must be an integer from -100 to 100.');
+  return atRest(()=>{
+   if(session!==s||!s.ready||s.stopping||world.global66a820!==s.scene.area||!s.pet?.actor)
+    throw Error('The live Playpen is no longer available.');
+   const {actor}=s.pet,tick=snapshot().tick;
+   if(event!==undefined){
+    createNativePetAlertActions(world).alert(actor,event);
+    return {played:true,event,tick};
+   }
+   const resolved=world.nativePetSounds?.resolve?.(actor,'',row);
+   const handle=[0,0,0,0,0];
+   createNativeSoundPlayback(actor,world).play(handle,row,{field8:volume,fieldc:pan,field10:0,flag14:0},0);
+   return {played:(handle[2]&255)!==0,row,volume,pan,tick,...(resolved?.name?.value?{resolvedFile:resolved.name.value.split(/[\\/]/).pop()}:{})};
+  });
+ }
  // In a main-thread game the window owns the latest drawing directly.
  function frameSource(){return context.windows.canvas(world.getShlGlobals().field540);}
- return {open,close,run,stop,setPaused,capture,makeTemplate,frameSource,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
+ return {open,close,run,stop,setPaused,capture,playSound,makeTemplate,frameSource,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
 }
 
 export function prepareTrialPlaypen(context,{actor,toy},background){

@@ -1200,14 +1200,15 @@ export const assetEditorTools=[
    description:'Choose one source. Use a petAssetId to render a staged pet at its saved age or optional stage, uploadId for a PNG up to 256 by 256, or textureId for an indexed texture of the exact picture size. Colors use the breed picture palette.'},
  },['kind'])},
  {name:'inspect_palette',description:'Read all 256 #RRGGBB entries of a staged palette or the built-in palette when paletteId is omitted.',inputSchema:object({paletteId:string},[])},
- {name:'create_palette',description:'Stage a 256-color BMP. Name it without an extension. Start with colors in index order, an existing paletteId, or the game palette. Edit entries and/or fill inclusive linear RGB ramps. Use each index once. Pass the result as paletteId to create_texture for RGB matching or pet_set_traits to link it to the pet.',inputSchema:object({
+ {name:'create_palette',description:'Stage a 256-color BMP, or pass replaceAssetId to replace an existing staged palette in place while keeping pet links intact. Name it without an extension. Start with colors in index order, an existing paletteId, or the game palette. Edit entries and/or fill inclusive linear RGB ramps. Use each index once. Pass the result as paletteId to create_texture for RGB matching or pet_set_traits to link it to the pet.',inputSchema:object({
   name:string,colors:fullTable,paletteId:string,
+  replaceAssetId:{type:'string',pattern:'^draft-[0-9]+$',description:'Replace this existing staged palette in place, keeping its assetId and any pet links.'},
   changes:{type:'array',minItems:1,maxItems:256,items:object({index:indexSchema,color:colorSchema})},
   ramps:{type:'array',minItems:1,maxItems:128,items:object({start:indexSchema,end:indexSchema,from:colorSchema,to:colorSchema})}
  },['name'])},
  {name:'inspect_texture',description:'Read a texture draft as top-down base64 indices with colorTable or RGBA bytes. The transparentIndex appears for keyed designs.',inputSchema:object({assetId:string})},
- {name:'create_texture',description:'Stage an indexed BMP up to 256 by 256. Name it without an extension. A separate transparent symbol can mark holes. Link the resulting assetId in pet_edit.appearance.textures. Supply colorTable only to copy raw indices. '+pixelHelp,inputSchema:object({name:string,...pixels,colorTable:fullTable},['name'])},
- {name:'edit_texture',description:'Stage a copy of an indexed texture with a patch at x,y from the top left (default 0,0). Choose a new name without extension to save it separately. '+pixelHelp,inputSchema:object({assetId:string,name:string,x:indexSchema,y:indexSchema,...pixels},['assetId'])},
+ {name:'create_texture',description:'Stage an indexed BMP up to 256 by 256, or pass replaceAssetId to replace an existing staged texture in place while keeping pet and breed links intact. Name it without an extension. A separate transparent symbol can mark holes. Link the resulting assetId in pet_edit.appearance.textures. Supply colorTable only to copy raw indices. '+pixelHelp,inputSchema:object({name:string,replaceAssetId:{type:'string',pattern:'^draft-[0-9]+$',description:'Replace this existing staged texture in place, keeping its assetId and any linked pets or breeds.'},...pixels,colorTable:fullTable},['name'])},
+ {name:'edit_texture',description:'Stage a copy of an indexed texture with a patch at x,y from the top left (default 0,0), or pass replace: true to update this texture draft in place. Choose a new name without extension to save it separately. '+pixelHelp,inputSchema:object({assetId:string,name:string,replace:{type:'boolean',description:'Update this texture draft in place instead of staging a new copy.'},x:indexSchema,y:indexSchema,...pixels},['assetId'])},
 ];
 
 function editToy(input,frames){
@@ -1230,7 +1231,7 @@ function editToy(input,frames){
 
 export function createAssetTools(context){
  const tools=assetEditorTools;
- async function stage(asset){
+ async function stage(asset,replaceId){
   const result={kind:asset.kind,name:asset.name,size:asset.bytes.length};
   if(modules.includes(asset.kind)){
    const rows=moduleRows(asset);
@@ -1240,12 +1241,18 @@ export function createAssetTools(context){
     if(details)Object.assign(result,details);
    }
   }
-  const {id,assetId,liveTrial}=await context.stage(asset);
+  let staged;
+  if(replaceId!==undefined){
+   requireValue(typeof context.replace==='function','In-place draft replacement is unavailable.');
+   staged=await context.replace(replaceId,asset);
+  }else staged=await context.stage(asset);
+  const {id,assetId,liveTrial,replaced}=staged;
   if(typeof id==='string')result.id=id;
   if(typeof assetId==='string')result.assetId=assetId;
   if(typeof asset.templateId==='string')result.templateId=asset.templateId;
   if(asset.petz4)result.petz4=true;
   if(liveTrial!==undefined)result.liveTrial=liveTrial;
+  if(replaced)result.replaced=true;
   if(asset.transparentIndex===253){
    result.transparentIndex=253;
    result.transparency='Use mode 0 or 10–149. Check editor_target.hexOptions for target support and test with pen_run.hexOptions.enableTransparency.';
@@ -1301,15 +1308,17 @@ export function createAssetTools(context){
    return stage(edited);
   }
   if(name==='inspect_palette')return inspectPalette(context,args);
-  if(name==='create_palette')return stage({kind:'palette',name:fileName(args.name,'palette'),bytes:await makePalette(context,args)});
+  if(name==='create_palette')return stage({kind:'palette',name:fileName(args.name,'palette'),bytes:await makePalette(context,args)},args.replaceAssetId);
   if(name==='inspect_texture'||name==='create_texture'||name==='edit_texture'){
    const source=name==='create_texture'?undefined:await context.get(args.assetId);
    requireValue(name==='create_texture'||source?.kind==='texture','Choose a staged texture.');
    if(name==='inspect_texture')return inspectTexture(source);
+   if(args.replace!==undefined)requireValue(typeof args.replace==='boolean','Expected a boolean for replace.');
    const file=source&&args.name===undefined?source.name:fileName(args.name,'texture');
    const asset={kind:'texture',name:file,...await makeTexture(context,args,source)};
    inspectAsset(asset);
-   return stage(asset);
+   const replaceId=name==='create_texture'?args.replaceAssetId:args.replace?args.assetId:undefined;
+   return stage(asset,replaceId);
   }
   const sprites=name==='inspect_toy_sprites'||name==='edit_toy_sprites';
   const {kind=sprites?'toy':undefined,assetId,templateId}=args;

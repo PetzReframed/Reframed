@@ -227,3 +227,17 @@ test('Drafts and Recycle Bin support Ctrl/Shift multi-select, Select All, Delete
  assert.equal(parent.querySelector('[data-asset-id]'),null);
  assert.equal(drafts.recycledCount,3);
 });
+
+test('Drafts update refreshes an existing row in place while keeping selection and order intact',()=>{
+ const {count,drafts,stage,row}=fixture();
+ const first=stage('texture','First.bmp');
+ const second=stage('texture','Second.bmp');
+ drafts.select(first);
+ drafts.update({assetId:first,kind:'texture',name:'Renamed.bmp',bytes:new Uint8Array(4096)});
+ assert.equal(count.textContent,'2 items');
+ assert.equal(drafts.value,first);
+ assert.equal(row(first).dataset.localFilesRow,'Renamed.bmp');
+ assert.equal(row(first).querySelector('[data-column=size]').textContent,'4 KB');
+ assert.equal(row(first).getAttribute('aria-selected'),'true');
+ assert.equal(row(second).dataset.localFilesRow,'Second.bmp');
+});

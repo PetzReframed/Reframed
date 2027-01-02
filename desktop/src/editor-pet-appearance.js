@@ -1,7 +1,7 @@
 import { NATIVE_BASE_BODY_AREAS } from "../../web/petz/native-lnz-ball-groups.js";
 import { BODY_GROUPS } from "../../web/petz/editor/preview-model.js";
 import { nativeDefinitionColor } from "../../web/petz/color-state.js";
-import { appendRows, omitBalls } from "../../web/petz/editor/ball-editor.js";
+import { appendRows, omitBalls, setNoTextureRotate } from "../../web/petz/editor/ball-editor.js";
 import { inspectLnzFields, changeLnzNumbers } from "../../web/petz/editor/lnz-fields.js";
 import { encodeLnzText } from "../../web/petz/editor/lnz-text.js";
 
@@ -36,6 +36,8 @@ export const appearanceSchema = {
       "Supply ball, size (%), color and a nonzero direction x/y/z to append a surface marking. Use outlineWidth -1 for no outline, 0 or 1 for the original thin edge, or 2 and up for a thicker edge."),
     hide: array(index, "Add existing or newly attached ball IDs to Omissions."),
     show: array(index, "Restore omitted ball IDs."),
+    noTextureRotate: array(integer(-1, 511), "Lock textures on these ball IDs against rotation in [No Texture Rotate]. Pass [-1] to lock all balls."),
+    textureRotate: array(integer(-1, 511), "Unlock textures on these ball IDs so they rotate normally. Pass [-1] to unlock all balls."),
   }),
   description: "Edit both stages by default. Check each stage's IDs first. Moves, projections, whiskers, lines and paint append unless index names an existing row to update or remove. Indices refer to the source draft. Explicit edits follow the color swap.",
 };
@@ -147,7 +149,9 @@ export function inspectAppearance(lnz, section, offset, limit, lid) {
   const baseCount = lnz.sections.get("ballz info")?.length ?? 0;
   const counts = Object.fromEntries(Object.keys(tables).map(key => [key, rows(lnz, key).length]));
   const omitted = (lnz.sections.get("omissions") ?? []).map(r => r.tokens[0]?.value);
-  const result = { baseCount, counts, eyes, omitted };
+  const noTextureRotateRows = (lnz.sections.get("no texture rotate") ?? []).map(r => r.tokens[0]?.value).filter(Number.isInteger);
+  const noTextureRotate = noTextureRotateRows[0] === -1 ? [-1] : noTextureRotateRows;
+  const result = { baseCount, counts, eyes, omitted, noTextureRotate };
   if (section === "anatomy") result.anatomy = anatomy(lnz, baseCount);
   else if (section === "colors") {
     const colors = new Set(coatTokens(lnz).map(t => nativeDefinitionColor(t.value)));
@@ -320,5 +324,7 @@ export function editAppearance(before, lnz, options, map, textures) {
   let after = encodeLnzText(fields.text);
   if (options.hide) after = omitBalls(after, baseCount, fields.balls.length, options.hide, true);
   if (options.show) after = omitBalls(after, baseCount, fields.balls.length, options.show, false);
+  if (options.noTextureRotate) after = setNoTextureRotate(after, baseCount, fields.balls.length, options.noTextureRotate, true);
+  if (options.textureRotate) after = setNoTextureRotate(after, baseCount, fields.balls.length, options.textureRotate, false);
   return after;
 }

@@ -10,6 +10,7 @@ import {editorConnection} from './editor-connection.js';
 import {createEditorTemplates} from './editor-templates.js';
 import {createWorkspace} from './editor-workspace.js';
 import {targets,targetNames} from './editor-target.js';
+import {checkOwnerName,CREATION_DATE_MAX,CREATION_DATE_MIN,localTodayDate,OWNER_NAME_MAX,parseCreationDate} from './editor-pets.js';
 import {editorLibrary} from './editor-library.js';
 import {editorInstaller} from './editor-install.js';
 import {createWorkFolderClient} from './editor-work-folder.js';
@@ -215,10 +216,15 @@ dialog.terms[open]{display:flex;flex-direction:column}
 .terms input{flex:none;margin:3px 0 0}
 .terms .bar{margin-top:8px}
 dialog.rename-dialog{width:min(340px,90vw)}
-dialog.rename-dialog input,dialog.move-dialog input[type=text]{width:100%;border:0;padding:4px 5px;background:#fff;font:inherit}
+dialog.rename-dialog input,dialog.move-dialog input[type=text],dialog.pet-options-dialog input[type=text],dialog.pet-options-dialog input[type=date]{width:100%;border:0;padding:4px 5px;background:#fff;font:inherit}
 dialog.move-dialog select.nd-combo{width:100%}
 .move-note{font-size:11px;color:#45423d}
 .move-switch{display:flex;align-items:center;gap:6px;user-select:none}
+.pet-options-field{display:flex;flex-direction:column;gap:4px}
+.pet-options-field>span{font-weight:bold}
+.pet-options-date{display:flex;gap:5px;align-items:center}
+.pet-options-date input[type=date]{flex:1}
+.pet-options-error{font-size:11px;color:#9b1c1c}
 `;
 function openEditor(env,templates,installer,library,snapshot){
  const win=document.createElement('dialog');
@@ -275,12 +281,123 @@ function openEditor(env,templates,installer,library,snapshot){
  };
  win.oncancel=event=>{event.preventDefault();void close().catch(fail);};
  caption(panel,'AI Asset Editor',close);
- const build=element(panel,'label','Build for','bar');
- const target=element(build,'select',undefined,'nd-combo');
+ const build=element(panel,'div',undefined,'bar');
+ const buildLabel=element(build,'label','Build for','bar');
+ buildLabel.style.flex='1';
+ const target=element(buildLabel,'select',undefined,'nd-combo');
  for(const game of targets)target.add(new Option(targetNames[game],game));
  const preference='petz.editor.target',previous=env.storage?.getItem(preference);
  if(targets.includes(previous))target.value=previous;
  target.title='Choose the game before starting MCP. Stop MCP to switch targets.';
+ const ownerPref='petz.editor.ownerName',dateModePref='petz.editor.creationDateMode',dateValuePref='petz.editor.creationDate';
+ let storedOwner='',storedDateMode='today',storedDateValue=localTodayDate();
+ try{
+  const rawOwner=env.storage?.getItem(ownerPref);
+  if(rawOwner)storedOwner=checkOwnerName(rawOwner);
+  const rawMode=env.storage?.getItem(dateModePref);
+  const rawDate=env.storage?.getItem(dateValuePref);
+  if(rawMode==='custom'&&rawDate){
+   storedDateValue=parseCreationDate(rawDate).iso;
+   storedDateMode='custom';
+  }
+ }catch{}
+ function currentPetDefaults(){
+  const today=localTodayDate();
+  return {
+   ownerName:storedOwner||null,
+   creationDateMode:storedDateMode,
+   creationDate:storedDateMode==='custom'?storedDateValue:today
+  };
+ }
+ function syncPetOptionsButton(){
+  const info=currentPetDefaults();
+  const who=info.ownerName??'(not set)';
+  const when=info.creationDateMode==='today'?'Today ('+info.creationDate+')':info.creationDate;
+  petOptions.title='Set Your Name and creation date for pets created in MCP.\nYour Name: '+who+'\nCreation Date: '+when;
+ }
+ function askPetOptions(){
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog pet-options-dialog');
+  caption(prompt,'MCP Pet Options',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  const nameField=element(content,'label',undefined,'pet-options-field');
+  element(nameField,'span','Your Name:');
+  const nameInput=element(nameField,'input',undefined,'nd-sunken');
+  nameInput.type='text';
+  nameInput.maxLength=OWNER_NAME_MAX;
+  nameInput.value=storedOwner;
+  nameInput.placeholder='Name shown in Petz Profile and Family Tree';
+  nameInput.setAttribute('aria-label','Your Name');
+  const dateField=element(content,'div',undefined,'pet-options-field');
+  element(dateField,'span','Creation Date:');
+  const todayLabel=element(dateField,'label',undefined,'move-switch');
+  const todayBox=element(todayLabel,'input');
+  todayBox.type='checkbox';
+  todayBox.checked=storedDateMode!=='custom';
+  element(todayLabel,'span','Default to today ('+localTodayDate()+')');
+  const dateRow=element(dateField,'div',undefined,'pet-options-date');
+  const dateInput=element(dateRow,'input',undefined,'nd-sunken');
+  dateInput.type='date';
+  dateInput.min=CREATION_DATE_MIN;
+  dateInput.max=CREATION_DATE_MAX;
+  dateInput.value=storedDateMode==='custom'?storedDateValue:localTodayDate();
+  dateInput.setAttribute('aria-label','Creation Date');
+  const todayBtn=button(dateRow,'Today',()=>{
+   dateInput.value=localTodayDate();
+   todayBox.checked=true;
+   syncDateInput();
+  });
+  function syncDateInput(){
+   if(todayBox.checked)dateInput.value=localTodayDate();
+   todayBtn.disabled=todayBox.checked;
+  }
+  todayBox.onchange=syncDateInput;
+  dateInput.oninput=()=>{
+   if(dateInput.value)todayBox.checked=false;
+   syncDateInput();
+  };
+  dateInput.onchange=dateInput.oninput;
+  syncDateInput();
+  element(content,'p','Applied automatically to new pets created over MCP (pet_create).','move-note');
+  const optionError=element(content,'p','','pet-options-error');
+  optionError.hidden=true;
+  const buttons=bar(content);
+  const submit=()=>{
+   optionError.hidden=true;
+   let cleanOwner,mode,chosenDate;
+   try{
+    cleanOwner=checkOwnerName(nameInput.value);
+    mode=todayBox.checked?'today':'custom';
+    chosenDate=mode==='custom'?parseCreationDate(dateInput.value).iso:localTodayDate();
+   }catch(error){
+    optionError.textContent=error.message;
+    optionError.hidden=false;
+    return;
+   }
+   storedOwner=cleanOwner;
+   storedDateMode=mode;
+   storedDateValue=chosenDate;
+   try{
+    if(cleanOwner)env.storage?.setItem(ownerPref,cleanOwner);
+    else env.storage?.removeItem(ownerPref);
+    env.storage?.setItem(dateModePref,mode);
+    if(mode==='custom')env.storage?.setItem(dateValuePref,chosenDate);
+    else env.storage?.removeItem(dateValuePref);
+   }catch{}
+   syncPetOptionsButton();
+   prompt.close();
+   const when=mode==='today'?'today ('+chosenDate+')':chosenDate;
+   report('Saved MCP pet options: Your Name '+(cleanOwner?'"'+cleanOwner+'"':'(unset)')+', creation date '+when+'.');
+  };
+  button(buttons,'Save',submit);
+  button(buttons,'Cancel',()=>prompt.close());
+  nameInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();submit();}});
+  prompt.onclose=()=>prompt.remove();
+  prompt.showModal();
+  nameInput.focus();
+  nameInput.select();
+ }
+ const petOptions=button(build,'Options…',askPetOptions);
+ syncPetOptionsButton();
  const toolbar=bar(panel);
  toolbar.classList.add('connection');
  const toggle=button(toolbar,'Start MCP',toggleMcp);
@@ -1200,7 +1317,7 @@ function openEditor(env,templates,installer,library,snapshot){
   if(!newBox.hidden){newBox.focus();newBox.select();}
   else dest.focus();
  }
- const workspace=createWorkspace({templates,pen,trial,fail,workFolder,saveDraft:saveCopy,application:env.application,onPenAction(){selection++;input.cancel();},async recycle(meta,snapshot){
+ const workspace=createWorkspace({templates,pen,trial,fail,workFolder,petDefaults:currentPetDefaults,auditionSound:playWaveBytes,saveDraft:saveCopy,application:env.application,onPenAction(){selection++;input.cancel();},async recycle(meta,snapshot){
   await bin.add(meta,snapshot);
   await refreshBin();
  },recycleBin:{
@@ -1246,6 +1363,20 @@ function openEditor(env,templates,installer,library,snapshot){
    return;
   }
   if(event==='added'){list.add(workspace.get(id));scheduleSave();}
+  if(event==='updated'){
+   const asset=workspace.get(id);
+   list.update(asset);
+   scheduleSave();
+   if(!bulkUpdating&&list.value===id){
+    controls(!end.hidden);
+    if(asset.kind==='sound'||asset.kind==='music'){
+     tracks.replaceChildren();
+     for(const clip of recordings(asset))tracks.add(new Option(clip.name));
+    }
+    report('Updated '+asset.name+' ('+id+').');
+   }
+   return;
+  }
   if(event==='moved'){
    list.remove(id);
    return;
@@ -1411,13 +1542,16 @@ function openEditor(env,templates,installer,library,snapshot){
  function recordings(asset){
   return asset.kind==='music'?[asset]:readBrowserPetSoundFolder(asset.bytes);
  }
- function playSound(){
+ function playWaveBytes(bytes){
   silence();
-  const clip=recordings(workspace.get(list.value))[tracks.selectedIndex];
-  audioURL=URL.createObjectURL(new Blob([clip.bytes],{type:'audio/wav'}));
+  audioURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
   playing=new Audio(audioURL);
   playing.muted=muted;
-  return playing.play();
+  return playing.play().catch(()=>{});
+ }
+ function playSound(){
+  const clip=recordings(workspace.get(list.value))[tracks.selectedIndex];
+  return playWaveBytes(clip.bytes);
  }
  choose.onchange=async()=>{
   const file=choose.files[0];choose.value='';

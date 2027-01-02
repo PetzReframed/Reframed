@@ -59,8 +59,11 @@ export function profile(target){
  const files={...formats},notes=[
   'The Test Pen runs Reframed. Install always requires player confirmation in Reframed. Export uses the selected game.',
   'Templates preserve the original behavior. Editing a toy, garment or breed always creates a new standalone file with its own name and ID and never replaces existing game assets. Use list_asset_templates to find available modules.',
-  'Use pet_poses and pen_play for the Basic Petz Editor clips. For precise poses, set pose.actorRotation and pose.headRotation in 1/256 turns, pose.eyelids and pose.gaze. Native depthOrder and shading are on by default. Use pen_stage to preview juvenile, adult or saved age without editing the pet. Use pet_measure for a 1:1 image and pet_scale with height or percent to resize the pet itself.',
+  'Use pet_skeleton for frame 3D coordinates, base BHD diameters, effective sizes and canonical ball names. Use pet_poses and pen_play for the Basic Petz Editor clips. For precise poses, set pose.actorRotation and pose.headRotation in 1/256 turns, pose.eyelids and pose.gaze. Native depthOrder and shading are on by default. Use pen_stage to preview juvenile, adult or saved age without editing the pet. Use pet_views with views, assetIds and contactSheet: true to inspect multiple poses or pets on one labeled PNG grid. Use pet_measure for a 1:1 image and pet_scale with height or percent to resize the pet itself.',
   'Create transparent textures with create_texture. Send a PNG uploadId or supply a pixel grid. Index 253 is the transparency key when enabled. Set alphaThreshold for partial alpha and use mode 0 or 10 to 149.',
+  'Use replace: true on pet_edit, pet_set_traits, pet_scale, pet_dress, pet_portrait (with regenerate: true) and edit_texture, or replaceAssetId on create_texture, create_palette and create_sound_pack to update a staged draft in place while keeping its assetId and any pet links intact.',
+  'Use pen_sound during an active pen_run pet trial to trigger a sound row or vocal alert live, or pass a staged sound/music assetId to audition a clip and inspect PCM WAV diagnostics.',
+  'New pets created with pet_create automatically receive the editor Options "Your Name" and creation date (defaulting to today) reported in editor_target.petDefaults, and both can be overridden on pet_create or pet_edit.',
   'Use validate_asset to check linked files and export_bundle to include them. Only the player can approve installation.',
  ];
  if(target!=='reframed'){
@@ -78,7 +81,7 @@ export function profile(target){
   notes[1]='Only compatible pets can be exported. Unsupported breeds, clothing and litters are refused. Petz 5 modules, Case skins and playscenes cannot be used in Petz 4.';
  }
  notes.push('For toys and clothing, use inspect_item_adjectives and edit_item_adjectives to match the design. Use save_draft for each finished asset to keep it in File Manager. Raw item exports omit adjective overrides.');
- notes.push('Use the MCP work folder reported by editor_target (workFolder and exportFolder): list_work_files lists files in the work and exports folders, stage_work_file stages a work file into an uploadId without base64 transfer (or pass workFile directly to import_asset, import_appearance, create_texture, edit_texture, import_breed_template or import_item_template), write_work_file writes work files, and export_bundle / export_asset save exported ZIP bundles and files directly into exportFolder.');
+ notes.push('Use the MCP work folder reported by editor_target (workFolder and exportFolder): list_work_files lists files in the work and exports folders, stage_work_file stages a work file into an uploadId without base64 transfer (or pass workFile directly to import_asset, import_appearance, create_texture, edit_texture, create_sound_pack, import_breed_template or import_item_template), write_work_file writes work files, and export_bundle / export_asset save exported ZIP bundles and files directly into exportFolder.');
  notes.push('Pass sessionId on session tools to target a specific workbench session, use list_sessions and switch_session to inspect or change sessions, or use move_drafts to move active drafts or Recycle Bin items into another session. If the active session changes in the editor between calls without sessionId, the editor stops and reports both sessions before making changes.');
  return {target,game:targetNames[target],files,notes,hexOptions:hexOptions(target),limits:{drafts:32,draftBytes:32*1024*1024,chunkBytes:384*1024,uploadBytes:16*1024*1024,textureSide:256,transparentIndex:253}};
 }
@@ -90,10 +93,10 @@ export function checkKind(target,kind){
 export function forTarget(tools,target){
  const {game,files}=profile(target);
  const result=tools.filter(tool=>target==='petz4'
-  ?!['import_appearance','pet_dress','pet_outfit','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
+  ?!['import_appearance','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
   :!['import_breed_template','import_item_template','create_wallpaper'].includes(tool.name));
  return result.map(tool=>{
-  if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for the active session, MCP workFolder and exportFolder paths, formats, limits and hexOptions. Learn how to create and apply palettes, transparent textures and iris textures for this game. The player selects the target before starting MCP.'};
+  if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for the active session, petDefaults (Your Name and creation date), MCP workFolder and exportFolder paths, formats, limits and hexOptions. Learn how to create and apply palettes, transparent textures and iris textures for this game. The player selects the target before starting MCP.'};
   if(target==='petz4'&&tool.name==='list_asset_templates')return {...tool,description:'List supported original Petz 4 file names. Supply a matching unmodified file through upload_chunk and the listed import tool. Editing a Petz 4 toy or garment always creates a new standalone file with its own name and ID.'};
   if(target==='petz4'&&tool.name==='inspect_toy_sprites'){
    const copy=structuredClone(tool);
@@ -122,7 +125,26 @@ export function forTarget(tools,target){
    const copy=structuredClone(tool);
    delete copy.inputSchema.properties.breedAssetId;
    copy.inputSchema.required=[...new Set([...copy.inputSchema.required,'breed'])];
-   copy.description='Generate a compatible pet from a pet_breeds index. Petz 4 replacements can be exported separately.';
+   copy.description='Generate a compatible pet from a pet_breeds index. Applies the editor Options Your Name and creation date (default today) unless overridden. Petz 4 replacements can be exported separately.';
+   return copy;
+  }
+  if(target==='petz4'&&tool.name==='pet_outfit'){
+   const copy=structuredClone(tool);
+   delete copy.inputSchema.properties.clothesId;
+   copy.description='List the clothing worn by a pet draft. Optionally pass a Petz 4 stock garment templateId (for example Clothes/Pink Bow.clo) to check its Petz 4 slots and CLZ resource name.';
+   return copy;
+  }
+  if(target==='petz4'&&tool.name==='pet_dress'){
+   const copy=structuredClone(tool);
+   delete copy.inputSchema.properties.clothesId;
+   copy.inputSchema.properties.slot.enum=copy.inputSchema.properties.slot.enum.filter(slot=>slot!=='Pant_Long');
+   copy.description='Stage a copy wearing a Petz 4 stock garment templateId, remove one slot with remove: true and slot, or strip all worn clothing with clearAll: true. Pass replace: true to update this pet draft in place.';
+   return copy;
+  }
+  if(target==='petz4'&&tool.name==='inspect_voice_template'){
+   const copy=structuredClone(tool);
+   copy.inputSchema.properties.kind.enum=copy.inputSchema.properties.kind.enum.filter(k=>Object.hasOwn(files,k));
+   copy.description='Find the action order for a Petz 4 breed template, verified Petz 4 breed draft (assetId), or staged Petz 4 pet (petAssetId). Set grouped: true to return every action row grouped by semantic category and unique filename in one call, or filter by category or search.';
    return copy;
   }
   if(target==='petz4'&&tool.name==='pen_run'){
@@ -139,11 +161,10 @@ export function forTarget(tools,target){
   if(!kind?.enum)return tool;
   const copy=structuredClone(tool);
   copy.inputSchema.properties.kind.enum=kind.enum.filter(k=>Object.hasOwn(files,k));
-  if(target==='petz4'&&['inspect_asset','edit_asset','extract_bitmap','inspect_voice_template'].includes(tool.name)){
+  if(target==='petz4'&&['inspect_asset','edit_asset','extract_bitmap'].includes(tool.name)){
    for(const key of ['templateId','textures','breedName','breedId','breedDisplayName','appearance'])delete copy.inputSchema.properties[key];
    copy.inputSchema.required=[...new Set([...copy.inputSchema.required,'assetId'])];
    copy.description={
-    inspect_voice_template:'Read the sound order of a verified Petz 4 breed draft. Use search to find a sound name or start to page through zero-based rows.',
     inspect_asset:'Inspect definitions, embedded bitmaps and identity of a verified Petz 4 template or open preview draft. Use inspect_filmstrip or inspect_toy_sprites for animation frames.',
     edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 template. Toys and garments always create a new standalone item (with optional non-stock itemName and unused itemId); breeds keep their original name and identity and can set breedPicture. Use edit_filmstrip for animation pixels and frame bounds. Use pen_run to try a toy before export.',
     extract_bitmap:'Copy a bitmap from a verified Petz 4 template into a texture.'

@@ -40,14 +40,16 @@ const tools = [
     description: "Read the two life stages' proportions, voice paths, palette, needs and saved personality. bodyScale and ballScale are native factors in units of 1/256. A categorical trait cannot be set as a number.",
     inputSchema: { ...object({ assetId: id }), required: ["assetId"] } },
   { name: "pet_scale",
-    description: "Stage a resized pet copy. Supply percent (200 doubles body and ball factors) or height in game pixels (e.g. 330). Height fits the chosen pose and reports the measured result. Defaults to both stages measured at saved age. Choose adult or juvenile to edit and measure one stage. Factors round to 25–512 and large balls can reach the game radius cap. Check with pet_measure.",
+    description: "Stage a resized pet copy, or pass replace: true to update this pet draft in place. Supply percent (200 doubles body and ball factors) or height in game pixels (e.g. 330). Height fits the chosen pose and reports the measured result. Defaults to both stages measured at saved age. Choose adult or juvenile to edit and measure one stage. Factors round to 25–512 and large balls can reach the game radius cap. Check with pet_measure.",
     inputSchema: { ...object({ ...poseFields, assetId: id, percent: integer(25, 300), height: integer(1, 768),
       stage: { type: "string", enum: scaleStages, default: "both" }, animation: integer(0, 65535), frame: integer(0, 65535),
-      yaw: integer(-360, 360), pitch: integer(-360, 360), roll: integer(-360, 360) }),
+      yaw: integer(-360, 360), pitch: integer(-360, 360), roll: integer(-360, 360),
+      replace: { type: "boolean", description: "Update this pet draft in place instead of staging a new copy." } }),
       required: ["assetId"], oneOf: [{ required: ["percent"] }, { required: ["height"] }] } },
   { name: "pet_set_traits",
-    description: "Stage a copy. Change adult and juvenile proportions independently. Head, ears and feet use percentages. Legs use offsets. bodyScale and ballScale use absolute native factors in units of 1/256. Use pet_scale for a relative change. Set numeric personality bases by name, preserving modifiers and inherited genes. soundId links a matching voice to both stages. paletteId sets the adult [Palette] used at all ages. Export the linked files with the pet.",
-    inputSchema: { ...object({ assetId: id, adult: proportions, juvenile: proportions, personality, soundId: id, paletteId: id }),
+    description: "Stage a copy, or pass replace: true to update this pet draft in place. Change adult and juvenile proportions independently. Head, ears and feet use percentages. Legs use offsets. bodyScale and ballScale use absolute native factors in units of 1/256. Use pet_scale for a relative change. Set numeric personality bases by name, preserving modifiers and inherited genes. soundId links a matching voice to both stages. paletteId sets the adult [Palette] used at all ages. Export the linked files with the pet.",
+    inputSchema: { ...object({ assetId: id, adult: proportions, juvenile: proportions, personality, soundId: id, paletteId: id,
+      replace: { type: "boolean", description: "Update this pet draft in place instead of staging a new copy." } }),
       required: ["assetId"], minProperties: 2 } },
 ];
 
@@ -61,6 +63,7 @@ function check(value, schema) {
     const field = schema.properties[key];
     if (field.type === "object") check(input, field);
     if (field.type === "string" && (typeof input !== "string" || !input)) throw new Error("Choose a staged draft for " + key + ".");
+    if (field.type === "boolean" && typeof input !== "boolean") throw new Error("Expected a boolean for " + key + ".");
     if (field.type === "integer" && (!Number.isInteger(input) || input < field.minimum || input > field.maximum)) {
       throw new Error(key + " must be an integer from " + field.minimum + " to " + field.maximum + ".");
     }
@@ -171,7 +174,7 @@ export function createTraitTools(context) {
     if (asset?.kind !== "pet") throw new Error("Choose a staged pet.");
     readLocalSavedPet(asset.bytes);
     if (name === "pet_scale") {
-      const { assetId, stage = "both", percent, height, ...pose } = args;
+      const { assetId, stage = "both", percent, height, replace = false, ...pose } = args;
       if ((percent === undefined) === (height === undefined)) throw new Error("Choose either percent or height.");
       if (percent !== undefined && Object.keys(pose).length) throw new Error("Pose options require a target height.");
       const measured = height === undefined ? null : await context.measurePet(asset, {
@@ -180,12 +183,19 @@ export function createTraitTools(context) {
       }, height);
       const bytes = scaledPetBytes(asset.bytes, measured?.ratio ?? percent / 100, stage);
       readLocalSavedPet(bytes);
-      const result = context.stage({ ...asset, bytes });
+      const next = { ...asset, bytes };
+      const result = replace ? (() => {
+        if (!context.replace) throw new Error("In-place draft replacement is unavailable.");
+        return context.replace(assetId, next);
+      })() : context.stage(next);
       return measured ? { ...result, targetHeight: height, ...measured } : result;
     }
     const pet = inspectPetBehavior(asset.bytes);
     if (name === "pet_traits") return traits(asset, pet);
 
+    if (!args.adult && !args.juvenile && !args.personality && !args.soundId && !args.paletteId) {
+      throw new Error("Supply a pet and at least one trait, proportion, voice or palette change.");
+    }
     const draft = { ...asset };
     if (args.personality) {
       // Match Cheat Options set-trait. writeDataValue stores field4 first.
@@ -213,6 +223,10 @@ export function createTraitTools(context) {
     }
     if (replacements.length) draft.bytes = replacePetLnz(draft.bytes, replacements);
     readLocalSavedPet(draft.bytes);
+    if (args.replace === true) {
+      if (!context.replace) throw new Error("In-place draft replacement is unavailable.");
+      return context.replace(args.assetId, draft);
+    }
     return context.stage(draft);
   }
   return { tools, call };

@@ -256,6 +256,22 @@ export function editorDrafts(parent,count,preview,updateActions,onDelete){
   rows.set(key,row);
   list.append(row);
  }
+ function update(asset){
+  const {assetId,kind,name,bytes,size}=asset;
+  const row=rows.get(assetId);
+  if(!row){add(asset);refresh();return;}
+  const type=editorFileType(t,kind),length=localFilesSize(t,bytes?.length??size);
+  row.dataset.kind=kind;
+  row.dataset.localFilesRow=name;
+  row.title=[name,assetId,type,length].join(' · ');
+  const label=row.querySelector('[data-column=name]');
+  label.replaceChildren(node('span',name),' ('+assetId.slice(6)+')');
+  const typeCell=row.querySelector('[data-column=type]');
+  if(typeCell)typeCell.textContent=type;
+  const sizeCell=row.querySelector('[data-column=size]');
+  if(sizeCell)sizeCell.textContent=length;
+  refresh();
+ }
  function setRecycled(items){
   const retained=new Set(items.map(item=>item.id));
   for(const [key,row] of rows){
@@ -345,6 +361,6 @@ export function editorDrafts(parent,count,preview,updateActions,onDelete){
   get recycledCount(){let n=0;for(const row of rows.values())if(row.dataset.kind==='recycle')n++;return n;},
   get allVisibleSelected(){const items=visibleRows();return items.length>0&&items.every(row=>selected.has(keyOf(row)));},
   get folder(){return folder;},
-  add,select,remove,reset,selectAll,clearSelection,setTarget,setRecycled,focus,element:list,resize
+  add,update,select,remove,reset,selectAll,clearSelection,setTarget,setRecycled,focus,element:list,resize
  };
 }

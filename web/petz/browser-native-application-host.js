@@ -237,6 +237,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    open:background=>command('assetTrialOpen',background),close:()=>command('assetTrialClose'),
    frameSource:bridge.presenter.frameSource,
    capture:()=>command('assetTrialCapture'),
+   playSound:value=>command('assetTrialPlaySound',value),
    setPaused:value=>command('assetTrialPaused',value),
    run:value=>command('assetTrialRun',value),stop:()=>command('assetTrialStop')
   }:null,

@@ -18,7 +18,7 @@ Your AI app can read open drafts, save local copies in File Manager and send fil
 
 ## Connect your AI app
 
-1. Under **Build for**, choose Reframed, Petz 5 or Petz 4.
+1. Under **Build for**, choose Reframed, Petz 5 or Petz 4. Optionally click **Options…** beside **Build for** to set **Your Name** and the default **Creation Date** (which defaults to today) written into pets created over MCP.
 2. Click **Start MCP**. Read the terms and check **I have read and agree to these terms** to continue. Choose **Cancel** to keep working without connecting.
 3. To skip this notice on future starts, check **Don't show this again on this device**. Click **Start MCP** to confirm.
 4. Click **Copy Config**. Paste the configuration into the MCP server settings of an AI app on this computer. If it asks for two separate values, use **Copy URL** and **Copy Token**.
