@@ -5,6 +5,7 @@ import {createWorkspace} from '../src/editor-workspace.js';
 import {editorInstaller} from '../src/editor-install.js';
 import {createTrial,trialConfiguration} from '../src/editor-trial.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
+import {petPictures} from '../src/editor-portrait.js';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
@@ -416,4 +417,134 @@ test('closing the editor while starting or preparing a draft cancels publication
  abort.abort();
  await assert.rejects(workspace.invoke(...create,abort.signal),/session ended/);
  assert.equal(workspace.list().length,0);
+});
+
+test('in-place draft replacement keeps assetId and pet links intact while protecting linked filenames',async()=>{
+ const events=[],layers=new Map();
+ const pen={clear:id=>id===undefined?layers.clear():layers.delete(id),image:()=>'/w==',place:(p,i)=>layers.set(p.assetId,{...p,i})};
+ const workspace=createWorkspace({
+  templates:{palette:async()=>new Uint8Array(1024)},
+  application:()=>null,pen,trial:{stop(){}},
+  change:(event,id)=>events.push([event,id]),
+  petDefaults:()=>({ownerName:'Keeper',creationDateMode:'custom',creationDate:'2026-10-31'})
+ });
+ const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ const targetInfo=await call('editor_target');
+ assert.deepEqual(targetInfo.petDefaults,{ownerName:'Keeper',creationDateMode:'custom',creationDate:'2026-10-31'});
+ const pal=await call('create_palette',{name:'Goth',changes:[{index:10,color:'#112233'}]});
+ const tex=await call('create_texture',{name:'Lace',colors:{a:'#112233'},rows:['aa','aa']});
+ const {assetId:musicId}=await call('create_music',{name:'Whisper',notes:[{pitch:60,beats:0.25}]});
+ const snd=await call('create_sound_pack',{name:'DollVoice',species:'cat',clips:[{name:'a.wav',musicId}]});
+ const bytes=visitor();
+ const {assetId:petId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ await call('pet_set_traits',{assetId:petId,paletteId:pal.assetId,soundId:snd.assetId,replace:true});
+ const petDraft=workspace.get(petId);
+ petDraft.textureDrafts={LACE:tex.assetId};
+ // Replace palette, texture and sound pack in place keeping exact assetIds and links!
+ const pal2=await call('create_palette',{name:'Goth',replaceAssetId:pal.assetId,changes:[{index:10,color:'#445566'}]});
+ assert.equal(pal2.assetId,pal.assetId);
+ assert.equal(pal2.replaced,true);
+ const tex2=await call('edit_texture',{assetId:tex.assetId,replace:true,colors:{b:'#445566'},rows:['bb','bb']});
+ assert.equal(tex2.assetId,tex.assetId);
+ assert.equal(tex2.replaced,true);
+ const snd2=await call('create_sound_pack',{name:'DollVoice',species:'cat',replaceAssetId:snd.assetId,clips:[{name:'a.wav',musicId},{name:'a.wav'}]});
+ assert.equal(snd2.assetId,snd.assetId);
+ assert.equal(snd2.replaced,true);
+ assert.equal(snd2.actions,2);
+ // Renaming a linked texture, palette or sound pack while referenced is refused.
+ await assert.rejects(call('edit_texture',{assetId:tex.assetId,name:'Renamed',replace:true,colors:{b:'#445566'},rows:['bb','bb']}),/Cannot rename texture/);
+ await assert.rejects(call('create_palette',{name:'OtherPal',replaceAssetId:pal.assetId,changes:[{index:10,color:'#445566'}]}),/Cannot rename palette/);
+ await assert.rejects(call('create_sound_pack',{name:'OtherVoice',species:'cat',replaceAssetId:snd.assetId,clips:[{name:'a.wav',musicId}]}),/Cannot change sound folder/);
+ assert.equal(workspace.list().length,5);
+ assert.ok(events.some(([ev,id])=>ev==='updated'&&id===tex.assetId));
+ assert.equal((await call('pet_inspect',{assetId:petId})).links.soundId,snd.assetId);
+});
+
+test('pen_sound triggers live trial sounds and auditions staged sound packs and songs with WAV diagnostics',async()=>{
+ const liveCalls=[],auditions=[];
+ const trial={stop(){},async playSound(opts){liveCalls.push(opts);return {played:true,...opts,tick:42};}};
+ const workspace=createWorkspace({
+  templates:{},application:()=>null,pen:{clear(){},image:()=>'/w=='},trial,change(){},
+  auditionSound:async(bytes,meta)=>{auditions.push({size:bytes.length,...meta});}
+ });
+ const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ const liveRow=await call('pen_sound',{row:25,volume:80,pan:-10});
+ assert.deepEqual(liveRow,{mode:'trial',played:true,row:25,volume:80,pan:-10,tick:42});
+ const liveEvt=await call('pen_sound',{event:22});
+ assert.deepEqual(liveEvt,{mode:'trial',played:true,event:22,volume:100,pan:0,tick:42});
+ const {assetId:musicId}=await call('create_music',{name:'Note',notes:[{pitch:69,beats:0.25}]});
+ const {assetId:soundId}=await call('create_sound_pack',{name:'Voice',species:'cat',actionCount:3,clips:[
+  {name:'quiet.wav',musicId},{name:'hiss.wav',musicId,rows:[2]}
+ ]});
+ const byRow=await call('pen_sound',{assetId:soundId,row:2});
+ assert.equal(byRow.mode,'audition');
+ assert.equal(byRow.clip,'hiss.wav');
+ assert.equal(byRow.played,true);
+ assert.ok(byRow.durationMs>0&&byRow.sampleRate>0);
+ const byClip=await call('pen_sound',{assetId:soundId,clip:'quiet.wav'});
+ assert.equal(byClip.clip,'quiet.wav');
+ const song=await call('pen_sound',{assetId:musicId});
+ assert.equal(song.kind,'music');
+ assert.equal(auditions.length,3);
+ await assert.rejects(call('pen_sound',{}),/row.*event/i);
+ await assert.rejects(call('pen_sound',{row:1,event:2}),/row.*event/i);
+ await assert.rejects(call('pen_sound',{assetId:soundId,row:99}),/outside/);
+ await assert.rejects(call('pen_sound',{assetId:soundId,clip:'missing.wav'}),/not found/);
+});
+
+test('pet_views renders per-view specs and multi-pet labeled contact sheets onto one PNG',async()=>{
+ const canvases=[],draws=[],labels=[];
+ const prevDoc=globalThis.document;
+ globalThis.document={
+  createElement(tag){
+   assert.equal(tag,'canvas');
+   const canvas={
+    width:0,height:0,
+    getContext(){
+     return {
+      createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),
+      putImageData(){},
+      fillRect(){},
+      drawImage(_img,x,y,w,h){draws.push([x,y,w,h]);},
+      fillText(text){labels.push(text);},
+     };
+    },
+    toDataURL:()=>'data:image/png;base64,AA=='
+   };
+   canvases.push(canvas);
+   return canvas;
+  }
+ };
+ try{
+  const petBytes=visitor(),baseName=readLocalSavedPet(petBytes).name;
+  const pet1={kind:'pet',assetId:'draft-1',name:baseName+'.pet',bytes:petBytes};
+  const pet2={kind:'pet',assetId:'draft-2',name:baseName+'2.pet',bytes:petBytes};
+  const map=new Map([['draft-1',pet1],['draft-2',pet2]]);
+  const renderCalls=[];
+  const petMock={
+   async renderPet(asset,opts){
+    renderCalls.push({name:asset.name,yaw:opts.yaw,pitch:opts.pitch,stage:opts.stage,width:opts.width,height:opts.height});
+    return {width:opts.width,height:opts.height,rgba:new Uint8ClampedArray(opts.width*opts.height*4)};
+   }
+  };
+  const reply=await petPictures('pet_views',{
+   assetIds:['draft-1','draft-2'],
+   views:[{yaw:0,label:'Front'},{yaw:180,pitch:10,stage:'juvenile',label:'Back Kid'}],
+   contactSheet:true,columns:2,cellSize:128,background:'#20242c'
+  },{get:id=>map.get(id),stage:x=>x,replace:(_,x)=>x},petMock,new AbortController().signal);
+  const meta=JSON.parse(reply.content[0].text);
+  assert.equal(reply.content.length,2);
+  assert.equal(meta.contactSheet,true);
+  assert.equal(meta.columns,2);
+  assert.equal(meta.rows,2);
+  assert.equal(meta.cells.length,4);
+  assert.deepEqual(labels,[baseName+' · Front',baseName+' · Back Kid',baseName+'2 · Front',baseName+'2 · Back Kid']);
+  assert.equal(renderCalls.length,4);
+  assert.equal(renderCalls[1].stage,'juvenile');
+  assert.equal(renderCalls[1].width,128);
+  assert.equal(draws.length,4);
+  // Validation refusals
+  await assert.rejects(petPictures('pet_views',{assetId:'draft-1',angles:[0],views:[{yaw:0}]},{get:id=>map.get(id)},petMock,new AbortController().signal),/angles or views/);
+  await assert.rejects(petPictures('pet_portrait',{assetId:'draft-1',replace:true},{get:id=>map.get(id)},petMock,new AbortController().signal),/regenerate/);
+ }finally{globalThis.document=prevDoc;}
 });

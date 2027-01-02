@@ -12,7 +12,7 @@ The [editor](../../../desktop/src/asset-editor.js) asks you to read and accept t
 
 ## Connect a client
 
-1. Choose **Build for** and select **Reframed**, **Petz 5** or **Petz 4**. Choose **Start MCP**, review the terms if prompted and confirm. The address shows a loopback URL with a temporary port and the path `/mcp`.
+1. Choose **Build for** and select **Reframed**, **Petz 5** or **Petz 4**. Optionally choose **Options…** beside **Build for** to set **Your Name** and the default **Creation Date** (defaults to today) applied automatically to new pets created over MCP. Choose **Start MCP**, review the terms if prompted and confirm. The address shows a loopback URL with a temporary port and the path `/mcp`.
 2. In a local client that supports MCP over Streamable HTTP, paste the **Copy URL** value. Set its bearer token with **Copy Token**. For a client that asks for HTTP headers, set `Authorization` to `Bearer`, one space and the token. **Copy Config** copies an example for clients that use an `mcpServers` object. Client settings differ.
 3. Ask the client to list its tools and try a draft. To share an existing pet with the client, use **Open File**. Only open files you want to share. A client can send tool results and preview pictures to its model provider.
 4. Choose **Stop MCP** to disconnect. Starting again creates a new address and token while keeping the active session’s drafts intact. Closing the editor ends any running trial and keeps your saved sessions for the next time you open the editor.
@@ -140,24 +140,24 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 | Choose a Petz 4 original template | `import_breed_template`, `import_item_template` |
 | Edit a filmstrip or make Petz 4 Playpen wallpaper | `inspect_filmstrip`, `edit_filmstrip`, `create_wallpaper` |
 | Set proportions, personality, voice and palette | `pet_traits`, `pet_set_traits` |
-| Inspect poses, compare angles and update the saved picture | `pet_poses`, `pet_views`, `pet_portrait` |
+| Inspect skeleton coordinates, poses, contact sheets and saved pictures | `pet_skeleton`, `pet_poses`, `pet_views`, `pet_portrait` |
 | Play a clip and capture its current frame | `pen_play`, `pen_view`, `pen_end` |
 | Measure or resize a pet at game scale | `pet_measure`, `pet_scale` |
-| Check clothing slots, dress and undress a draft | `pet_outfit`, `pet_dress` |
+| Check clothing slots, dress, undress or clear all clothing | `pet_outfit`, `pet_dress` |
 | Generate a pet and edit its adult or juvenile appearance | `pet_breeds`, `pet_create`, `pet_inspect`, `pet_edit` |
 | Choose a template and edit supported colors or numbered fields | `list_asset_templates`, `inspect_asset`, `edit_asset` |
 | Read or replace named toy and clothing frames | `inspect_toy_sprites`, `edit_toy_sprites` |
 | Inspect or make a palette | `inspect_palette`, `create_palette` |
 | Extract, draw or edit a bitmap texture | `extract_bitmap`, `inspect_texture`, `create_texture`, `edit_texture` |
-| Make a song or assemble a voice | `inspect_voice_template`, `create_music`, `create_sound_pack`, `inspect_sound_pack` |
+| Make a song or assemble and inspect a voice | `inspect_voice_template`, `create_music`, `create_sound_pack`, `inspect_sound_pack` |
 | Edit a Case skin or build a custom room | `inspect_skin`, `create_skin`, `create_playscene`, `inspect_playscene` |
 | Read or edit game traits for toys and garments | `inspect_item_adjectives`, `edit_item_adjectives` |
 | Inspect, save, discard and restore drafts or check their bytes | `list_drafts`, `save_draft`, `validate_asset`, `request_install`, `discard_draft`, `list_recycle_bin`, `restore_draft`, `delete_recycled_draft` |
 | List, create, switch, rename, delete and move items across workbench sessions | `list_sessions`, `create_session`, `switch_session`, `rename_session`, `delete_session`, `move_drafts` |
 | Arrange previews and read the pen image | `pen_place`, `pen_view`, `pen_clear` |
-| Start a game trial, inspect its frame and stop it | `pen_run`, `pen_watch`, `pen_end` |
+| Start a game trial, inspect its frame, test sounds and stop it | `pen_run`, `pen_watch`, `pen_sound`, `pen_end` |
 
-Each workbench holds up to 32 drafts totaling 32 MiB. The preview holds 12 items. A voice accepts PCM WAV recordings in action order. Use up to 640 KiB inline or supply an upload or a song draft for packs up to 16 MiB. The editor has no shell, general filesystem or network-fetch tools.
+Each workbench holds up to 32 drafts totaling 32 MiB. Pass `replace: true` on `pet_edit`, `pet_set_traits`, `pet_scale`, `pet_dress`, `pet_portrait` (with `regenerate: true`) or `edit_texture`, or pass `replaceAssetId` on `create_texture`, `create_palette` or `create_sound_pack` to update an existing draft in place while keeping its `assetId` and dependent pet links intact. The preview holds 12 items. A voice accepts PCM WAV recordings in action order. Use up to 640 KiB inline or supply an upload, a work-folder `workFile` or a song draft for packs up to 16 MiB. The editor has no shell, general filesystem or network-fetch tools.
 
 ### Sharing files
 
@@ -190,9 +190,9 @@ For Petz 5 and Reframed breeds (`cat`, `dog`, `pig` and `bunny`), check `inspect
 
 ### Assigning sounds
 
-Use `inspect_voice_template` with a breed template or draft to see how that breed orders its recordings. For Petz 4, supply the verified breed draft. Search for part of a recording name such as `greet` or page through the list with `start`. The numbers start at zero.
+Use `inspect_voice_template` with a breed `templateId`, a breed draft `assetId` or a staged pet `petAssetId` to see how that breed orders its recordings (supported on Reframed, Petz 5 and Petz 4). Pass `grouped: true` to return every action row grouped by semantic category (`angry`, `scream`, `pain`, `surprise`, `happy`, `sad`, `curious`, `eat`, `sleep`, `movement`, `young`, `toy`, `other`) and unique filename in a single call, or filter by `category` or `search` and page with `start`. The numbers start at zero.
 
-Give `create_sound_pack` the returned `actionCount` and use the first clip as the default sound. Give each later clip a `rows` array containing the actions that should play it. For a silent default, make a short rest with `create_music` using pitch −1. To supply a complete list in order, omit `actionCount` and `rows`. Use `inspect_sound_pack` to check the finished list.
+Give `create_sound_pack` the returned `actionCount` and use the first clip as the default sound. Give each later clip a `rows` array containing the actions that should play it, supplying `wavBase64`, `uploadId`, `musicId` or `workFile` from the MCP work folder. For a silent default, make a short rest with `create_music` using pitch −1. To supply a complete list in order, omit `actionCount` and `rows`. Pass `replaceAssetId` to update an existing sound pack in place while keeping pet links intact. Use `inspect_sound_pack` to check the finished list along with per-clip PCM WAV diagnostics (`sampleRate`, `channels`, `bitsPerSample`, `durationMs`, `peak`, `rms`, `silent`, `clipped` and bound `rows`). Use `pen_sound` to audition a staged sound or song draft, or omit `assetId` during an active `pen_run` pet trial to trigger a sound `row` or native vocal `event` live.
 
 ### Trying item palettes
 
@@ -228,7 +228,7 @@ Use `pen_place` with the returned `assetId`, `resource`, `sequence` and `frame` 
 
 ### Building a pet
 
-Read `pet_inspect` with the `anatomy` and `colors` sections for each stage. The `appearance` argument to `pet_edit` can remap a coat, paint, outlines, lines and eyelids together. Set `irises.left` and `irises.right` separately. To make a fin, attach an Add Ball to a body group, give it an offset and connect it to the parent with a line. Use the returned ball numbers to adjust attachments, add markings, move a joint or hide an unused part.
+Read `pet_inspect` with the `anatomy` and `colors` sections for each stage, and inspect `links` (linked breed, palette, sound and clothing drafts), `noTextureRotate`, `ownerName` and `creationDate`. Call `pet_skeleton` to read raw and posed 3D coordinates, base BHD diameters, effective sizes, canonical ball names, key balls and visible 3D bounds for any frame before placing attachments or moves. The `appearance` argument to `pet_edit` can remap a coat, paint, outlines, lines and eyelids together, and lock or unlock `[No Texture Rotate]` with `noTextureRotate` and `textureRotate` (including `-1` for all balls). Set `irises.left` and `irises.right` separately. To make a fin, attach an Add Ball to a body group, give it an offset and connect it to the parent with a line. Use the returned ball numbers to adjust attachments, add markings, move a joint or hide an unused part. Pass `ownerName` or `creationDate` (`YYYY-MM-DD` or `"today"`) to `pet_create` or `pet_edit` to override the editor **Options…** defaults (`editor_target.petDefaults`).
 
 Call `pet_traits` to check head, ears, feet, legs and body scales. Use `pet_set_traits` to change juvenile and adult proportions independently or set numeric personality traits. This preserves inherited genes and existing modifiers. Use `soundId` for a matching voice and `paletteId` for a palette at both ages.
 
@@ -253,7 +253,7 @@ Use `pen_place` with the returned breed draft to check its picture. The picture 
 
 The `pet_breeds` list contains enabled built-in breeds. A custom replacement hides its stock entry while installed. To share a custom breed, open the file as a draft or supply it to the editor through your client. For Reframed and Petz 5, give `pet_create` a `breedAssetId` instead of a breed index to try a cat or dog breed draft. The editor uses the breed only while generating the pet and during live trials. Keep both drafts if you want to use the new breed again. Export the pet with its linked breed or install the breed first.
 
-Inspect poses with `pet_poses` and compare up to six angles with `pet_views`. Use `pet_outfit` to find the slots for a garment. With `pet_dress` choose a slot and a clothing draft or stock template. View clothes in live play with `pen_run`. A saved pet refers to its garments by name.
+Inspect poses with `pet_poses` and compare angles, custom view specs (`views`) or up to six pets together on a single labeled contact sheet PNG (`assetIds` and `contactSheet: true`) with `pet_views`. Use `pet_outfit` to find the slots for a garment (including Petz 4 stock garments when Petz 4 is selected). With `pet_dress` choose a slot and a clothing draft or stock template, use `remove: true` with `slot`, or pass `clearAll: true` to remove every worn garment in one call. View clothes in live play with `pen_run`. A saved pet refers to its garments by name.
 
 ### Playing an animation
 

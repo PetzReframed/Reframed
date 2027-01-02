@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {decodeLnzText,encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {inspectLnzFields} from '../../web/petz/editor/lnz-fields.js';
-import {appendBall,positionBall,omitBalls,connectBalls,editLine,removeLine} from '../../web/petz/editor/ball-editor.js';
+import {appendBall,positionBall,omitBalls,setNoTextureRotate,connectBalls,editLine,removeLine} from '../../web/petz/editor/ball-editor.js';
 import {actorBasis,viewRounding,viewPoint} from '../../web/petz/editor/view-basis.js';
 import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
@@ -122,4 +122,21 @@ test('the view matrix is the game\'s actor rotation, so a drag maps back to the 
  }
  assert.throws(()=>actorBasis({yaw:0,pitch:0,roll:0}),/explicit yaw, pitch, roll and resolved tilt/);
  assert.throws(()=>actorBasis(view(129)),/from -128 through 128/);
+});
+
+test('setNoTextureRotate locks individual balls or all balls (-1) and unlocks cleanly',()=>{
+ const locked=setNoTextureRotate(bytes,BASE,BALLS,[0,2],true);
+ assert.deepEqual(inspectLnzFields(locked).sections.get('no texture rotate').map(r=>r.tokens[0].value),[0,2]);
+ const dedup=setNoTextureRotate(locked,BASE,BALLS,[2,3],true);
+ assert.deepEqual(inspectLnzFields(dedup).sections.get('no texture rotate').map(r=>r.tokens[0].value),[0,2,3]);
+ const unlockedOne=setNoTextureRotate(dedup,BASE,BALLS,[2],false);
+ assert.deepEqual(inspectLnzFields(unlockedOne).sections.get('no texture rotate').map(r=>r.tokens[0].value),[0,3]);
+ const allLocked=setNoTextureRotate(unlockedOne,BASE,BALLS,[-1],true);
+ assert.deepEqual(inspectLnzFields(allLocked).sections.get('no texture rotate').map(r=>r.tokens[0].value),[-1]);
+ const expandUnlock=setNoTextureRotate(allLocked,BASE,BALLS,[1],false);
+ assert.deepEqual(inspectLnzFields(expandUnlock).sections.get('no texture rotate').map(r=>r.tokens[0].value),[0,2,3]);
+ const allUnlocked=setNoTextureRotate(expandUnlock,BASE,BALLS,[-1],false);
+ assert.equal(inspectLnzFields(allUnlocked).sections.get('no texture rotate')?.length??0,0);
+ assert.throws(()=>setNoTextureRotate(bytes,BASE,BALLS,[4],true),/0 through 3/);
+ assert.throws(()=>setNoTextureRotate(bytes,BASE,BALLS,[-2],true),/0 through 3/);
 });

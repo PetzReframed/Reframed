@@ -1,7 +1,7 @@
 import {checkNewItemIdentity,createAssetTools,ensureNewItemDraft,inspectAsset,itemDetails,renderAsset,changedResources,reopenLegacyAsset,standaloneItemTemplate,verifyStandaloneLegacyItem} from './editor-assets.js';
 import {createTraitTools} from './editor-traits.js';
 import {createOutfitTools} from './editor-outfit.js';
-import {createPetTools} from './editor-pets.js';
+import {createPetTools,localTodayDate} from './editor-pets.js';
 import {checkPose,poseFields} from './editor-pose.js';
 import {playClip} from './editor-playback.js';
 import {legacyOriginal,matchLegacyTemplate,verifyLegacyTemplate} from './editor-legacy.js';
@@ -12,7 +12,7 @@ import {inspectLnzFields} from '../../web/petz/editor/lnz-fields.js';
 import {decodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
-import {createSoundTools} from './editor-sounds.js';
+import {createSoundTools,wavDiagnostics} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
 import {breedsForTarget,checkKind,forTarget,hexSetup,petOutput,profile,retailVoiceEntries,targetFile,targets} from './editor-target.js';
 import {appearanceDraft,bundle,createTransfers,inspectReframedBreedName,openBreedPreview,openItemPreview,openReframedBreedPreview,openReframedItemPreview,petDraft,previewToy,transferTools} from './editor-transfer.js';
@@ -77,6 +77,14 @@ const penTools=[
  },['assetId']),
  tool('pen_watch','Get the current tick and a 640 by 400 PNG from the latest game frame, even in a background tab. Uses a transparent background by default or the chosen Test Pen background. Use zoom 0 to fit the visible subjects, 1 for the full room (default), or 2 to 32 to follow them at fixed magnification. For a fixed center with zoom 2 to 32 supply x,y from the full image.',{
   zoom:integer(0,32),x:integer(0,639),y:integer(0,399)
+ }),
+ tool('pen_sound','Trigger a sound on the live pet in pen_run or audition a staged sound pack or song draft. During an active pen_run pet trial (omit assetId), pass row (0 to 1023, optional volume 0 to 100 and pan -100 to 100) to play that sound row directly, or event (1 to 57) to trigger a native vocal alert. For a staged sound or music draft, pass its assetId (and optional clip filename or zero-based row for sound packs) to audition it and inspect PCM WAV diagnostics.',{
+  assetId,
+  clip:{type:'string',minLength:1,maxLength:128,description:'Recording filename inside a staged sound pack (requires assetId).'},
+  row:integer(0,1023),
+  event:integer(1,57),
+  volume:integer(0,100),
+  pan:integer(-100,100)
  }),
  tool('pen_end','Stop clip playback on the current frame or end a live pet and toy trial. Keep the Test Pen open.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
@@ -200,7 +208,7 @@ function checkTextureNames(files){
   throw Error('Each linked texture revision must have a distinct filename.');
 }
 
-export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle,recycleBin,sessions,workFolder=null,onPenAction,fail}){
+export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle,recycleBin,sessions,workFolder=null,petDefaults=null,auditionSound=null,onPenAction,fail}){
  const drafts=new Map(),positions=new Map(),transfers=createTransfers(),discarding=new Set();
  const centeredPet={x:320,y:352,size:234};
  let target='reframed';
@@ -408,6 +416,51 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   registerDraft(drafts,item);
   change('added',item.assetId);
   return describe(item);
+ }
+ function replaceDraft(id,asset){
+  const existing=get(id);
+  if(!(asset.bytes instanceof Uint8Array)||!asset.bytes.length)throw Error('No asset data.');
+  if(existing.previewOnly)throw Error('Custom preview drafts cannot be replaced in place.');
+  if(discarding.has(id))throw Error('This draft is moving to the Recycle Bin.');
+  if(asset.kind!==existing.kind)throw Error('In-place replacement must keep the same asset kind.');
+  checkKind(target,asset.kind);
+  if(supportFor(asset).some(file=>discarding.has(file.assetId)))throw Error('A linked draft is moving to the Recycle Bin.');
+  if(asset.kind==='pet')petOutput(asset.bytes,target);
+  const users=[...drafts.values()].filter(draft=>draft!==existing&&supportFor(draft).includes(existing));
+  if(users.length){
+   const names=users.map(d=>d.assetId).join(', ');
+   if(asset.kind==='texture'){
+    if(asset.name.slice(0,-4).toUpperCase()!==existing.name.slice(0,-4).toUpperCase())
+     throw Error('Cannot rename texture '+existing.name+' while linked to '+names+'. Keep the same filename or stage a new draft.');
+   }else if(asset.kind==='palette'){
+    if(paletteFileName(asset.name).toLowerCase()!==paletteFileName(existing.name).toLowerCase())
+     throw Error('Cannot rename palette '+existing.name+' while linked to '+names+'. Keep the same filename or stage a new draft.');
+   }else if(asset.kind==='sound'){
+    const oldPath=readBrowserPetSoundFolder(existing.bytes).list?.path;
+    const newPath=readBrowserPetSoundFolder(asset.bytes).list?.path;
+    if(asset.name.toLowerCase()!==existing.name.toLowerCase()||oldPath!==newPath)
+     throw Error('Cannot change sound folder or species for '+existing.name+' while linked to '+names+'. Keep the same name and species or stage a new draft.');
+   }
+  }
+  const nextItems=[...drafts.values()].map(entry=>entry===existing?asset:entry);
+  if(draftSize(nextItems)>limits.draftBytes)throw Error('Draft storage is full. Discard an unused draft.');
+  const item={...asset,assetId:id};
+  registerDraft(drafts,item);
+  stopPlayback(id);
+  pet.clearPreview(id);
+  for(const user of users){
+   stopPlayback(user.assetId);
+   pet.clearPreview(user.assetId);
+  }
+  change('updated',id);
+  return {...describe(item),replaced:true};
+ }
+ function resolvedPetDefaults(){
+  const raw=typeof petDefaults==='function'?petDefaults():petDefaults;
+  const owner=typeof raw?.ownerName==='string'&&raw.ownerName.trim()?raw.ownerName.trim():null;
+  const mode=raw?.creationDateMode==='custom'&&typeof raw?.creationDate==='string'&&raw.creationDate? 'custom':'today';
+  const date=mode==='custom'?raw.creationDate:localTodayDate();
+  return {ownerName:owner,creationDateMode:mode,creationDate:date};
  }
  function serializeItem(item){
   // A typed array can share a buffer with bytes outside the selected file.
@@ -692,7 +745,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(!workFolder)throw Error('MCP work folder is unavailable.');
   return workFolder.read(relativePath);
  }
- const context={...templates,application,stage,get,supportFor,requiredSupportFor,usedIdentities,workFolder,readWorkFile,upload:transfers.upload,get target(){return target;}};
+ const context={...templates,application,stage,replace:replaceDraft,get,supportFor,requiredSupportFor,usedIdentities,workFolder,readWorkFile,petDefaults:resolvedPetDefaults,upload:transfers.upload,get target(){return target;}};
  const pet=createPetTools(context);
  const groups=[createPetTools,createAssetTools,createSoundTools,createExtraTools,createOutfitTools,createTraitTools].map(create=>({create,tools:create(context).tools}));
  const catalog=[tool('editor_target','Read the selected game and compatibility limits.'),...groups.flatMap(group=>group.tools),...portraitTools,...transferTools,...penTools];
@@ -846,6 +899,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(definition.properties.pose)checkPose(args);
   if(name==='editor_target'){
    const info=profile(target);
+   info.petDefaults=resolvedPetDefaults();
    if(sessions){
     const current=await activeSession();
     abortIfClosed(signal);
@@ -912,7 +966,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(['pen_place','pen_play','pen_stage','pen_end','pen_run','pen_clear'].includes(name))onPenAction?.();
   if(name==='pen_end'){playback?.sync();stopPlayback();}
   if(name==='edit_asset'&&toolArgs.breedPicture?.petAssetId!==undefined||
-     ['pen_end','pen_clear','discard_draft','restore_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_measure'].includes(name)||name==='pet_scale'&&toolArgs.height!==undefined){
+     ['pen_end','pen_clear','discard_draft','restore_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_skeleton','pet_measure'].includes(name)||name==='pet_scale'&&toolArgs.height!==undefined){
    await trial.stop();
    abortIfClosed(signal);
   }
@@ -925,6 +979,11 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(sessionEpoch!==epoch)throw Error('The active session changed before this operation finished.');
    if(values===undefined)return stage(asset);
    return stage({...asset,adjectives:{...asset.adjectives,...checkedItemAdjectives(asset.kind,values)}});
+  },replace:(targetId,asset)=>{
+   abortIfClosed(signal);
+   if(sessionEpoch!==epoch)throw Error('The active session changed before this operation finished.');
+   if(values===undefined)return replaceDraft(targetId,asset);
+   return replaceDraft(targetId,{...asset,adjectives:{...asset.adjectives,...checkedItemAdjectives(asset.kind,values)}});
   }};
   if(transferTools.some(tool=>tool.name===name))return {content:[text(await transfers.call(name,artwork,session))]};
   if(portraitTools.some(tool=>tool.name===name))return petPictures(name,toolArgs,session,pet,signal);
@@ -1027,6 +1086,51 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    abortIfClosed(signal);
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};
   }
+  if(name==='pen_sound'){
+   const {assetId:soundAssetId,clip,row,event,volume=100,pan=0}=toolArgs;
+   if(soundAssetId!==undefined){
+    if(event!==undefined)throw Error('event applies only to a live Test Pen pet trial (omit assetId).');
+    const asset=get(soundAssetId);
+    if(asset.kind==='music'){
+     if(clip!==undefined||row!==undefined)throw Error('clip and row apply only to staged sound packs.');
+     const diag=wavDiagnostics(asset.bytes)??{};
+     let played=false;
+     if(auditionSound){
+      await auditionSound(asset.bytes,{assetId:asset.assetId,name:asset.name,clip:asset.name});
+      played=true;
+     }
+     return {content:[text({mode:'audition',assetId:asset.assetId,kind:'music',name:asset.name,clip:asset.name,size:asset.bytes.length,played,...diag})]};
+    }
+    if(asset.kind!=='sound')throw Error('Choose a staged sound pack or song draft, or omit assetId to play a sound on the live Test Pen pet.');
+    if(clip!==undefined&&row!==undefined)throw Error('Choose either clip or row when auditioning a sound pack.');
+    const clips=readBrowserPetSoundFolder(asset.bytes),actionRows=clips.list?.rows??[];
+    let targetClip=null;
+    if(row!==undefined){
+     if(row<0||row>=actionRows.length)throw Error('Sound row '+row+' is outside this sound pack (0 to '+(actionRows.length-1)+').');
+     const wanted=actionRows[row].split(/[\\/]/).pop().toLowerCase();
+     targetClip=clips.find(entry=>entry.name.toLowerCase()===wanted)??null;
+     if(!targetClip)throw Error('Recording for row '+row+' ('+actionRows[row]+') is missing from the sound pack.');
+    }else if(clip!==undefined){
+     const wanted=clip.trim().toLowerCase();
+     targetClip=clips.find(entry=>entry.name.toLowerCase()===wanted)??null;
+     if(!targetClip)throw Error('Recording '+clip+' was not found in '+asset.name+'.');
+    }else targetClip=clips[0]??null;
+    if(!targetClip)throw Error('This sound pack contains no recordings.');
+    const diag=wavDiagnostics(targetClip.bytes)??{};
+    let played=false;
+    if(auditionSound){
+     await auditionSound(targetClip.bytes,{assetId:asset.assetId,name:asset.name,clip:targetClip.name,row});
+     played=true;
+    }
+    return {content:[text({mode:'audition',assetId:asset.assetId,kind:'sound',name:asset.name,clip:targetClip.name,...(row!==undefined?{row}:{}),size:targetClip.bytes.length,played,...diag})]};
+   }
+   if(clip!==undefined)throw Error('clip requires a staged sound pack assetId.');
+   if((row===undefined)===(event===undefined))throw Error('Supply row (0 to 1023) or event (1 to 57) to play a sound in the live Test Pen, or pass assetId to audition a staged sound draft.');
+   if(typeof trial.playSound!=='function')throw Error('Live sound playback is unavailable.');
+   const result=await trial.playSound({...(row!==undefined?{row}:{}),...(event!==undefined?{event}:{}),volume,pan});
+   abortIfClosed(signal);
+   return {content:[text({mode:'trial',...result})]};
+  }
   if(name==='pen_play'||name==='pen_stage'){
    const position=await place(toolArgs,signal,name);
    if(!position)throw Error('The preview changed.');
@@ -1126,7 +1230,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   return {content};
  }
- return {tools,invoke,get,drop,dropMany,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,requiredSupportFor,snapshot,exportSession,loadSession,prepareMove,mergeMovedDrafts,completeMove,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
+ return {tools,invoke,get,replace:replaceDraft,drop,dropMany,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,requiredSupportFor,snapshot,exportSession,loadSession,prepareMove,mergeMovedDrafts,completeMove,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
   resetMcpSession(){mcpSessionId=null;},
   get accept(){return [...Object.keys(openTypes(target)),'.json','.zip','.act'].join(',');},
   async openFile(name,bytes,folder){

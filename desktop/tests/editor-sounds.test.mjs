@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSoundTools} from '../src/editor-sounds.js';
+import {createSoundTools,wavDiagnostics} from '../src/editor-sounds.js';
+import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
+import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {checkLocalFile} from '../../web/petz/browser-local-files-types.js';
 
@@ -71,4 +73,100 @@ test('invalid sound inputs leave staging empty',async()=>{
   [{...clip,wavBase64:recording(340000)},{name:'Reply.wav',wavBase64:recording(340000)}],
   [{...clip,wavBase64:recording(640*1024-44)}]
  ])await assert.rejects(create(clips),error=>error.code!=='ERR_ASSERTION');
+});
+
+function recording16(samples,sampleRate=22050){
+ const bytes=Buffer.alloc(44+samples.length*2);
+ bytes.write('RIFF');bytes.writeUInt32LE(bytes.length-8,4);
+ bytes.write('WAVEfmt ',8);bytes.writeUInt32LE(16,16);bytes.writeUInt16LE(1,20);
+ bytes.writeUInt16LE(1,22);bytes.writeUInt32LE(sampleRate,24);bytes.writeUInt32LE(sampleRate*2,28);
+ bytes.writeUInt16LE(2,32);bytes.writeUInt16LE(16,34);
+ bytes.write('data',36);bytes.writeUInt32LE(samples.length*2,40);
+ samples.forEach((v,i)=>bytes.writeInt16LE(v,44+i*2));
+ return new Uint8Array(bytes);
+}
+
+function breedModuleWithVoice(resourceName,lines){
+ const text=new TextEncoder().encode(lines.join('\r\n')+'\r\n');
+ const bytes=new Uint8Array(1024+text.length),d=new DataView(bytes.buffer);
+ const w=(o,n)=>d.setUint16(o,n,true),u=(o,n)=>d.setUint32(o,n,true);
+ const wide=(o,s)=>{w(o,s.length);for(let i=0;i<s.length;i++)w(o+2+2*i,s.charCodeAt(i));};
+ w(0,0x5a4d);u(60,64);u(64,0x4550);w(68,0x14c);w(70,1);w(84,120);w(88,0x10b);
+ u(180,3);u(200,0x1000);u(204,bytes.length-512);
+ bytes.set(new TextEncoder().encode('.rsrc'),208);
+ u(216,bytes.length-512);u(220,0x1000);u(224,bytes.length-512);u(228,512);
+ w(524,1);u(528,0x80000000+160);u(532,0x80000000+32);
+ w(556,1);u(560,0x80000000+170);u(564,0x80000000+64);
+ w(588,1);u(592,1033);u(596,96);
+ u(608,0x1000+512);u(612,text.length);
+ wide(672,'TXT');wide(682,resourceName);
+ bytes.set(text,1024);
+ return bytes;
+}
+
+test('create_sound_pack accepts workFile and replaceAssetId, and inspect_sound_pack reports WAV diagnostics and bound rows',async()=>{
+ const assets=new Map();
+ const quiet=recording16(new Array(2205).fill(0));
+ const loud=recording16([0,16384,32767,-32768,0,16384,0,-16384]);
+ const {call}=createSoundTools({
+  readWorkFile:async path=>{
+   if(path==='voice/quiet.wav')return quiet;
+   if(path==='voice/scream.wav')return loud;
+   throw Error('Missing work file '+path);
+  },
+  get:id=>assets.get(id),
+  stage:asset=>{assets.set('draft-1',asset);return {assetId:'draft-1'};},
+  replace:(id,asset)=>{assets.set(id,asset);return {assetId:id,replaced:true};}
+ });
+ const first=await call('create_sound_pack',{
+  name:'Haunted',species:'cat',actionCount:4,
+  clips:[{name:'quiet.wav',workFile:'voice/quiet.wav'},{name:'scream.wav',workFile:'voice/scream.wav',rows:[1,3]}]
+ });
+ assert.equal(first.assetId,'draft-1');
+ const info=await call('inspect_sound_pack',{assetId:'draft-1'});
+ const qInfo=info.clips.find(c=>c.name==='quiet.wav');
+ const sInfo=info.clips.find(c=>c.name==='scream.wav');
+ assert.equal(qInfo.sampleRate,22050);
+ assert.equal(qInfo.bitsPerSample,16);
+ assert.equal(qInfo.durationMs,100);
+ assert.equal(qInfo.silent,true);
+ assert.equal(qInfo.clipped,false);
+ assert.deepEqual(qInfo.rows,[0,2]);
+ assert.equal(sInfo.silent,false);
+ assert.equal(sInfo.clipped,true);
+ assert.deepEqual(sInfo.rows,[1,3]);
+ const replaced=await call('create_sound_pack',{
+  name:'Haunted',species:'cat',replaceAssetId:'draft-1',
+  clips:[{name:'scream.wav',workFile:'voice/scream.wav'}]
+ });
+ assert.equal(replaced.assetId,'draft-1');
+ assert.equal(replaced.replaced,true);
+ assert.equal(replaced.actions,1);
+ assert.equal(wavDiagnostics(new Uint8Array(10)),null);
+});
+
+test('inspect_voice_template supports petAssetId, grouped semantic summaries and Petz 4 stock breeds',async()=>{
+ const moduleBytes=breedModuleWithVoice('CASND',[
+  'Sounds root path=ptzfiles\\cat',
+  'ca_hiss01.wav','ca_scream03.wav','ac_meowhappy00.wav','ca_hiss01.wav','ca_ouch02.wav','ct_chewcrunch01.wav'
+ ]);
+ const petBytes=visitor();
+ const drafts=new Map([['draft-5',{kind:'pet',name:readLocalSavedPet(petBytes).name+'.pet',bytes:petBytes}]]);
+ const templates=async kind=>kind==='cat'?[{id:'Catz/Calico.cat',name:'Calico.cat'},{id:'Catz/Desert Lynx.cat',name:'Desert Lynx.cat'}]:[];
+ const template=async()=>moduleBytes;
+ const p4=createSoundTools({target:'petz4',get:id=>drafts.get(id),templates,template});
+ const byPet=await p4.call('inspect_voice_template',{petAssetId:'draft-5',grouped:true});
+ assert.equal(byPet.species,'cat');
+ assert.equal(byPet.actionCount,6);
+ assert.equal(byPet.source,'built-in-reference');
+ assert.deepEqual(byPet.categories.angry.rows,[0,3]);
+ assert.deepEqual(byPet.categories.scream.rows,[1]);
+ assert.deepEqual(byPet.categories.happy.rows,[2]);
+ assert.deepEqual(byPet.categories.pain.rows,[4]);
+ assert.deepEqual(byPet.categories.eat.rows,[5]);
+ assert.equal(byPet.byFile[0].file,'ca_hiss01.wav');
+ assert.deepEqual(byPet.byFile[0].rows,[0,3]);
+ const byStock=await p4.call('inspect_voice_template',{kind:'cat',templateId:'Calico.cat',category:'angry'});
+ assert.deepEqual(byStock.actions,[{row:0,file:'ca_hiss01.wav',category:'angry'},{row:3,file:'ca_hiss01.wav',category:'angry'}]);
+ await assert.rejects(p4.call('inspect_voice_template',{kind:'cat',templateId:'Catz/Desert Lynx.cat'}),/Petz 4 breed/);
 });

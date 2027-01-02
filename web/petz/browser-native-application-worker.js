@@ -165,6 +165,7 @@ const commands={
  assetTrialStop:()=>application.assetTrial.stop(),
  assetTrialPaused:value=>application.assetTrial.setPaused(value),
  assetTrialCapture:()=>application.assetTrial.capture(),
+ assetTrialPlaySound:value=>application.assetTrial.playSound(value),
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),

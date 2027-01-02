@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAssetTools } from "../src/editor-assets.js";
-import { createPetTools, fitPetHeight, savedPetFilename } from "../src/editor-pets.js";
-import { makeHexedBreed } from "../../tests/petz/custom-breed-fixture.mjs";
+import { createPetTools, fitPetHeight, localTodayDate, readPetIdentity, savedPetFilename } from "../src/editor-pets.js";
+import { makeHexedBreed, paletteBitmap, CHECK_PALETTE } from "../../tests/petz/custom-breed-fixture.mjs";
+import { savedPetForPetz4 } from "../../web/petz/browser-export-target.js";
+import { NATIVE_RAW_FRAME_SIGNATURE } from "../../web/petz/native-raw-frame-cache.js";
 import { gameFiles, gameFilesAvailable } from "../../tests/petz/game-files.mjs";
 import { authoredCurrentSave, setupAuthoredSave } from "../../tests/petz/native-authored-save-fixture.mjs";
 import { ADOPTION_NAMES, TEST_PETS } from "../../tests/petz/test-pets.js";
@@ -486,4 +488,180 @@ test("pet_create rejects custom breeds opened for preview only", async () => {
     call("pet_create", { breedAssetId: "0", sex: role.sex, age: role.age, name: ADOPTION_NAMES.adopted }),
     /preview only/,
   );
+});
+
+test("pet_edit supports noTextureRotate, textureRotate, links summary and in-place replace", async () => {
+  const { source, breeds, petEditor } = fixture("", undefined, coloredDefinition);
+  const staged = new Map();
+  let serial = 0;
+  const editor = createPetTools({
+    application: () => ({ petEditor }),
+    stage: async asset => { const id = "draft-" + (++serial); staged.set(id, { ...asset, assetId: id }); return { assetId: id, name: asset.name }; },
+    replace: async (id, asset) => { staged.set(id, { ...asset, assetId: id }); return { assetId: id, name: asset.name, replaced: true }; },
+    get: async id => staged.get(id),
+    supportFor: () => [],
+  });
+  const created = await editor.call("pet_create", request);
+  staged.get(created.assetId).paletteDraft = "draft-90";
+  staged.get(created.assetId).soundDraft = "draft-91";
+  staged.get(created.assetId).clothingDrafts = { Hat: "draft-92" };
+  const beforeInspect = await editor.call("pet_inspect", { assetId: created.assetId });
+  assert.deepEqual(beforeInspect.noTextureRotate, []);
+  assert.deepEqual(beforeInspect.links, {
+    breedAssetId: null, paletteId: "draft-90", soundId: "draft-91", clothingDrafts: { Hat: "draft-92" },
+  });
+  const locked = await editor.call("pet_edit", {
+    assetId: created.assetId, replace: true, appearance: { noTextureRotate: [-1] },
+  });
+  assert.equal(locked.assetId, created.assetId);
+  assert.equal(locked.replaced, true);
+  assert.equal(staged.size, 1);
+  assert.deepEqual((await editor.call("pet_inspect", { assetId: created.assetId })).noTextureRotate, [-1]);
+  assert.deepEqual((await editor.call("pet_inspect", { assetId: created.assetId, stage: "juvenile" })).noTextureRotate, [-1]);
+  await editor.call("pet_edit", {
+    assetId: created.assetId, replace: true, appearance: { stage: "adult", textureRotate: [0] },
+  });
+  assert.deepEqual((await editor.call("pet_inspect", { assetId: created.assetId, stage: "adult" })).noTextureRotate, [1, 2, 3, 4, 5]);
+  assert.deepEqual((await editor.call("pet_inspect", { assetId: created.assetId, stage: "juvenile" })).noTextureRotate, [-1]);
+});
+
+test("pet_create applies Your Name and creation date defaults and pet_edit overrides them cleanly for Petz 4 and 5", async () => {
+  const { petEditor } = fixture();
+  const staged = new Map();
+  let serial = 0;
+  let defaults = { ownerName: "Player One", creationDateMode: "today", creationDate: localTodayDate() };
+  const editor = createPetTools({
+    application: () => ({ petEditor }),
+    petDefaults: () => defaults,
+    stage: async asset => { const id = "draft-" + (++serial); staged.set(id, { ...asset, assetId: id }); return { assetId: id, name: asset.name }; },
+    replace: async (id, asset) => { staged.set(id, { ...asset, assetId: id }); return { assetId: id, name: asset.name, replaced: true }; },
+    get: async id => staged.get(id),
+    supportFor: () => [],
+  });
+  const created = await editor.call("pet_create", request);
+  const inspected = await editor.call("pet_inspect", { assetId: created.assetId });
+  assert.equal(inspected.ownerName, "Player One");
+  assert.equal(inspected.creationDate, localTodayDate());
+  const bytes = staged.get(created.assetId).bytes;
+  assert.deepEqual(readPetIdentity(bytes), { ownerName: "Player One", creationDate: localTodayDate() });
+  const saved = setupAuthoredSave(bytes);
+  try {
+    assert.equal(saved.read(false), true);
+    const ownerPtr = saved.info.field5bbb8.field4;
+    const ownerBytes = saved.heap.bytes(ownerPtr);
+    assert.equal(String.fromCharCode(...ownerBytes.subarray(0, ownerBytes.indexOf(0))), "Player One");
+    const adopterPtr = saved.info.field5bbb4.field10;
+    const adopterBytes = saved.heap.bytes(adopterPtr);
+    assert.equal(String.fromCharCode(...adopterBytes.subarray(0, adopterBytes.indexOf(0))), "Player One");
+    assert.ok(saved.info.field5bbb4.field18 > 0);
+    assert.equal(saved.info.field5bbb4.field14, 0);
+  } finally { saved.retire(); }
+  // Export to Petz 4 format preserves owner and date.
+  const petz4 = savedPetForPetz4(bytes);
+  assert.ok(petz4.bytes.length > 0);
+  // Explicit overrides on pet_create and pet_edit.
+  const custom = await editor.call("pet_create", { ...request, ownerName: "Custom Keeper", creationDate: "2026-10-31" });
+  const customInfo = await editor.call("pet_inspect", { assetId: custom.assetId });
+  assert.equal(customInfo.ownerName, "Custom Keeper");
+  assert.equal(customInfo.creationDate, "2026-10-31");
+  await editor.call("pet_edit", { assetId: custom.assetId, replace: true, ownerName: "Renamed Keeper", creationDate: "2025-05-15" });
+  const updated = await editor.call("pet_inspect", { assetId: custom.assetId });
+  assert.equal(updated.ownerName, "Renamed Keeper");
+  assert.equal(updated.creationDate, "2025-05-15");
+  for (const bad of [{ ownerName: "Bad/Name" }, { ownerName: "A".repeat(51) }, { creationDate: "1969-12-31" },
+    { creationDate: "2038-01-19" }, { creationDate: "2027-02-30" }, { creationDate: "not-a-date" }]) {
+    await assert.rejects(editor.call("pet_edit", { assetId: custom.assetId, ...bad }));
+  }
+});
+
+function syntheticSkeletonResources() {
+  const count = 67;
+  const frameTableOffset = 38 + count * 2 + 2 + 2;
+  const bhd = new Uint8Array(frameTableOffset + 4);
+  const bhdView = new DataView(bhd.buffer);
+  bhdView.setUint16(0, frameTableOffset, true);
+  bhdView.setUint16(2, 14, true);
+  bhdView.setUint16(4, 15, true);
+  bhdView.setUint16(6, count, true);
+  bhdView.setUint16(12, 1, true);
+  for (let i = 0; i < count; i++) bhdView.setUint16(38 + i * 2, 20 + (i === 24 ? 30 : 0), true);
+  bhdView.setUint16(38 + count * 2, 1, true);
+  bhdView.setUint16(38 + count * 2 + 2, 1, true);
+  bhdView.setUint32(frameTableOffset, 84, true);
+
+  const bdt = new Uint8Array(84 + 14 + count * 10 + 2);
+  const bdtView = new DataView(bdt.buffer);
+  bdtView.setInt32(0, bdt.length, true);
+  bdtView.setInt16(4, 15, true);
+  for (let i = 0; i < NATIVE_RAW_FRAME_SIGNATURE.length; i++) bdt[6 + i] = NATIVE_RAW_FRAME_SIGNATURE.charCodeAt(i);
+  for (let i = 0; i < count; i++) {
+    const at = 84 + 14 + i * 10;
+    bdtView.setInt16(at, i === 24 ? 10 : i, true);
+    bdtView.setInt16(at + 2, i === 24 ? -80 : -i, true);
+    bdtView.setInt16(at + 4, i === 24 ? 25 : 0, true);
+  }
+  const bmp = paletteBitmap(CHECK_PALETTE);
+  const pe = new Uint8Array(1024 + bmp.length), peView = new DataView(pe.buffer);
+  const w = (o, v) => peView.setUint16(o, v, true), u = (o, v) => peView.setUint32(o, v, true);
+  const wide = (o, s) => { w(o, s.length); for (let i = 0; i < s.length; i++) w(o + 2 + 2 * i, s.charCodeAt(i)); };
+  w(0, 0x5a4d); u(60, 64); u(64, 0x4550); w(68, 0x14c); w(70, 1); w(84, 120); w(88, 0x10b);
+  u(180, 3); u(200, 0x1000); u(204, pe.length - 512);
+  pe.set(new TextEncoder().encode(".rsrc"), 208);
+  u(216, pe.length - 512); u(220, 0x1000); u(224, pe.length - 512); u(228, 512);
+  w(524, 1); u(528, 0x80000000 + 160); u(532, 0x80000000 + 32);
+  w(556, 1); u(560, 0x80000000 + 170); u(564, 0x80000000 + 64);
+  w(588, 1); u(592, 1033); u(596, 96);
+  u(608, 0x1000 + 512); u(612, bmp.length);
+  wide(672, "BMP"); wide(682, "PORTRAIT");
+  pe.set(bmp, 1024);
+  const master = new TextEncoder().encode("[Eyes]\r\n15 14\r\n28 27\r\n[256 Eyelid Color]\r\n25 0\r\n");
+  return { bhd, bdt, pe, master };
+}
+
+test("pet_skeleton exposes canonical ball names, raw and posed 3D coordinates, diameters, bounds and pagination", async () => {
+  const ballRows = Array.from({ length: 67 }, (_, i) => `35 244 0 0 -1 ${i === 24 ? 10 : 0} 0 -1`).join("\r\n");
+  const fullDef = () => [
+    "[Species]", "1", "[Default Scales]", "100", "100", "[Eyes]", "15 14", "28 27", "[256 Eyelid Color]", "25 0",
+    "[Ballz Info]", ballRows,
+    "[Add Ball]", "24 0 -15 5 35 -1 0 0 -1 -1 18 0 0 -1 -1",
+    "[Move]", "24 4 -6 2 24",
+    "[No Texture Rotate]", "24", "67", "",
+  ].join("\r\n");
+  const { call, petEditor } = fixture("", undefined, fullDef);
+  const { assetId } = await call("pet_create", request);
+  const { bhd, bdt, pe, master } = syntheticSkeletonResources();
+  petEditor.preview = async value => {
+    if (!value) return { breeds: [{ name: role.breed, species: "cat", id: "cat-breed", container: "Catz/Calico.cat" }] };
+    const resources = value.resources.map(row => {
+      if (row.type === "BHD") return { ...row, bytes: [null, bhd] };
+      if (row.type === "BDT") return { ...row, bytes: [null, bdt] };
+      if (row.type === "LNZ") return { ...row, bytes: [null, master] };
+      return { ...row, bytes: [null, null] };
+    });
+    return { ready: true, module: value.module ? pe : null, resources };
+  };
+  const skel = await call("pet_skeleton", { assetId });
+  assert.equal(skel.baseCount, 67);
+  assert.equal(skel.total, 68);
+  assert.equal(skel.balls.length, 68);
+  assert.equal(skel.keyBalls.head, 24);
+  assert.equal(skel.keyBalls.neck, 36);
+  assert.deepEqual(skel.keyBalls.eyes, { left: { ball: 14, iris: 27 }, right: { ball: 15, iris: 28 } });
+  const head = skel.balls[24];
+  assert.equal(head.name, "head");
+  assert.equal(head.bodyArea, "head");
+  assert.deepEqual(head.raw, [10, -80, 25]);
+  assert.equal(head.baseDiameter, 50);
+  assert.equal(head.sizeOffset, 10);
+  assert.equal(head.noTextureRotate, true);
+  const crown = skel.balls[67];
+  assert.equal(crown.section, "add ball");
+  assert.equal(crown.parent, 24);
+  assert.deepEqual(crown.offset, [0, -15, 5]);
+  assert.equal(crown.noTextureRotate, true);
+  assert.ok(skel.bounds && skel.bounds.width > 0 && skel.bounds.height > 0);
+  const paged = await call("pet_skeleton", { assetId, includeAdded: false, offset: 24, limit: 2 });
+  assert.equal(paged.total, 67);
+  assert.equal(paged.nextOffset, 26);
+  assert.deepEqual(paged.balls.map(b => b.name), ["head", "hipL"]);
 });

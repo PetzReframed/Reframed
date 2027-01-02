@@ -108,6 +108,54 @@ export function omitBalls(bytes, baseCount, ballCount, ids, hide, inheritedHidde
   return encodeLnzText(fields.text.slice(0, range.start) + section + fields.text.slice(range.end));
 }
 
+export function setNoTextureRotate(bytes, baseCount, ballCount, ids, locked) {
+  const fields = ballEditContext(bytes, baseCount, ballCount);
+  if (!Array.isArray(ids) || !ids.length || typeof locked !== "boolean") throw new PetEditorRefusal("ball.select");
+  for (const id of ids) {
+    if (id !== -1) integer(id, 0, ballCount - 1, "ball");
+  }
+  const all = ids.includes(-1);
+  const selected = new Set(ids);
+  const range = editableSection(fields.text, "no texture rotate");
+  const existing = (fields.sections.get("no texture rotate") ?? []).map(row => row.tokens[0]?.value).filter(Number.isInteger);
+  const allLocked = existing[0] === -1;
+  const newline = fields.text.match(/\r\n|\r|\n/)?.[0] ?? "\n";
+  if (locked) {
+    if (all) {
+      if (allLocked && existing.length === 1) return bytes;
+      if (!range) return encodeLnzText(appendRows(fields.text, "No Texture Rotate", ["-1"]));
+      return encodeLnzText(fields.text.slice(0, range.start) + "-1" + newline + fields.text.slice(range.end));
+    }
+    if (allLocked) return bytes;
+    const present = new Set(existing);
+    const additions = [...selected].filter(id => !present.has(id)).map(String);
+    return additions.length ? encodeLnzText(appendRows(fields.text, "No Texture Rotate", additions)) : bytes;
+  }
+  if (!range || !existing.length) return bytes;
+  if (all) {
+    const section = fields.text.slice(range.start, range.end).replace(/(^|[\r\n])([^\r\n]+)/g, (match, nl, row) => {
+      const value = row.split(";")[0].trim().match(/^([-+]?(?:\d+(?:\.\d*)?|\.\d+))(?:\s|,|$)/);
+      if (!value) return match;
+      return `${nl}; unlocked: ${row}`;
+    });
+    return encodeLnzText(fields.text.slice(0, range.start) + section + fields.text.slice(range.end));
+  }
+  if (allLocked) {
+    const kept = [];
+    for (let id = 0; id < ballCount; id++) if (!selected.has(id)) kept.push(String(id));
+    const replacement = kept.length ? kept.join(newline) + newline : `; unlocked: -1${newline}`;
+    return encodeLnzText(fields.text.slice(0, range.start) + replacement + fields.text.slice(range.end));
+  }
+  let changed = false;
+  const section = fields.text.slice(range.start, range.end).replace(/(^|[\r\n])([^\r\n]+)/g, (match, nl, row) => {
+    const value = row.split(";")[0].trim().match(/^([-+]?(?:\d+(?:\.\d*)?|\.\d+))(?:\s|,|$)/);
+    if (!value || !selected.has(Number(value[1]))) return match;
+    changed = true;
+    return `${nl}; unlocked: ${row}`;
+  });
+  return changed ? encodeLnzText(fields.text.slice(0, range.start) + section + fields.text.slice(range.end)) : bytes;
+}
+
 export function ballManipulation(bytes, base, id, mode) {
   return manipulationPlan(bytes, base, id, mode,
     ballEditContext(bytes, base.baseBallCount, base.baseBallCount + base.attachments.balls.length));

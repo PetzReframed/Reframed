@@ -5,7 +5,7 @@ import { NATIVE_COLOR_GROUP_COUNT, nativeCircleColor, nativeDefinitionColor } fr
 import { inspectCustomBreedFile, readBreedModule } from "../../web/petz/custom-breed-file.js";
 import { changeLnzNumbers, inspectLnzFields, overrideColorIndex } from "../../web/petz/editor/lnz-fields.js";
 import { encodeLnzText } from "../../web/petz/editor/lnz-text.js";
-import { createPreviewModels } from "../../web/petz/editor/preview-model.js";
+import { BODY_GROUPS, createPreviewModels } from "../../web/petz/editor/preview-model.js";
 import { previewDefinitions } from "../../web/petz/editor/saved-appearance.js";
 import { individualRenderer } from "../../web/petz/individual-model.js";
 import { nativeAdoptionNameAllows } from "../../web/petz/native-adoption-dialogs.js";
@@ -20,16 +20,50 @@ import { folders } from "./editor-install.js";
 import { roundedScale, scaleFactor } from "./editor-traits.js";
 import { readPaletteFile } from "../../web/shared/browser-palette-file.js";
 import { browserStorageName, canStageBrowserFilename } from "../../web/shared/browser-storage-filename.js";
+import { nativeUnixSeconds } from "../../web/shared/browser-system-time.js";
 import { normalizePetzAngle } from "../../web/shared/native-arithmetic.js";
 import { ballVisibleAtFrame, projectModel } from "../../web/shared/renderer.js";
 
 const [minAge, maxAge] = BROWSER_PET_EDITOR_AGES;
 const stages = ["adult", "juvenile"];
 const fields = ["color", "outline", "size", "texture", "colorGroup", "fuzz", "outlineWidth"];
+// Canonical 67-ball skeleton names from the species LNZ definitions (cat: AC.lnz, dog: PD.lnz).
+export const BASE_BALL_NAMES = Object.freeze({
+  cat: Object.freeze([
+    "ankleL", "ankleR", "belly", "butt", "cheekL", "cheekR", "chest", "chin",
+    "earL1", "earL2", "earR1", "earR2", "elbowL", "elbowR", "eyeL", "eyeR",
+    "fingerL1", "fingerL2", "fingerL3", "fingerR1", "fingerR2", "fingerR3",
+    "handL", "handR", "head", "hipL", "hipR", "irisL", "irisR", "jaw",
+    "jowlL", "jowlR", "kneeL", "kneeR", "knuckleL", "knuckleR", "neck", "nose",
+    "shoulderL", "shoulderR", "snout", "soleL", "soleR",
+    "tail1", "tail2", "tail3", "tail4", "tail5", "tail6",
+    "toeL1", "toeL2", "toeL3", "toeR1", "toeR2", "toeR3",
+    "tongue1", "tongue2",
+    "whiskerL1", "whiskerL2", "whiskerL3", "whiskerR1", "whiskerR2", "whiskerR3",
+    "wristL", "wristR", "zorient", "ztrans",
+  ]),
+  dog: Object.freeze([
+    "ankleL", "eyebrowL1", "eyebrowL2", "eyebrowL3", "earL1", "earL2", "earL3", "elbowL",
+    "eyeL", "fingerL1", "fingerL2", "fingerL3", "footL", "handL", "irisL", "jowlL",
+    "kneeL", "nostrilL", "shoulderL", "hipL", "toeL1", "toeL2", "toeL3", "wristL",
+    "ankleR", "eyebrowR1", "eyebrowR2", "eyebrowR3", "earR1", "earR2", "earR3", "elbowR",
+    "eyeR", "fingerR1", "fingerR2", "fingerR3", "footR", "handR", "irisR", "jowlR",
+    "kneeR", "nostrilR", "shoulderR", "hipR", "toeR1", "toeR2", "toeR3", "wristR",
+    "belly", "butt", "chest", "chin", "head", "jaw", "neck", "nose", "snout",
+    "tail1", "tail2", "tail3", "tail4", "tail5", "tail6",
+    "tongue1", "tongue2", "ztrans", "zorient",
+  ]),
+});
+const KEY_BALL_SLOTS = Object.freeze({
+  cat: Object.freeze({ head: 24, neck: 36, chest: 6, belly: 2, butt: 3, nose: 37, snout: 40, jaw: 29, chin: 7 }),
+  dog: Object.freeze({ head: 52, neck: 54, chest: 50, belly: 48, butt: 49, nose: 55, snout: 56, jaw: 53, chin: 51 }),
+});
 const object = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
 const integer = (minimum, maximum) => ({ type: "integer", minimum, maximum });
 const assetId = { type: "string", minLength: 1, description: "Staged pet asset ID." };
 const name = { type: "string", minLength: 1, maxLength: NATIVE_ADOPTED_PET_NAME_MAX, description: "Pet name without .pet." };
+const ownerName = { type: "string", maxLength: 50, description: 'Adopter / "Your Name" shown in Petz Profile and Family Tree (defaults to the editor Options setting).' };
+const creationDate = { type: "string", minLength: 5, maxLength: 10, description: 'Creation/adoption date as YYYY-MM-DD (1970-01-02 to 2038-01-18) or "today". Defaults to the editor Options setting (today).' };
 const stage = { type: "string", enum: stages };
 const changes = {
   type: "array", minItems: 1, maxItems: 256,
@@ -46,15 +80,19 @@ const eyelidSchema = {
 };
 const tools = [
   { name: "pet_breeds", description: "List enabled built-in breeds and their creation indices. For a custom breed, use a draft opened in the editor.", inputSchema: object({}) },
-  { name: "pet_create", description: "Generate a staged pet. Supply exactly one of breed (built-in pet_breeds index) or breedAssetId (staged breed). A staged breed and its files stay linked to the new pet.",
+  { name: "pet_create", description: "Generate a staged pet. Supply exactly one of breed (built-in pet_breeds index) or breedAssetId (staged breed). A staged breed and its files stay linked to the new pet. Applies the editor's configured Your Name and creation date (default today) unless overridden.",
     inputSchema: object({ name, breed: integer(0, 65535), breedAssetId: { type: "string", minLength: 1 },
-      sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES }, age: integer(minAge, maxAge) }, ["name", "sex", "age"]) },
-  { name: "pet_inspect", description: "Read one stage (default adult). Use anatomy for named groups of base ball IDs or colors for all coat pigments. Inspect balls, addBalls, moves, projections, whiskers, paint and lines in pages. total is the next ball ID. counts gives section lengths. eyes identifies iris edges and pupils. eyelids shows the definition, optional saved override and actual blink color.",
+      sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES }, age: integer(minAge, maxAge), ownerName, creationDate }, ["name", "sex", "age"]) },
+  { name: "pet_inspect", description: "Read one stage (default adult). Use anatomy for named groups of base ball IDs or colors for all coat pigments. Inspect balls, addBalls, moves, projections, whiskers, paint and lines in pages. total is the next ball ID. counts gives section lengths. eyes identifies iris edges and pupils. eyelids shows the definition, optional saved override and actual blink color. noTextureRotate lists balls locked against texture rotation (-1 for all). links reports linked breed, palette, sound and clothing draft IDs.",
     inputSchema: object({ assetId, stage, section: { type: "string", enum: sections }, offset: integer(0, 65535), limit: integer(1, 128) }, ["assetId"]) },
+  { name: "pet_skeleton", description: "Read 3D ball coordinates, base BHD diameters, effective sizes, canonical ball names and body areas for a pet's animation frame (default animation 0, frame 0, adult stage). Returns both raw unmoved BHD positions and final posed coordinates (including moves, scales and attachments), key balls, scale factors and visible 3D bounds. Use offset and limit to page through added balls.",
+    inputSchema: object({ assetId, stage, animation: integer(0, 65535), frame: integer(0, 65535),
+      includeAdded: { type: "boolean" }, offset: integer(0, 65535), limit: integer(1, 128) }, ["assetId"]) },
   { name: "pet_poses", description: "List every numbered Basic Petz Editor clip for this pet. Pass nextOffset as offset for more clips. firstGlobalFrame is the species frame number at frame 0. Skip empty groups. Use pen_play for playback or choose frame 0 through frames-1 in pen_place, pet_measure, pet_views or pet_portrait.",
     inputSchema: object({ assetId, offset: integer(0, 65535), limit: integer(1, 128) }, ["assetId"]) },
-  { name: "pet_edit", description: "Stage a separate copy. Use appearance for full coat swaps including blinks, irises, attachments and markings. Individual changes and eyelids apply last. Inspect both stages first. Use pet_portrait to refresh the saved picture.",
-    inputSchema: object({ assetId, name, changes, eyelids: eyelidSchema, appearance: appearanceSchema }, ["assetId"]) },
+  { name: "pet_edit", description: "Stage a separate copy, or pass replace: true to update this pet draft in place while preserving its assetId. Use appearance for full coat swaps including blinks, irises, attachments, markings and noTextureRotate/textureRotate. Individual changes and eyelids apply last. Supply ownerName or creationDate to update Petz Profile identity. Inspect both stages first. Use pet_portrait to refresh the saved picture.",
+    inputSchema: object({ assetId, name, ownerName, creationDate, changes, eyelids: eyelidSchema, appearance: appearanceSchema,
+      replace: { type: "boolean", description: "Update this pet draft in place instead of staging a new copy." } }, ["assetId"]) },
 ];
 
 function bounded(value, min, max, label) {
@@ -88,22 +126,158 @@ function nameBytes(value) {
   return bytes;
 }
 
-// The family record holds a length-prefixed copy of the name after its marker, field and GUID.
-// The behavior reader locates that boundary unambiguously. Keep parents and the portrait intact.
-function renamed(bytes, encoded) {
+export const OWNER_NAME_MAX = 50;
+export const CREATION_DATE_MIN = "1970-01-02";
+export const CREATION_DATE_MAX = "2038-01-18";
+
+export function localTodayDate(now = new Date()) {
+  const y = String(now.getFullYear()).padStart(4, "0");
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function checkOwnerName(value) {
+  if (typeof value !== "string") throw new Error("Your Name must be text.");
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (trimmed.length > OWNER_NAME_MAX) throw new Error("Your Name must be at most " + OWNER_NAME_MAX + " characters.");
+  const bytes = Uint8Array.from(trimmed, c => nativeAnsiByte(c.charCodeAt(0)));
+  if (nativeAnsiText(bytes) !== trimmed || bytes.some(b => b < 0x20 || b === 0x7f || !nativeAdoptionNameAllows(b))) {
+    throw new Error("Your Name contains characters the game cannot use.");
+  }
+  return trimmed;
+}
+
+function ownerBytes(value) {
+  const clean = checkOwnerName(value);
+  return Uint8Array.from(clean, c => nativeAnsiByte(c.charCodeAt(0)));
+}
+
+// Convert YYYY-MM-DD (or "today") to a 32-bit Unix time_t at 12:00 UTC so
+// localtime() displays the exact calendar date across timezones in Petz 4, 5 and Reframed.
+export function parseCreationDate(value, now = new Date()) {
+  if (typeof value !== "string") throw new Error('Creation date must be "today" or YYYY-MM-DD.');
+  const raw = value.trim();
+  const iso = raw.toLowerCase() === "today" ? localTodayDate(now) : raw;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) throw new Error('Use "today" or a YYYY-MM-DD creation date.');
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const check = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) {
+    throw new Error("Invalid calendar date: " + iso + ".");
+  }
+  const unix = Math.floor(check.getTime() / 1000);
+  if (unix < 86400 || unix > 0x7fffffff || iso < CREATION_DATE_MIN || iso > CREATION_DATE_MAX) {
+    throw new Error("Creation date must be between " + CREATION_DATE_MIN + " and " + CREATION_DATE_MAX + ".");
+  }
+  return { iso, unix };
+}
+
+function formatUnixDate(rawTime) {
+  if (!rawTime) return null;
+  const seconds = nativeUnixSeconds(rawTime, Date.now());
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  const date = new Date(seconds * 1000);
+  if (Number.isNaN(date.getTime())) return null;
+  const y = String(date.getUTCFullYear()).padStart(4, "0");
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function familySpans(bytes) {
   const { behavior, payloadOffset, payloadBytes } = inspectPetBehavior(bytes);
-  const family = behavior.endOffset + behavior.opaqueDescriptorTailBytes;
-  const at = family + "PfMaGiCpEtZIII\0".length + 4 + 16;
-  const oldLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.length).getUint32(at, true);
-  const delta = encoded.length - oldLength;
-  const copy = new Uint8Array(bytes.length + delta), view = new DataView(copy.buffer);
-  copy.set(bytes.subarray(0, at));
-  view.setUint32(at, encoded.length, true);
-  copy.set(encoded, at + 4);
-  copy.set(bytes.subarray(at + 4 + oldLength), at + 4 + encoded.length);
-  copy.fill(0, 2, 0x102);
-  copy.set(encoded, 2);
-  return sealPetCopy(copy, payloadOffset + payloadBytes + delta);
+  const payloadEnd = payloadOffset + payloadBytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let pos = behavior.endOffset + behavior.opaqueDescriptorTailBytes + "PfMaGiCpEtZIII\0".length + 4;
+  let nodes = 0, root = null;
+  function readString() {
+    if (pos + 4 > payloadEnd) throw new Error("Truncated pet family record.");
+    const at = pos, length = view.getUint32(pos, true);
+    pos += 4;
+    if (pos + length > payloadEnd) throw new Error("Truncated pet family string.");
+    const text = nativeAnsiText(bytes.subarray(pos, pos + length));
+    pos += length;
+    return { at, length, text };
+  }
+  function walkAncestry(depth) {
+    if (depth > 64 || ++nodes > 1024 || pos + 16 > payloadEnd) throw new Error("Invalid pet family tree.");
+    pos += 16; // GUID
+    const nameSpan = readString();
+    readString(); // breed
+    const adopterSpan = readString();
+    if (pos + 13 > payloadEnd) throw new Error("Truncated pet ancestry fields.");
+    const adoptedAt = pos, adopted = view.getInt32(pos, true);
+    const bornAt = pos + 4, born = view.getInt32(pos + 4, true);
+    pos += 13; // adopted(4) + born(4) + generations(4) + flags(1)
+    if (depth === 0) root = { nameSpan, adopterSpan, adoptedAt, adopted, bornAt, born };
+    for (let i = 0; i < 2; i++) {
+      if (pos >= payloadEnd) throw new Error("Truncated pet ancestry parent flag.");
+      if (bytes[pos++] !== 0) walkAncestry(depth + 1);
+    }
+  }
+  walkAncestry(0);
+  const ownerSpan = readString();
+  return { payloadOffset, payloadBytes, ...root, ownerSpan };
+}
+
+export function readPetIdentity(bytes) {
+  try {
+    const info = familySpans(bytes);
+    const owner = info.ownerSpan.text || info.adopterSpan.text || null;
+    const creationDate = formatUnixDate(info.born || info.adopted);
+    return { ownerName: owner, creationDate };
+  } catch {
+    return { ownerName: null, creationDate: null };
+  }
+}
+
+// Atomically update the pet's header/family name, adopter/owner ("Your Name"),
+// and/or creation date timestamp (ancestry adopted/born Unix time_t) and reseal checksums.
+export function withPetIdentity(bytes, { name: nextName, ownerName: nextOwner, creationDate: nextDate } = {}) {
+  const spans = familySpans(bytes);
+  const patches = [];
+  let encodedName = null;
+  if (nextName !== undefined) {
+    encodedName = nameBytes(nextName);
+    patches.push({ at: spans.nameSpan.at, oldLength: spans.nameSpan.length, next: encodedName });
+  }
+  if (nextOwner !== undefined) {
+    const encodedOwner = ownerBytes(nextOwner);
+    patches.push({ at: spans.adopterSpan.at, oldLength: spans.adopterSpan.length, next: encodedOwner });
+    patches.push({ at: spans.ownerSpan.at, oldLength: spans.ownerSpan.length, next: encodedOwner });
+  }
+  let unixTime = null;
+  if (nextDate !== undefined) unixTime = parseCreationDate(nextDate).unix;
+  if (!patches.length && unixTime === null) return bytes;
+
+  patches.sort((a, b) => a.at - b.at);
+  const totalDelta = patches.reduce((sum, p) => sum + (p.next.length - p.oldLength), 0);
+  const copy = new Uint8Array(bytes.length + totalDelta);
+  const view = new DataView(copy.buffer);
+  let src = 0, dst = 0;
+  const shiftOf = offset => patches.reduce((sum, p) => p.at < offset ? sum + (p.next.length - p.oldLength) : sum, 0);
+  for (const patch of patches) {
+    copy.set(bytes.subarray(src, patch.at), dst);
+    dst += patch.at - src;
+    view.setUint32(dst, patch.next.length, true);
+    copy.set(patch.next, dst + 4);
+    dst += 4 + patch.next.length;
+    src = patch.at + 4 + patch.oldLength;
+  }
+  copy.set(bytes.subarray(src), dst);
+  if (encodedName) {
+    copy.fill(0, 2, 0x102);
+    copy.set(encodedName, 2);
+  }
+  if (unixTime !== null) {
+    const targetOffset = spans.born !== 0 ? spans.bornAt : spans.adoptedAt;
+    view.setInt32(targetOffset + shiftOf(targetOffset), unixTime, true);
+  }
+  const result = sealPetCopy(copy, spans.payloadOffset + spans.payloadBytes + totalDelta);
+  readLocalSavedPet(result);
+  return result;
 }
 
 function inspect(asset, options) {
@@ -113,8 +287,11 @@ function inspect(asset, options) {
 }
 
 function summary(pet, bytes) {
+  const identity = readPetIdentity(bytes);
   return { name: pet.name, breed: pet.breedName, species: localPetKind(pet.definitionPath, Number(pet.species === "dog")),
-    sex: bytes[pet.appearance.endOffset] ? "female" : "male", age: pet.biorhythms[8].value };
+    sex: bytes[pet.appearance.endOffset] ? "female" : "male", age: pet.biorhythms[8].value,
+    ...(identity.ownerName ? { ownerName: identity.ownerName } : {}),
+    ...(identity.creationDate ? { creationDate: identity.creationDate } : {}) };
 }
 
 function definition(bytes, pet, stage) {
@@ -533,7 +710,83 @@ export function createPetTools(context) {
         { eyelids, actorRotation, headRotation: pose.headRotation, gaze: pose.gaze,
           depthOrder, shading, textureSources, furSeed: pet.lnzVariationSeed });
     }
-    return { renderer, pet, scales: base.ageScales, globalFrame: id, firstGlobalFrame: base.resourceFrameIds[0] };
+    return { renderer, base, pet, scales: base.ageScales, globalFrame: id, firstGlobalFrame: base.resourceFrameIds[0] };
+  }
+
+  async function skeleton(asset, { stage = "adult", animation = 0, frame = 0, includeAdded = true, offset = 0, limit = 128 } = {}) {
+    if (!stages.includes(stage)) throw new Error("Choose adult or juvenile.");
+    if (typeof includeAdded !== "boolean") throw new Error("Use a boolean for includeAdded.");
+    bounded(animation, 0, 65535, "Animation");
+    bounded(frame, 0, 65535, "Frame");
+    bounded(offset, 0, 65535, "Offset");
+    bounded(limit, 1, 128, "Limit");
+    const prepared = await preparePet(asset, { animation, frame, stage, eyeClosure: 0, depthOrder: false, shading: false });
+    const instance = prepared.renderer();
+    try {
+      const { base, pet, globalFrame } = prepared, { model } = instance;
+      const baseCount = base.baseBallCount, allBalls = [...base.balls, ...base.attachments.balls];
+      const total = includeAdded ? allBalls.length : baseCount;
+      const speciesKey = base.species === "cat" ? "cat" : "dog";
+      const names = BASE_BALL_NAMES[speciesKey] ?? [];
+      const areas = base.head?.bodyAreas ?? [];
+      const round2 = value => Math.round(value * 100) / 100;
+      const posedFrame = model.frames[frame], rawFrame = base.rawFrames?.[frame] ?? base.frames[frame];
+      let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      for (let i = 0; i < allBalls.length; i++) {
+        if (!ballVisibleAtFrame(model, i, frame)) continue;
+        const [px, py, pz] = posedFrame[i];
+        const r = model.frameRadii?.[frame]?.[i] ?? model.balls[i]?.radius ?? 0;
+        minX = Math.min(minX, px - r); maxX = Math.max(maxX, px + r);
+        minY = Math.min(minY, py - r); maxY = Math.max(maxY, py + r);
+        minZ = Math.min(minZ, pz - r); maxZ = Math.max(maxZ, pz + r);
+      }
+      const bounds = Number.isFinite(minX) ? {
+        min: [round2(minX), round2(minY), round2(minZ)],
+        max: [round2(maxX), round2(maxY), round2(maxZ)],
+        width: round2(maxX - minX), height: round2(maxY - minY), depth: round2(maxZ - minZ),
+      } : null;
+      const balls = [];
+      for (let i = offset; i < Math.min(total, offset + limit); i++) {
+        const isBase = i < baseCount, src = allBalls[i];
+        const r = model.frameRadii?.[frame]?.[i] ?? model.balls[i]?.radius ?? src.radius;
+        const pos = posedFrame[i].map(round2);
+        const entry = {
+          ball: i,
+          section: isBase ? "ballz info" : "add ball",
+          ...(isBase && names[i] ? { name: names[i] } : {}),
+          ...(isBase && areas[i] ? { bodyArea: BODY_GROUPS[areas[i] - 1]?.replace(/ balls$/, "") ?? "other" } : {}),
+          position: pos,
+          ...(isBase && rawFrame?.[i] ? { raw: rawFrame[i].map(round2) } : {}),
+          ...(isBase ? { baseDiameter: base.sizing.baseSizes[i], sizeOffset: base.sizing.sizeOffsets[i] } : {
+            parent: src.parent, offset: [...src.offset], sizeValue: src.sizeValue,
+            ...(src.sizeReference !== null && src.sizeReference !== undefined ? { sizeReference: src.sizeReference } : {}),
+          }),
+          radius: round2(r),
+          diameter: round2(r * 2),
+          visible: ballVisibleAtFrame(model, i, frame),
+          omitted: Boolean(src.omitted),
+          noTextureRotate: Boolean(src.noTextureRotate),
+        };
+        balls.push(entry);
+      }
+      return {
+        ...summary(pet, asset.bytes),
+        stage, animation, frame, frames: base.frames.length, globalFrame,
+        baseCount, total, offset,
+        ...(offset + limit < total ? { nextOffset: offset + limit } : {}),
+        scales: model.scaleStats ?? base.scales,
+        ageScales: { adult: base.ageScales.adult, juvenile: base.ageScales.juvenile },
+        keyBalls: {
+          ...(KEY_BALL_SLOTS[speciesKey] ?? {}),
+          eyes: {
+            left: { ball: base.eyes.left.ball, iris: base.eyes.left.iris },
+            right: { ball: base.eyes.right.ball, iris: base.eyes.right.iris },
+          },
+        },
+        bounds,
+        balls,
+      };
+    } finally { instance.dispose(); }
   }
 
   async function renderPet(asset, { width = 256, height = 256, nativeView = false, frame = 0, ...options } = {}) {
@@ -579,12 +832,17 @@ export function createPetTools(context) {
     }
     let bytes, textureDrafts, source, custom;
     if (tool === "pet_create") {
-      const encoded = nameBytes(args.name);
+      nameBytes(args.name);
       const { breed, breedAssetId, age, sex } = args;
       if ((breed === undefined) === (breedAssetId === undefined)) throw new Error("Choose exactly one breed index or breedAssetId.");
       if (breed !== undefined) bounded(breed, 0, 65535, "Breed");
       bounded(age, minAge, maxAge, "Age");
       if (!BROWSER_PET_EDITOR_SEXES.includes(sex)) throw new Error("Choose male or female.");
+      const defaults = context.petDefaults?.() ?? {};
+      const resolvedOwner = args.ownerName !== undefined ? checkOwnerName(args.ownerName)
+        : (defaults.ownerName ? checkOwnerName(defaults.ownerName) : undefined);
+      const resolvedDate = args.creationDate !== undefined ? parseCreationDate(args.creationDate).iso
+        : (defaults.creationDate ? parseCreationDate(defaults.creationDate).iso : localTodayDate());
       if (breedAssetId !== undefined) {
         if (context.target === "petz4") throw new Error("Petz 4 generation requires an installed breed index.");
         custom = await stagedBreed(breedAssetId);
@@ -594,19 +852,40 @@ export function createPetTools(context) {
         ? { draftFiles: templateFiles(custom.draft), age, sex } : { breed, age, sex });
       if (!answer.made) throw new Error("Cannot generate this pet (" + (answer.refused?.code ?? "game busy") + ").");
       readLocalSavedPet(answer.made.bytes);
-      bytes = renamed(answer.made.bytes, encoded);
+      bytes = withPetIdentity(answer.made.bytes, {
+        name: args.name,
+        ...(resolvedOwner !== undefined ? { ownerName: resolvedOwner } : {}),
+        creationDate: resolvedDate,
+      });
     } else {
       if (typeof args.assetId !== "string" || !args.assetId) throw new Error("Choose a staged pet ID.");
       const asset = await context.get(args.assetId), pet = inspect(asset);
-      if (tool === "pet_inspect") return { ...describe(asset.bytes, pet, args, asset.textureDrafts),
-        ...(asset.breedDraft ? { breedAssetId: asset.breedDraft } : {}) };
+      if (tool === "pet_inspect") {
+        const links = {
+          breedAssetId: asset.breedDraft ?? null,
+          paletteId: asset.paletteDraft ?? null,
+          soundId: asset.soundDraft ?? null,
+          clothingDrafts: asset.clothingDrafts ? { ...asset.clothingDrafts } : {},
+        };
+        return { ...describe(asset.bytes, pet, args, asset.textureDrafts), links,
+          ...(asset.breedDraft ? { breedAssetId: asset.breedDraft } : {}) };
+      }
+      if (tool === "pet_skeleton") return skeleton(asset, args);
       if (tool === "pet_poses") return poses(pet, args, asset.breedDraft);
+      if (args.replace !== undefined && typeof args.replace !== "boolean") throw new Error("Use a boolean for replace.");
       textureDrafts = { ...asset.textureDrafts };
       source = asset;
       const appearance = args.changes !== undefined || args.eyelids !== undefined || args.appearance !== undefined;
-      if (args.name === undefined && !appearance) throw new Error("Provide a new name or appearance changes.");
+      const identityChange = args.name !== undefined || args.ownerName !== undefined || args.creationDate !== undefined;
+      if (!identityChange && !appearance) throw new Error("Provide a new name, identity field or appearance changes.");
       bytes = appearance ? await edited(asset.bytes, pet, args, context.get, textureDrafts) : asset.bytes;
-      if (args.name !== undefined) bytes = renamed(bytes, nameBytes(args.name));
+      if (identityChange) {
+        bytes = withPetIdentity(bytes, {
+          ...(args.name !== undefined ? { name: args.name } : {}),
+          ...(args.ownerName !== undefined ? { ownerName: args.ownerName } : {}),
+          ...(args.creationDate !== undefined ? { creationDate: args.creationDate } : {}),
+        });
+      }
     }
     const pet = inspect({ kind: "pet", bytes });
     if (custom) {
@@ -619,12 +898,17 @@ export function createPetTools(context) {
         textureDrafts = Object.fromEntries(Object.entries(custom.draft.textureDrafts).filter(([key]) => used.has(key)));
       }
     }
-    return context.stage({ kind: "pet", name: petFilename(pet.name), bytes,
+    const nextDraft = { kind: "pet", name: petFilename(pet.name), bytes,
       ...(source?.breedDraft ? { breedDraft: source.breedDraft } : {}),
       ...(textureDrafts && Object.keys(textureDrafts).length ? { textureDrafts } : {}),
       ...(source?.clothingDrafts ? { clothingDrafts: source.clothingDrafts } : {}),
       ...(source?.paletteDraft ? { paletteDraft: source.paletteDraft } : {}),
-      ...(source?.soundDraft ? { soundDraft: source.soundDraft } : {}) });
+      ...(source?.soundDraft ? { soundDraft: source.soundDraft } : {}) };
+    if (tool === "pet_edit" && args.replace === true) {
+      if (!context.replace) throw new Error("In-place draft replacement is unavailable.");
+      return context.replace(args.assetId, nextDraft);
+    }
+    return context.stage(nextDraft);
   }
   return { tools, call, renderPet, prepareClip, measurePet, clearPreview };
 }

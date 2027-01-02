@@ -227,5 +227,13 @@ export function createTrial({container:canvas,application,templates,report,activ
   }
   return {tick,data:canvas.toDataURL('image/png').split(',')[1]};
  }
- return {run,stop,view,get stage(){return current?.stage;},get running(){return !!canvas.dataset.trialReady;}};
+ async function playSound(options={}){
+  const trial=current;
+  if(!trial||!canvas.dataset.trialReady)throw Error('Start a live Test Pen trial first.');
+  if(typeof trial.game.assetTrial?.playSound!=='function')throw Error('Live sound playback is unavailable in this game session.');
+  const result=await trial.game.assetTrial.playSound(options);
+  if(current!==trial||!canvas.dataset.trialReady)throw Error('The live Playpen is no longer available.');
+  return result;
+ }
+ return {run,stop,view,playSound,get stage(){return current?.stage;},get running(){return !!canvas.dataset.trialReady;}};
 }
