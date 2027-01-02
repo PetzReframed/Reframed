@@ -72,9 +72,20 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "angle-units", "yaw", "pitch", "roll", "tilt", "head-yaw", "head-pitch", "head-roll", "reset-angles",
     "expression", "gaze-mode", "gaze-x", "gaze-y",
     "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink", "apply-camera-all-steps",
-    "saved-setups", "saved-setups-count", "pose-preset-bar", "setup-archive-format", "open-setups-manager",
-    "save-setup-name", "save-setup-btn", "saved-setups-list", "saved-setup-actions", "apply-saved-setup", "delete-saved-setup",
+    "saved-setups", "saved-setups-count", "pose-preset-bar", "setup-archive-format", "open-setups-manager", "open-batch-pose",
+    "save-setup-name", "save-setup-btn", "saved-setups-list",
+    "rename-setup-row", "rename-setup-input", "rename-setup-save", "rename-setup-cancel",
+    "saved-setup-actions", "apply-saved-setup", "update-saved-setup", "edit-saved-setup",
+    "rename-saved-setup", "duplicate-saved-setup", "delete-saved-setup",
     "export-pose-json", "import-pose-label", "import-pose-json", "pose-json-status",
+    "edit-setup-dialog", "edit-setup-name", "edit-setup-sections",
+    "edit-sec-animation", "edit-sec-pose", "edit-sec-placement", "edit-sec-timing",
+    "edit-sec-body", "edit-sec-paint", "edit-sec-clothes",
+    "edit-setup-from-active", "edit-setup-json", "edit-setup-save", "edit-setup-cancel",
+    "batch-pose-dialog", "batch-choose-folder", "batch-folder-summary", "batch-pose-select",
+    "batch-subfolder-input", "batch-format-select",
+    "batch-apply-body", "batch-apply-paint", "batch-apply-clothes",
+    "batch-progress-wrap", "batch-progress-bar", "batch-open-output", "batch-pose-start", "batch-pose-cancel",
     "placement", "step-placement-controls", "step-custom-placement", "step-glide-row", "step-glide-placement",
     "pet-scale-label", "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
@@ -232,6 +243,7 @@ test("Image Maker and Petz Player unify button and file-label box sizing across 
     assert.match(sheet, /@media\s*\(max-width:\s*680px\)[\s\S]*font-size:\s*16px/);
   }
   assert.match(css, /\.pose-json-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /html\[data-reframed-desktop="true"\]\s+main\s*>\s*header,\s*html\[data-reframed-desktop="true"\]\s+main\s*>\s*footer\s*\{\s*display:\s*none\s*!important;\s*\}/);
 });
 
 test("Image Maker and Petz Player drawer summaries never wrap primary titles in spans or duplicate Hex options drawers", () => {

@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Desktop Image Maker now fills its application window edge-to-edge under a native File, Tools, and Options menu bar instead of showing a duplicated inner web window title bar and border."
+    },
+    {
+      "type": "add",
+      "message": "Added Update, Edit… (with section checkboxes and a Pose JSON editor), inline Rename (F2), and Duplicate controls to Saved animations in Image Maker."
+    },
+    {
+      "type": "add",
+      "message": "Added Batch Pose Folder… to desktop Image Maker (under Tools > Batch Pose Folder… and Saved animations) to select a folder of Petz files and render posed GIF, PNG, or JPEG XL images into a pose-named subfolder while preserving each pet's own body proportions, paint, and clothes by default."
+    }
+  ]
+}
