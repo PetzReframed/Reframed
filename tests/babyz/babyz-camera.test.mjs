@@ -652,7 +652,7 @@ test("removing a gallery photo clears its frames and cancels a pending draw even
   assert.deepEqual(page.said, []);
 });
 
-test("only confirming General Options can change whether snapshots open a preview", async () => {
+test("Auto Save Photos in General Options hot-loads live and rolls back on Cancel", async () => {
   const {indexedDB} = browserDatabases(), storage = memoryStorage(), page = housePage();
   const form = element("form"), field = element("div"), get = page.doc.getElementById;
   page.doc.getElementById = id => id === "house-options-form" ? form : id === "house-options-camera" ? field : get(id);
@@ -662,12 +662,17 @@ test("only confirming General Options can change whether snapshots open a previe
   await form.fire("babyz-options-open");
   box.checked = true;
   await box.fire("change");
-  await form.fire("babyz-options-open");
+  assert.equal(storage.getItem("babyz:petz-port.photo-auto-save"), "true");
+  await form.fire("babyz-options-cancel");
   assert.equal(box.checked, false);
+  assert.equal(storage.getItem("babyz:petz-port.photo-auto-save"), "false");
+  await form.fire("babyz-options-open");
   box.checked = true;
+  await box.fire("change");
   await form.fire("submit");
   assert.equal(storage.getItem("babyz:petz-port.photo-auto-save"), "true");
   box.checked = false;
+  await box.fire("change");
   await form.fire("submit");
   await page.press();
   assert.equal(page.dialog().open, true);

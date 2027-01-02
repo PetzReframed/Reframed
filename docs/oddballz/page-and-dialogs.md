@@ -6,22 +6,29 @@ Phone views, the game chooser, the Oddballz page, its menu bar, dialogs, Welcome
 
 ## Phone room views
 
-The phone toolbar offers **Scale to Screen**, **Native Room**, and zoom levels
-from 100% to 400%, using the same controls and preference code as Petz in
-[`browser-phone-view.js`](../../web/shared/browser-phone-view.js).
-The choice is saved in Oddballz's own preferences.
+Oddballz shares the Petz Reframed phone touch bar and room-view controls through
+[`browser-mobile-controls.js`](../../web/shared/browser-mobile-controls.js),
+[`browser-phone-view.js`](../../web/shared/browser-phone-view.js) and
+[`phone-view.js`](../../web/oddballz/phone-view.js). The touch bar offers a
+one-shot **Lift / right-click** gesture (`data-touch-mode="lift"`), **Scale to
+Screen** / **Native Room**, zoom levels from `100%` to `400%`, and 44-pixel
+**Backup** and **Full screen** icons (`[data-mobile-files]`). The view choice is
+saved in Oddballz's own preferences (`oddballz.phone-room-view`).
 
 Scale to Screen fits a complete 640 by 480 playpen, leaving space above the Shelf
 for returning a held creature to the funnel.
 Native Room adapts the playpen boundaries to the available area, retaining the
-original minimum size on smaller screens. Rotation updates that layout.
-Zoom changes the displayed canvas size without resizing the simulation or
-allocating a larger game framebuffer.
+original minimum size on smaller screens. Rotation updates that layout, placing
+the touch bar below the playpen in portrait and in a `148 px` side column in
+landscape. Zoom changes the displayed canvas size without resizing the
+simulation or allocating a larger game framebuffer.
 
-When zoomed in, **Move View** allows touch scrolling across the playpen.
-Turn it off to interact again. Oddballz retains its ordinary two-finger lift
-gesture. Changing the view releases held gameplay input before moving the
-canvas. The toolbar sits below the stage and is hidden on desktop layouts.
+Two-finger pinch-to-zoom and two-finger panning move and scale the zoomed
+playpen directly without requiring a separate pan-mode toggle, while retaining
+Oddballz's two-finger tap lift when the fingers stay within the gesture
+threshold and **Show Phone Controls** in Debug Options. Changing the view
+releases held gameplay input before moving the canvas. The touch bar is hidden
+on desktop layouts unless enabled in Debug Options.
 
 Focused component checks cover modes, zoom, saved preferences, rotation,
 input cancellation and projection through a scrolled canvas in
@@ -173,10 +180,10 @@ colours of the page.
   `menu.file.picture_gallery`, as Petz 5's), Local Files... is Petz 5's row with its text (`menu.file.localFiles`), and
   Cleanup Playpen is Cleanup (`menu.options.cleanup`; the dialog keeps its original title). The other rows keep
   the original's captions.
-- **Narrow windows.** The bar keeps its text size and is as wide as the window; the playpen below it follows the
+- **Narrow windows.** The bar keeps its text size and is as wide as the window. The playpen below it follows the
   window (the page's fit of Petz 5's fixed window is not used). The 44-pixel menu rows of a window narrower than
-  1056 pixels are the shared frame's. The readout, the download icon and the Full screen icon stay on the bar (Oddballz
-  has no touch bar to take them, as Petz 5's phone mode does).
+  1056 pixels are the shared frame's. While phone controls are active, the download icon and the Full screen icon move
+  to 44-pixel buttons on the shared touch bar, matching Petz 5 and Babyz.
 - **Shown or hidden.** The Shelf's gear shows or hides the bar with Petz 5's switch, and the browser keeps the choice
   for the next start ([The Shelf's gear](#the-shelfs-gear)).
 

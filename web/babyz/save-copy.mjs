@@ -182,14 +182,15 @@ function encodeName(name) {
 
 // The body holds the current outfit. A solo transfer only needs the original form,
 // resolved seed and starting weight to describe that appearance on another machine.
-function soloCode({appearance, seed, initialFatness}) {
+export function soloCode({appearance, seed, initialFatness, twins = false}) {
   const style = adoptionForms.indexOf(appearance);
   if (style < 0 || !Number.isInteger(seed) || seed < 1 || seed > 0x7fffffff ||
       !Number.isInteger(initialFatness) || initialFatness < 0 || initialFatness > 100) {
     throw new Error("The adoption needs a known form, appearance seed and starting weight.");
   }
-  const check = (seed + style + 5 + initialFatness) % 41;
-  const letters = [style, 0, -1, -1, -1, -1, -1, check, Math.trunc(initialFatness / 10), initialFatness % 10, 2]
+  const version = twins ? 3 : 2;
+  const check = (seed + style + 5 + initialFatness + (version & 1)) % 41;
+  const letters = [style, 0, -1, -1, -1, -1, -1, check, Math.trunc(initialFatness / 10), initialFatness % 10, version]
     .map(value => adoptionAlphabet[value + 1]).join("");
   return [seed, letters.slice(0, 4), letters.slice(4, 8), letters.slice(8)].join("-");
 }
@@ -216,7 +217,7 @@ export function validBabyStem(name) {
 
 // CreateBaby (0x60ffdd) fills a LoadInfo, then SaveAPet appends the body and
 // a length-prefixed DIB. The portrait and its marker lie outside both checksums.
-export function frameBabySave({id, baby, sessionId, body, portrait}) {
+export function frameBabySave({id, baby, sessionId, body, portrait, allowLongName = false}) {
   if (!Number.isInteger(sessionId) || sessionId < 3000 || sessionId >= 4000 ||
       ![1, 2, 3].includes(baby.loadType)) throw new Error("Invalid Babyz transfer identity.");
   if (!matches(body, 0, bodyMarker) || !stockDib(portrait, true)) {
@@ -226,7 +227,7 @@ export function frameBabySave({id, baby, sessionId, body, portrait}) {
   const bytes = new Uint8Array(sizeAt + 4 + portrait.length), view = new DataView(bytes.buffer);
   view.setUint16(0, sessionId, true);
   const name = encodeName(baby.name);
-  if (!validBabyStem(baby.name)) {
+  if (!allowLongName && !validBabyStem(baby.name)) {
     throw new Error("Rename the baby first. Use a valid Windows file name of up to 12 characters.");
   }
   bytes.set(name, 2);

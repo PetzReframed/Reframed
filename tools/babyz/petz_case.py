@@ -297,9 +297,6 @@ def petz_case_view(game_dir: Path, language: str, *, petz_tree: Path = PETZ_TREE
 
     html = f"""<div id="babyz-petz-case-options" hidden>
 <label class="house-check"><input id="babyz-petz-case-enabled" type="checkbox"> Use Petz Reframed Carrying Case</label>
-<p id="babyz-petz-case-appearance-row"><label for="babyz-petz-case-skin">Case Skin</label>
-<select id="babyz-petz-case-skin">{skin_options}</select>
-<button type="button" id="babyz-petz-case-colors">Button Colors...</button></p>
 <label class="house-check" id="babyz-petz-door-row"><input id="babyz-petz-door-locked" type="checkbox"> Petz Door Locked</label>
 </div>
 <dialog id="house-toy-case" class="house-panel" aria-labelledby="house-toy-case-title">

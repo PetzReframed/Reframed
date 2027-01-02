@@ -162,7 +162,7 @@ function holdServing(doc, {portion, hit, event, point, roomPoint, restore}) {
   follow(event);
 }
 
-export function bindSpoon(doc, clock = globalThis) {
+export function bindSpoon(doc, clock = doc?.babyzSimClock ?? globalThis) {
   doc.addEventListener("babyz-food-transfer", event => {
     holdServing(doc, event.detail);
     event.preventDefault();

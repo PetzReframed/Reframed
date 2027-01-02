@@ -11,6 +11,8 @@
 // limit of 40 without the shell's update-rate test for lowering it to 10 (babyz/toys.md#the-bubble-machine).
 export const BUBBLE_LIMIT = 40;
 function anyLeft(body) {
+  const sceneOff = body.scene?.dataset?.bubblesOff;
+  if (sceneOff !== undefined) return sceneOff !== "true" && count < BUBBLE_LIMIT;
   return body.scene.ownerDocument?.documentElement?.dataset?.bubblesOff !== "true" && count < BUBBLE_LIMIT;
 }
 // The size class of a new bubble, 0 to 3, by a draw of ten (table at VA 0x6dc0b0, Sprite_Bubble::InitBubble,

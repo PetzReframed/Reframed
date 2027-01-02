@@ -33,7 +33,7 @@ function bottleFrame(model, {roll, preRoll, preTilt, distance}, inMouth, previou
           hold: points[0].slice(0, 2), nipple: points[3].slice(0, 2), rect: bounds};
 }
 
-export function bindMilkBottle(doc, clock = globalThis) {
+export function bindMilkBottle(doc, clock = doc?.babyzSimClock ?? globalThis) {
   const first = doc.getElementById("milk-bottle");
   if (!first) return;
   const kitchen = first.closest(".scene"), kitchenView = first.ownerSVGElement;

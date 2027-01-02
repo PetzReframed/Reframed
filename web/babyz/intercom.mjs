@@ -205,11 +205,19 @@ const drawLevel = toy => Number(toy.ownerSVGElement.style.zIndex);
 // A room's floor, which the preparer writes on one element of the room's scene from the room's surface map: the horizon
 // under each column, the rows of materials and the size of a cell (babyz/nursery.md#first-entry-toy-placement), and
 // the room's short ledges, each as [left, top, right, bottom] (babyz/nursery.md#what-a-falling-toy-meets).
-function roomFloor(scene) {
+export function roomFloor(scene) {
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
   return {horizons: surface?.roomFloors?.split(",").map(Number), materials: surface?.roomMaterials?.split(","),
           cell: Number(surface?.floorCell),
           ledges: (surface?.roomLedges ?? "").split(";").filter(Boolean).map(ledge => ledge.split(",").map(Number))};
+}
+
+export function restingOnRoomLedge(scene, rect) {
+  if (!scene || !rect) return false;
+  const [left, , right, bottom] = rect;
+  const {ledges} = roomFloor(scene);
+  return ledges.some(([l, y, r, low]) =>
+    right > l && left < r && (bottom === low || bottom === Math.max(low, y + 4) || (bottom >= y - 2 && bottom <= low + 4)));
 }
 
 // AlpoSprite::IsLevitatingOverCase (VA 0x6449f7): whether a toy drawn at `rect` falls in front of `under`, the case
@@ -3513,13 +3521,33 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   }
   // Sprite_Case::CleanUpPlaypen checks the room's toys for GetCleanable, !GetRooted and GetPhysical
   // (VA 0x6837b8–0x683870). Both potted plants, the magnets and the Big Teddy Bear clear GetCleanable.
-  // A mounted clock or frame is not physical. Use the original closet record even when the chest brought the toy here.
+  // Optional Keep Items Hung On Walls / Keep Items On Ledges flags match Petz Reframed's Cleanup dialog.
+  function onRoomLedge() {
+    if (motionBody.landsOnLedges === false || pending.has("motion")) return false;
+    if (stacker) {
+      let lowestBottom = -Infinity, lowestRect = null;
+      for (const member of scene.querySelectorAll(`.movable-toy [data-toy-kind="${kind}"]`)) {
+        if (member.dataset?.blockStructure && member.dataset.blockStructure === toy.dataset?.blockStructure) {
+          const r = shownRect(member);
+          if (r && r[3] > lowestBottom) {
+            lowestBottom = r[3];
+            lowestRect = r;
+          }
+        }
+      }
+      if (lowestRect) return restingOnRoomLedge(scene, lowestRect);
+    }
+    return restingOnRoomLedge(scene, drawRect());
+  }
   toy.addEventListener("babyz-clean-up-toy", ({detail}) => {
+    const keepWalls = detail?.keepWalls ?? true;
+    const keepLedges = detail?.keepLedges === true;
     if (detail.scene !== scene || away || svg.getAttribute("display") === "none" ||
         pointer !== null || keysPointer !== null || babyHolds() || toy.dataset.chestSlot !== undefined ||
         supported() || toy.dataset.tubSlot !== undefined || toy.dataset.cabinetSlot !== undefined ||
         inSurpriseBox || plant || bathtub || magnet || kind === "big-teddy-bear" || phase === "live" ||
-        (wallToy && !physical)) return;
+        (wallToy && !physical && keepWalls) || (keepLedges && onRoomLedge())) return;
+    if (wallToy && !physical) settle(true);
     away = true;
     putAway(true);
     detail.count++;
@@ -4808,7 +4836,7 @@ function flushWaitingSurprise(doc, toys = null, final = true) {
   else waitingForSurprise.delete(doc);
 }
 
-export function bindMovableToys(doc, clock = globalThis) {
+export function bindMovableToys(doc, clock = doc?.babyzSimClock ?? globalThis) {
   // The house page holds this module once in each room that has movable toys, so each copy binds only the toys no
   // copy has bound yet, and only the first copy restores the rooms' closet toys, takes toys from the closets and moves
   // the toys that other modules bind.

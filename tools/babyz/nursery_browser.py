@@ -102,26 +102,47 @@ def sound_options(house: bool) -> str:
 <label class="house-check"><input id="babyz-front-sounds" type="checkbox"> Play Sound Effects Only if Front Window</label>"""
     if not house:
         return f'<details class="sound-options"><summary>Sound Options</summary>{sounds}</details>'
-    return f"""<dialog id="house-options" class="house-panel" aria-labelledby="house-options-title">
+    return """<dialog id="house-options" class="house-panel" aria-labelledby="house-options-title">
 <h2 id="house-options-title">General Options</h2>
 <form method="dialog" id="house-options-form">
-<label class="house-check"><input id="house-tips" type="checkbox" checked> Show On-screen Tips</label>
-<fieldset><legend>Sounds</legend>{sounds}</fieldset>
+<div class="house-options-columns">
+<div class="house-options-column">
+<fieldset id="house-options-gameplay"><legend>Gameplay</legend>
+<div id="house-options-speed"></div>
+<label class="house-check"><input id="house-name-tags" type="checkbox"> Draw Name Tags On Babyz</label>
+</fieldset>
+<fieldset id="house-options-help-group"><legend>Help</legend>
+<label class="house-check"><input id="house-tips" type="checkbox" checked> Show On-Screen Tips</label>
+<label class="house-check" id="house-voice-feedback-row"><input id="house-voice-feedback" type="checkbox"> Show Voice Command Feedback</label>
+</fieldset>
+<fieldset id="house-options-camera-group"><legend>Camera</legend>
 <div id="house-options-camera"></div>
+</fieldset>
+</div>
+<div class="house-options-column">
+<fieldset id="house-options-display"><legend>Display</legend>
+<label class="house-check"><input id="house-fps-overlay" type="checkbox"> Show FPS / TPS Overlay</label>
+</fieldset>
+<fieldset id="house-options-intro"><legend>Intro</legend>
+<label class="house-check"><input id="house-skip-intro" type="checkbox"> Skip The Intro</label>
+</fieldset>
+<fieldset id="house-options-backups"><legend>Backups</legend>
+<label class="house-check"><input id="house-backup-reminders" type="checkbox" checked> Backup Reminders</label>
+</fieldset>
+<fieldset id="house-options-chest-group"><legend>Choose A ToyChest</legend>
 <div id="house-options-chest"></div>
-<label class="house-check"><input id="house-bubbles-off" type="checkbox"> Turn off bubbles</label>
+</fieldset>
+</div>
+</div>
 <footer class="house-dialog-footer"><button type="submit">OK</button>
 <button type="button" id="house-options-cancel">Cancel</button>
 <button type="button" id="house-options-help-toggle" aria-expanded="false" aria-controls="house-options-help-note">Help</button></footer>
 <div id="house-options-help-note" class="house-help-note" hidden>
-<p>Turn off tips to hide the rotating messages. Point at a button to see its name.</p>
-<p>Babyz Sounds On controls all sound. Play Area Sounds controls background noises in the rooms.
-The front window option quiets effects while you use another window. Music keeps playing.</p>
-<p>Auto Save Photos puts each picture in the Picture Gallery without asking.</p>
-<p>If a smaller ToyChest is full, extra toys stay in the room. Turn on Use Petz Reframed Carrying Case
-to use the Petz Carrying Case with its searchable toy shelves, skins, button colors and Petz door.</p>
-<p>Turn off bubbles stops new bubbles from the Bubble Machine, bathtub and bubble suit.
-Bubbles already in the room can still pop.</p></div></form></dialog>"""
+<p>Changes in General Options take effect right away. Press OK, Escape or the close button to keep them, or Cancel to restore how the window opened.</p>
+<p>Game Speed slows, speeds up or pauses the house for this session. Draw Name Tags On Babyz shows each baby's name above its head. Per-room switches like Turn Off Bubbles live in the Scene menu.</p>
+<p>Turn off tips to hide the rotating messages. Show Voice Command Feedback displays the words the speech engine heard at the top of the room. Sound levels live in Options &gt; Sound Options.</p>
+<p>Auto Save Photos puts each picture in the Picture Gallery without asking. Show FPS / TPS Overlay adds a live frame and update rate readout to the menu bar.</p>
+<p>Skip The Intro opens straight into the house on launch; you can still open Welcome from the Help menu. Backup Reminders periodically offers a one-click household ZIP download. Turn on Use Petz Reframed Carrying Case to use the Petz Carrying Case with its searchable toy shelves and Petz door; Case skins and Button Colors are shared with Petz Reframed in File &gt; File Manager &gt; Skinz.</p></div></form></dialog>"""
 
 
 def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
@@ -213,51 +234,228 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
                     'Books, photos and other babies stay here.">Download adoption</button>'
                     '<button type="button" id="babyz-export-baby" hidden disabled '
                     'title="Create an experimental solo file for the original game.">Export .baby...</button>')
+        outfits_script = ""
+        if outfits:
+            catalog = json.dumps(outfits, separators=(",", ":")).replace("<", "\\u003c")
+            outfits_script = f'<script type="application/json" id="babyz-outfits">{catalog}</script>'
         naming = f"""<dialog id="house-adopt" class="house-panel" aria-labelledby="house-adopt-title">
-<h2 id="house-adopt-title">Babyz Adoption Center</h2>
+<h2 id="house-adopt-title">Create a Baby</h2>
 <form id="house-adopt-form">
-<div class="house-portrait-box"><canvas id="house-adopt-portrait" width="200" height="150" hidden aria-hidden="true"></canvas></div>
-<label class="house-field"><span>Name</span><input id="house-adopt-name" maxlength="255" required autofocus></label>
-<label class="house-field"><span>Appearance</span><select id="house-adopt-appearance">{"".join(options)}</select></label>
-<div class="house-inline-action"><button type="button" id="house-adopt-variation" disabled>Another Look</button></div>
+<div class="babyz-creator-studio">
+<div class="babyz-creator-preview-col">
+<div class="house-portrait-box babyz-creator-stage"><canvas id="house-adopt-portrait" width="220" height="210" hidden aria-hidden="true"></canvas></div>
+<div class="babyz-creator-turn-bar">
+<button type="button" id="babyz-creator-turn-left" title="Turn left" aria-label="Turn left">&#x25C0;</button>
+<input type="range" id="babyz-creator-yaw" min="-128" max="127" value="-24" aria-label="Turn baby">
+<button type="button" id="babyz-creator-turn-reset" title="Reset angle" aria-label="Reset angle">&#x27F3;</button>
+<button type="button" id="babyz-creator-turn-right" title="Turn right" aria-label="Turn right">&#x25B6;</button>
+</div>
+<div class="babyz-creator-stage-selects">
+<label class="house-field"><span>Pose</span><select id="babyz-creator-pose">
+<option value="sitting">Sitting</option>
+<option value="closeup">Close-Up</option>
+<option value="standing">Standing</option>
+<option value="crawling">Crawling</option>
+<option value="reaching">Reaching</option>
+</select></label>
+<label class="house-field"><span>Mood</span><select id="babyz-creator-expression">
+<option value="happy">Happy</option>
+<option value="curious">Curious</option>
+<option value="wink">Playful Wink</option>
+<option value="sleepy">Sleepy</option>
+<option value="cheeky">Cheeky</option>
+</select></label>
+<label class="house-field"><span>Backdrop</span><select id="babyz-creator-backdrop">
+<option value="cream">Warm Cream</option>
+<option value="sky">Nursery Sky</option>
+<option value="mint">Soft Mint</option>
+<option value="classic">Classic Gray</option>
+</select></label>
+</div>
+<div class="babyz-creator-quick-row">
+<button type="button" id="babyz-creator-randomize">Randomize Baby</button>
+<button type="button" id="babyz-creator-reset">Reset Look</button>
+</div>
+</div>
+<div class="babyz-creator-controls-col">
+<div class="babyz-creator-tabbar-wrap">
+<div class="classic-tabs" role="tablist" aria-label="Baby customization">
+<button type="button" class="classic-tab-btn is-active" role="tab" aria-selected="true" data-creator-tab="basics">Basics</button>
+<button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-creator-tab="body">Body &amp; Face</button>
+<button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-creator-tab="hair">Hair &amp; Eyes</button>
+<button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-creator-tab="outfit">Outfit</button>
+<button type="button" class="classic-tab-btn" role="tab" aria-selected="false" data-creator-tab="advanced">Advanced</button>
+</div>
+</div>
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="basics">
+<fieldset><legend>Identity &amp; Heritage</legend>
+<div class="babyz-creator-name-row">
+<label class="house-field"><span>Name</span><input id="house-adopt-name" maxlength="255" required autofocus placeholder="Enter baby's name"></label>
+<button type="button" id="babyz-creator-random-name" title="Suggest a name">Suggest</button>
+</div>
+<label class="house-field"><span>Filter</span><select id="babyz-creator-gender">
+<option value="all">All Babies</option>
+<option value="girl">Girls</option>
+<option value="boy">Boys</option>
+</select></label>
+<label class="house-field"><span>Heritage</span><select id="house-adopt-appearance">{"".join(options)}</select></label>
+<div class="house-inline-action"><button type="button" id="house-adopt-variation">Another Look</button></div>
+<label class="house-field"><span>Voice</span><select id="babyz-creator-voice">
+<option value="0">Surprise Me</option>
+<option value="1">Voice 1 — Sweet &amp; Curious</option>
+<option value="2">Voice 2 — Gentle &amp; Shy</option>
+<option value="3">Voice 3 — Lively &amp; Bold</option>
+</select></label>
+</fieldset>
+<fieldset><legend>Siblings</legend>
+<label class="house-check"><input type="checkbox" id="babyz-creator-twins"><span>Adopt Identical Twins</span></label>
+<label class="house-field" hidden><span>Twin's name</span><input id="babyz-code-twin" maxlength="255" placeholder="Enter twin's name"></label>
+</fieldset>
+</div>
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="body" hidden>
+<fieldset><legend>Skin Tone</legend>
+<div id="babyz-creator-skin-swatches" class="creator-swatch-grid" role="group" aria-label="Skin tone"></div>
+</fieldset>
+<fieldset><legend>Proportions</legend>
+<label class="creator-slider-row"><span>Chubbiness</span><input type="range" id="babyz-creator-fatness" min="0" max="100" value="50"><span id="babyz-creator-fatness-val">50</span></label>
+<label class="creator-slider-row"><span>Head Scale</span><input type="range" id="babyz-creator-head-scale" min="75" max="130" value="100"><span id="babyz-creator-head-scale-val">100%</span></label>
+<label class="creator-slider-row"><span>Body Scale</span><input type="range" id="babyz-creator-body-scale" min="80" max="120" value="100"><span id="babyz-creator-body-scale-val">100%</span></label>
+<label class="creator-slider-row"><span>Feet Scale</span><input type="range" id="babyz-creator-feet-scale" min="75" max="130" value="100"><span id="babyz-creator-feet-scale-val">100%</span></label>
+<label class="creator-slider-row"><span>Soft Fuzz</span><input type="range" id="babyz-creator-body-fuzz" min="0" max="5" value="0"><span id="babyz-creator-body-fuzz-val">0</span></label>
+</fieldset>
+<fieldset><legend>Facial Sculpting &amp; Details</legend>
+<label class="creator-slider-row"><span>Cheeks</span><input type="range" id="babyz-creator-cheeks" min="-4" max="8" value="0"><span id="babyz-creator-cheeks-val">0</span></label>
+<label class="creator-slider-row"><span>Ears</span><input type="range" id="babyz-creator-ears" min="-4" max="8" value="0"><span id="babyz-creator-ears-val">0</span></label>
+<label class="creator-slider-row"><span>Nose</span><input type="range" id="babyz-creator-nose" min="-3" max="6" value="0"><span id="babyz-creator-nose-val">0</span></label>
+<label class="creator-slider-row"><span>Chin</span><input type="range" id="babyz-creator-chin" min="-4" max="6" value="0"><span id="babyz-creator-chin-val">0</span></label>
+<div class="creator-sub-label">Lip Tint</div>
+<div id="babyz-creator-lip-swatches" class="creator-swatch-grid" role="group" aria-label="Lip tint"></div>
+<label class="house-field"><span>Rosy Cheeks</span><select id="babyz-creator-rosy">
+<option value="heritage">Heritage Default</option>
+<option value="off">None</option>
+<option value="soft">Soft Blush</option>
+<option value="rosy">Rosy Blush</option>
+</select></label>
+<label class="house-field"><span>Freckles</span><select id="babyz-creator-freckles">
+<option value="heritage">Heritage Default</option>
+<option value="off">None</option>
+<option value="nose">Nose Freckles</option>
+<option value="cheeks">Cheek Freckles</option>
+<option value="both">Nose &amp; Cheeks</option>
+</select></label>
+</fieldset>
+</div>
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="hair" hidden>
+<fieldset><legend>Hair</legend>
+<label class="house-field"><span>Hairstyle</span><select id="babyz-creator-hairstyle"><option value="">Heritage Hairstyle</option></select></label>
+<div class="creator-sub-label">Hair Color</div>
+<div id="babyz-creator-hair-swatches" class="creator-swatch-grid" role="group" aria-label="Hair color"></div>
+<div class="creator-sub-label">Hair Tie / Ribbon Color</div>
+<div id="babyz-creator-tie-swatches" class="creator-swatch-grid" role="group" aria-label="Hair tie color"></div>
+<label class="creator-slider-row"><span>Hair Volume</span><input type="range" id="babyz-creator-hair-scale" min="65" max="145" value="100"><span id="babyz-creator-hair-scale-val">100%</span></label>
+<label class="creator-slider-row"><span>Hair Fuzz</span><input type="range" id="babyz-creator-hair-fuzz" min="-1" max="6" value="-1"><span id="babyz-creator-hair-fuzz-val">Auto</span></label>
+</fieldset>
+<fieldset><legend>Eyes, Brows &amp; Lashes</legend>
+<div class="creator-sub-label">Eye Color</div>
+<div id="babyz-creator-iris-swatches" class="creator-swatch-grid" role="group" aria-label="Eye color"></div>
+<label class="creator-slider-row"><span>Eye Size</span><input type="range" id="babyz-creator-eye-size" min="-3" max="6" value="0"><span id="babyz-creator-eye-size-val">0</span></label>
+<div class="creator-sub-label">Eyelid Tint</div>
+<div id="babyz-creator-lid-swatches" class="creator-swatch-grid" role="group" aria-label="Eyelid tint"></div>
+<div class="creator-sub-label">Eyebrow Color</div>
+<div id="babyz-creator-brow-swatches" class="creator-swatch-grid" role="group" aria-label="Eyebrow color"></div>
+<label class="creator-slider-row"><span>Brow Weight</span><input type="range" id="babyz-creator-brow-size" min="-2" max="4" value="0"><span id="babyz-creator-brow-size-val">0</span></label>
+<label class="house-field"><span>Eyelashes</span><select id="babyz-creator-eyelashes">
+<option value="heritage">Heritage Default</option>
+<option value="none">None</option>
+<option value="short">Short</option>
+<option value="classic">Classic</option>
+<option value="long">Long &amp; Fluttery</option>
+</select></label>
+<label class="creator-slider-row"><span>Lash Curl</span><input type="range" id="babyz-creator-lash-curl" min="0" max="45" value="15"><span id="babyz-creator-lash-curl-val">15</span></label>
+</fieldset>
+</div>
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="outfit" hidden>
+<fieldset><legend>Starting Wardrobe</legend>
+<label class="house-field"><span>Style</span><select id="babyz-creator-outfit-mode">
+<option value="preset">Complete Outfit Preset</option>
+<option value="mix">Mix &amp; Match Wardrobe</option>
+<option value="diaper">Classic Diaper Only</option>
+</select></label>
+<div id="babyz-creator-preset-box">
+<label class="house-field"><span>Outfit</span><select id="babyz-creator-outfit-preset"></select></label>
+<div class="house-inline-action"><button type="button" id="babyz-creator-random-outfit">Random Outfit</button></div>
+</div>
+<div id="babyz-creator-mix-box" hidden>
+<label class="house-field"><span>Diaper</span><select id="babyz-creator-garment-diaper"></select></label>
+<label class="house-field"><span>Top / Onesie</span><select id="babyz-creator-garment-top"></select></label>
+<label class="house-field"><span>Bottoms / Suit</span><select id="babyz-creator-garment-bottom"></select></label>
+<label class="house-field"><span>Socks / Shoes</span><select id="babyz-creator-garment-socks"></select></label>
+<label class="house-field"><span>Hat</span><select id="babyz-creator-garment-hat"></select></label>
+<label class="house-field"><span>Glasses</span><select id="babyz-creator-garment-glasses"></select></label>
+<label class="house-field"><span>Accessory</span><select id="babyz-creator-garment-accessory"></select></label>
+</div>
+</fieldset>
+</div>
+<div class="classic-tab-body nd-scroll" role="tabpanel" data-creator-panel="advanced" hidden>
+<fieldset><legend>Adoption Code &amp; Variation Seed</legend>
+<div class="babyz-creator-code-row">
+<label class="house-field"><span>Load Code</span><input id="babyz-code" maxlength="28" spellcheck="false" autocomplete="off" placeholder="e.g. 12345-abaa-aaaa-kfa"></label>
+<button type="button" id="babyz-code-load">Load Code</button>
+</div>
+<div class="babyz-creator-code-row">
+<label class="house-field"><span>Share Code</span><input id="babyz-code-generated" readonly></label>
+<button type="button" id="babyz-code-copy">Copy</button>
+</div>
+<output id="babyz-code-info" aria-live="polite"></output>
+<label class="house-field"><span>Exact Seed</span><input type="number" id="babyz-creator-seed" min="1" max="2147483647" value="1"></label>
+</fieldset>
+<fieldset><legend>Development Milestones (0–9)</legend>
+<div class="house-button-row" style="margin:0 0 6px">
+<button type="button" data-milestone-preset="newborn">Newborn</button>
+<button type="button" data-milestone-preset="crawler">Crawler</button>
+<button type="button" data-milestone-preset="toddler">Walker</button>
+<button type="button" data-milestone-preset="master">All Max (9)</button>
+</div>
+<label class="creator-slider-row"><span>Movement</span><input type="range" id="babyz-creator-stage-move" min="0" max="9" value="0"><span id="babyz-creator-stage-move-val">0</span></label>
+<label class="creator-slider-row"><span>Talking</span><input type="range" id="babyz-creator-stage-talk" min="0" max="9" value="0"><span id="babyz-creator-stage-talk-val">0</span></label>
+<label class="creator-slider-row"><span>Music</span><input type="range" id="babyz-creator-stage-music" min="0" max="9" value="0"><span id="babyz-creator-stage-music-val">0</span></label>
+<label class="creator-slider-row"><span>Grasping</span><input type="range" id="babyz-creator-stage-grasp" min="0" max="9" value="0"><span id="babyz-creator-stage-grasp-val">0</span></label>
+</fieldset>
+<fieldset><legend>Starting Care &amp; Preferences</legend>
+<label class="creator-slider-row"><span>Growth Age</span><input type="range" id="babyz-creator-age" min="0" max="100" value="0"><span id="babyz-creator-age-val">0</span></label>
+<label class="creator-slider-row"><span>Energy</span><input type="range" id="babyz-creator-energy" min="0" max="100" value="50"><span id="babyz-creator-energy-val">50</span></label>
+<label class="creator-slider-row"><span>Fullness</span><input type="range" id="babyz-creator-fullness" min="0" max="100" value="50"><span id="babyz-creator-fullness-val">50</span></label>
+<label class="house-field"><span>Fav. Food</span><select id="babyz-creator-fav-food"><option value="-1">Undiscovered</option></select></label>
+<label class="house-field"><span>Disliked</span><select id="babyz-creator-disliked-food"><option value="0">Random Stock Draw</option><option value="-1">Likes Everything</option></select></label>
+<label class="house-field"><span>Fav. Toy</span><select id="babyz-creator-fav-toy"><option value="-1">Undiscovered</option></select></label>
+</fieldset>
+<fieldset><legend>Advanced Palette &amp; Heterochromia</legend>
+<label class="house-check"><input type="checkbox" id="babyz-creator-heterochromia"><span>Heterochromia (Separate Right Eye Color)</span></label>
+<div id="babyz-creator-heterochromia-box" hidden>
+<div id="babyz-creator-iris-right-swatches" class="creator-swatch-grid" role="group" aria-label="Right eye color"></div>
+</div>
+<div class="creator-palette-grid">
+<label><span>Skin (0–255)</span><input type="number" id="babyz-creator-pal-skin" min="0" max="255" placeholder="Auto"><i id="babyz-creator-pal-skin-chip"></i></label>
+<label><span>Iris (0–255)</span><input type="number" id="babyz-creator-pal-iris" min="0" max="255" placeholder="Auto"><i id="babyz-creator-pal-iris-chip"></i></label>
+<label><span>Hair (0–255)</span><input type="number" id="babyz-creator-pal-hair" min="0" max="255" placeholder="Auto"><i id="babyz-creator-pal-hair-chip"></i></label>
+<label><span>Lips (0–255)</span><input type="number" id="babyz-creator-pal-lip" min="0" max="255" placeholder="Auto"><i id="babyz-creator-pal-lip-chip"></i></label>
+</div>
+</fieldset>
+</div>
 <output id="house-adopt-error" role="alert"></output>
+</div>
+</div>
 </form>
-<footer class="house-dialog-footer"><button form="house-adopt-form" type="submit">Adopt</button>
-<form method="dialog"><button>Cancel</button></form></footer></dialog>
-<dialog id="house-babies" class="house-panel" aria-labelledby="house-babies-title">
-<h2 id="house-babies-title">Manage Babyz</h2>
-<fieldset><legend>Babies at Home</legend>
-<div id="babyz-stock-choice">
-<canvas id="babyz-stock-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
-<label class="house-field"><span>Baby</span><select id="babyz-stock-list" aria-describedby="babyz-stock-editing" disabled></select></label>
-<button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
-</div>
-<form id="babyz-stock-rename" hidden>
-<label class="house-field"><span>New name</span><input id="babyz-stock-new-name" maxlength="255" required disabled></label>
-<button type="submit" disabled>Rename</button>
-</form></fieldset>
-<fieldset><legend>Active Baby</legend>
-<form id="babyz-stock-form">
-<output id="babyz-stock-editing" aria-live="polite"></output>
-<label class="house-field"><span>Name</span>
-<input id="babyz-stock-name" maxlength="255" required disabled></label>
-<label class="house-field"><span>Appearance</span><select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
-<div class="house-button-row">
-<button type="submit" disabled>Save</button>
-<button type="button" id="babyz-stock-add" disabled>Adopt Another</button>
-<button type="button" id="babyz-stock-import" disabled title="Open an original .baby or a Babyz Reframed .babyz.json file">Import Baby...</button>
-</div>
-<input type="file" hidden id="babyz-stock-file" accept=".baby,.babyz.json"></form></fieldset>
-<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>
+<footer class="house-dialog-footer"><button form="house-adopt-form" type="submit">Adopt Baby</button>
+<form method="dialog"><button>Cancel</button></form></footer>{outfits_script}</dialog>
 <dialog id="house-playmates-dialog" class="house-panel" aria-labelledby="house-playmates-title">
 <h2 id="house-playmates-title">Play Together</h2>
 <form id="babyz-playmates">
 <fieldset id="babyz-playmates-list"><legend>Choose up to two playmates</legend></fieldset>
-<p>The babies you choose join you in all seven rooms in this tab.
-Clear all choices to play alone.
-Applying your choice reloads the house.</p>
-<footer class="house-dialog-footer"><button type="submit">Apply</button>
-<button type="button" data-close-dialog>Cancel</button></footer></form></dialog>
+<p>Selected playmates join your active baby across all seven rooms. Clear all boxes to play with one baby at a time.</p>
+<footer class="house-dialog-footer"><button type="submit">OK</button>
+<button type="button" data-close-dialog>Cancel</button></footer>
+</form></dialog>
 <dialog id="house-grandma-dialog" class="house-panel" aria-labelledby="house-grandma-title">
 <h2 id="house-grandma-title">Grandma's House</h2>
 <fieldset><legend>At Home</legend>
@@ -269,22 +467,32 @@ Applying your choice reloads the house.</p>
 <label class="house-field"><span>Baby</span><select id="babyz-grandma-list" disabled></select></label>
 <div class="house-inline-action"><button type="button" id="babyz-grandma-bring" disabled>Bring Home</button></div>
 </fieldset>
-<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>"""
-        if outfits:
-            catalog = json.dumps(outfits, separators=(",", ":")).replace("<", "\\u003c")
-            naming += f"""<dialog id="house-code-dialog" class="house-panel" aria-labelledby="house-code-title">
-<h2 id="house-code-title">Adopt with a Code</h2>
-<form id="babyz-code-form"><fieldset id="babyz-code-controls" disabled>
-<legend>Adoption Code</legend>
-<label class="house-field"><span>Code</span><input id="babyz-code" required maxlength="28" spellcheck="false" autocomplete="off"></label>
-<label class="house-field"><span>Name</span><input id="babyz-code-name" required maxlength="255"></label>
-<label class="house-field" hidden><span>Twin's name</span><input id="babyz-code-twin" maxlength="255"></label>
-<output id="babyz-code-info" aria-live="polite"></output>
-<p>The code selects a look, hairstyle, outfit and starting size. The voice may differ.
-Twins start together. Use Play Together to change who joins in.</p></fieldset>
-<footer class="house-dialog-footer"><button type="submit">Adopt</button>
+<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>
+<dialog id="house-rename-dialog" class="house-panel" aria-labelledby="house-rename-title">
+<h2 id="house-rename-title">Rename Baby</h2>
+<fieldset><legend>Household Baby</legend>
+<div id="babyz-stock-choice">
+<canvas id="babyz-stock-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
+<label class="house-field"><span>Baby</span><select id="babyz-stock-list" aria-describedby="babyz-stock-editing" disabled></select></label>
+</div>
+<output id="babyz-stock-editing" aria-live="polite"></output>
+<form id="babyz-stock-form">
+<label class="house-field"><span>Name</span>
+<input id="babyz-stock-name" maxlength="255" required disabled></label>
+<footer class="house-dialog-footer"><button type="submit" disabled>Rename</button>
 <button type="button" data-close-dialog>Cancel</button></footer></form>
-<script type="application/json" id="babyz-outfits">{catalog}</script></dialog>"""
+<form id="babyz-stock-rename" hidden>
+<label class="house-field"><span>Name</span><input id="babyz-stock-new-name" maxlength="255" required disabled></label>
+<footer class="house-dialog-footer"><button type="submit" disabled>Rename</button>
+<button type="button" data-close-dialog>Cancel</button></footer></form>
+</fieldset>
+<div hidden aria-hidden="true">
+<select id="babyz-stock-appearance" disabled>{"".join(options)}</select>
+<button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
+<button type="button" id="babyz-stock-add" disabled>Adopt Another</button>
+<button type="button" id="babyz-stock-import" disabled>Import Baby...</button>
+<input type="file" id="babyz-stock-file" accept=".baby,.babyz.json">
+</div></dialog>"""
     elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original
         # code, native save or adoption data apart from the display name goes into it as text.
@@ -1949,26 +2157,38 @@ def _pixel_glyph(rows: tuple[str, ...]) -> str:
 
 
 _CLOSET_SEARCH_CSS = f"""
-.scene .closet-search {{ position:absolute; display:block; box-sizing:border-box; min-height:22px; pointer-events:none }}
-.scene .closet-search[hidden], .scene .closet-search-empty[hidden] {{ display:none }}
+.scene .closet-search {{ position:absolute; inset:0; display:block; box-sizing:border-box; z-index:4; pointer-events:none }}
+.scene .closet-search[hidden], .scene .closet-search-bar[hidden], .scene .closet-search-empty[hidden] {{ display:none }}
 .scene .closet-search[data-closet-theme="playroom"], .scene .closet-search-empty[data-closet-theme="playroom"] {{
-  --closet-frame:#d42a1e; --closet-rail:#9c100a; --closet-inset:#4e0907; --closet-line:#280403; --closet-text:#fde2df; --closet-shadow:#280403 }}
+  --closet-frame:#e24a3e; --closet-rail:#a8150e; --closet-inset:#4e0907; --closet-line:#280403; --closet-text:#fde2df; --closet-shadow:#280403; --closet-active:#ffd34d }}
 .scene .closet-search[data-closet-theme="clothes"], .scene .closet-search-empty[data-closet-theme="clothes"] {{
-  --closet-frame:#c27858; --closet-rail:#8f4c36; --closet-inset:#482419; --closet-line:#2a140d; --closet-text:#f7e6de; --closet-shadow:#2a140d }}
+  --closet-frame:#ca8464; --closet-rail:#8f4c36; --closet-inset:#482419; --closet-line:#2a140d; --closet-text:#f7e6de; --closet-shadow:#2a140d; --closet-active:#ffd34d }}
 .scene .closet-search[data-closet-theme="kitchen"], .scene .closet-search-empty[data-closet-theme="kitchen"] {{
-  --closet-frame:#ffffff; --closet-rail:#c8c8c8; --closet-inset:#f4f4f4; --closet-line:#787878; --closet-text:#1e1e1e; --closet-shadow:#ffffff }}
+  --closet-frame:#ffffff; --closet-rail:#d8d8d8; --closet-inset:#f6f6f6; --closet-line:#6e6e6e; --closet-text:#1e1e1e; --closet-shadow:#ffffff; --closet-active:#b91c1c }}
 .scene .closet-search[data-closet-theme="attic"], .scene .closet-search-empty[data-closet-theme="attic"] {{
-  --closet-frame:#8284b8; --closet-rail:#555682; --closet-inset:#2b2c48; --closet-line:#161626; --closet-text:#ececf7; --closet-shadow:#161626 }}
+  --closet-frame:#9698cc; --closet-rail:#5a5c8a; --closet-inset:#2b2c48; --closet-line:#161626; --closet-text:#ececf7; --closet-shadow:#161626; --closet-active:#ffe066 }}
 .scene .closet-search[data-closet-theme="records"], .scene .closet-search-empty[data-closet-theme="records"] {{
-  --closet-frame:#ffffff; --closet-rail:#dfd6be; --closet-inset:#fbf8ee; --closet-line:#888171; --closet-text:#2b2720; --closet-shadow:#ffffff }}
-.scene .closet-search-bar {{ position:absolute; inset:0; box-sizing:border-box; display:flex; gap:3px; padding:2px; border:1px solid;
-  background:var(--closet-rail); border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line); pointer-events:none }}
+  --closet-frame:#ffffff; --closet-rail:#e2dac4; --closet-inset:#fbf8ee; --closet-line:#787162; --closet-text:#24201a; --closet-shadow:#ffffff; --closet-active:#1f7a1f }}
+.scene .closet-search-toggle {{ position:absolute; display:flex; align-items:center; justify-content:center;
+  box-sizing:border-box; margin:0; padding:0; min-width:0; min-height:0;
+  border:1px solid; border-radius:2px; background:var(--closet-rail); color:var(--closet-text); cursor:pointer; pointer-events:auto;
+  border-color:var(--closet-frame) var(--closet-line) var(--closet-line) var(--closet-frame);
+  box-shadow:0 1px 2px rgba(0,0,0,.35) }}
+.scene .closet-search-toggle:hover {{ filter:brightness(1.08) }}
+.scene .closet-search-toggle[aria-expanded="true"], .scene .closet-search[data-filtering="true"] .closet-search-toggle {{
+  background:var(--closet-inset); border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line);
+  box-shadow:inset 1px 1px 1px rgba(0,0,0,.35), 0 0 0 1px var(--closet-active) }}
+.scene .closet-search-toggle-icon {{ display:block; width:72%; height:72%; pointer-events:none; filter:drop-shadow(1px 1px 0 var(--closet-shadow)) }}
+.scene .closet-search-bar {{ position:absolute; box-sizing:border-box; min-height:22px; display:flex; gap:3px; padding:2px; border:1px solid;
+  background:var(--closet-rail); border-color:var(--closet-frame) var(--closet-line) var(--closet-line) var(--closet-frame);
+  box-shadow:0 2px 6px rgba(0,0,0,.45); pointer-events:auto }}
 .scene .closet-search-field {{ position:relative; display:block; flex:1 1 0; min-width:0; pointer-events:none }}
 .scene .closet-search-field input {{ position:absolute; inset:0; width:100%; height:100%; box-sizing:border-box; margin:0;
   padding:0 16px 0 17px; border:1px solid; border-radius:0; outline:none;
   font:700 12px/1 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; background:var(--closet-inset); color:var(--closet-text);
   caret-color:var(--closet-text); border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line);
   pointer-events:auto; user-select:text; -webkit-user-select:text }}
+.scene .closet-search-field input::placeholder {{ color:var(--closet-text); opacity:.6 }}
 .scene .closet-search-icon {{ position:absolute; left:4px; top:50%; margin-top:-6px; width:1px; height:1px; z-index:2; pointer-events:none;
   box-shadow:{_pixel_glyph(_MAGNIFIER_GLYPH)} }}
 .scene .closet-search-clear {{ right:0; top:0; width:16px; height:100%; z-index:2; outline:none; pointer-events:auto }}
@@ -1984,14 +2204,14 @@ _CLOSET_SEARCH_CSS = f"""
   box-shadow:{_pixel_glyph(_DOWN_GLYPH)} }}
 .scene .closet-search :focus-visible {{ outline:2px solid #235adb; outline-offset:-2px; z-index:auto }}
 .scene .closet-search input:focus-visible {{ outline:none }}
-.scene .closet-search-empty {{ position:absolute; display:block; transform:translate(-50%,-50%); box-sizing:border-box;
+.scene .closet-search-empty {{ position:absolute; display:block; transform:translate(-50%,-50%); box-sizing:border-box; z-index:4;
   padding:4px 8px; white-space:nowrap; border:1px solid; font:700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif;
   background:var(--closet-rail); color:var(--closet-text);
   border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line); pointer-events:none }}
-.scene[data-held-toy] .closet-search :is(input, select, button), .scene:has([data-held="true"]) .closet-search :is(input, select, button) {{ pointer-events:none }}
-@media (max-width:640px) {{
-  .scene .closet-search {{ min-height:24px }}
-  .scene .closet-search-field input, .scene .closet-search-kind select {{ font-size:11px }}
+.scene[data-held-toy] .closet-search :is(input, select, button, [role="button"]), .scene:has([data-held="true"]) .closet-search :is(input, select, button, [role="button"]) {{ pointer-events:none }}
+@media (pointer:coarse) and (max-width:1055px) {{
+  .scene .closet-search-bar {{ min-height:36px !important; min-width:min(240px, 78%) }}
+  .scene .closet-search-field input, .scene .closet-search-kind select {{ font-size:16px }}
 }}""".strip()
 
 
@@ -2610,8 +2830,8 @@ nurseryToys.addEventListener("babyz-rattle-shake", () => {
 <script>
 {play_foley("Nursery")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
-document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
-document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
+document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot, "pets"));
+document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail, undefined, "pets"));
 {lines}
 </script>{scripts}"""
     modules = ROOM_MODULES if play_nursery else (SPEECH_MODULE,) if pose_view else ()

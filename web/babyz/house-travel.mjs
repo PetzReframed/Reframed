@@ -17,7 +17,8 @@
 // (VA 0x5f2136, 0x5f2885). The page keeps the room the player arrives in under babyz:area and starts there, or in
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
 import {browserRoomTipTextCss} from "../shared/browser-name-tags.js";
-import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_BUBBLES_OFF_KEY, BABYZ_TIPS_KEY, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, houseBabies, houseBaby} from "./storage.mjs";
+import {installBabyzSimulationClock} from "./game-speed.mjs";
+import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_TIPS_KEY, houseBaby, isStockHouseEmpty} from "./storage.mjs";
 
 export function inside([left, top, right, bottom], [x, y]) {
   // The bar's and the house's tests take the left and top edges and leave out the right and bottom ones.
@@ -171,8 +172,6 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   const roomImages = Array.from(house.querySelectorAll("img[data-house-state]"));
   const buttons = Array.from(house.querySelectorAll("button[data-room]"),
                              button => ({button, room: button.dataset.room, rect: rectOf(button)}));
-  const roomMenu = doc.getElementById("house-goto");
-  const destinations = roomMenu?.querySelectorAll("button[data-go-to]") ?? [];
   const [width, height] = controls.dataset.size.split(",").map(Number);
   const scene = room => sections.get(room).querySelector(".scene");
   bindToyHands(doc, clock, Array.from(sections.keys(), scene));
@@ -191,9 +190,9 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   let kept = null, emptyHouse = false;
   try {
     const stock = Boolean(doc.getElementById("babyz-stock-form"));
-    if (stock && storage?.getItem(HOUSE_BABY_KEY) === "" && storage?.getItem(HOUSE_PLAYMATES_KEY) === null) {
-      const visiting = new Map(), atHome = houseBabies(storage, storageLine.dataset.adoptionId, visiting);
-      emptyHouse = visiting.size > 0 || atHome.size > 0;
+    const emptyFirstStart = Boolean(doc.getElementById("house-first-start"));
+    if (stock && storage) {
+      emptyHouse = isStockHouseEmpty(storage, storageLine.dataset.adoptionId, {emptyFirstStart});
     }
     const active = stock && !emptyHouse && houseBaby(storage, storageLine.dataset.adoptionId);
     kept = active?.room ?? storage?.getItem(BABYZ_AREA_KEY) ?? null;
@@ -244,65 +243,6 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     doc.defaultView?.addEventListener("blur", cancel);
     doc.addEventListener("keydown", event => { if (event.key === "Escape") cancel(); });
   }
-  // Scroll the complete scene. Its native coordinates, hit areas and camera stay together.
-  const original = doc.getElementById("house-original"), tools = doc.getElementById("house-viewbar");
-  let panDrag = null;
-  function centerView() {
-    if (!tools || tools.hidden) return;
-    const view = scene(current).parentElement;
-    view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
-    view.scrollTop = (view.scrollHeight - view.clientHeight) / 2;
-  }
-  if (original) {
-    const main = doc.getElementById("babyz-house");
-    const pan = doc.getElementById("house-pan"), fit = doc.getElementById("house-fit");
-    let moving = false;
-    function moveView(value) {
-      moving = value;
-      panDrag = null;
-      main.toggleAttribute("data-panning", moving);
-      // Go To stays accessible while the room itself is inert.
-      for (const room of sections.keys()) scene(room).inert = moving;
-      pan.textContent = moving ? "Play" : "Move View";
-    }
-    function setOriginal(enabled) {
-      if (!handFree()) return;
-      if (!house.hidden) close();
-      main.toggleAttribute("data-original", enabled);
-      tools.hidden = !enabled;
-      original.setAttribute("aria-checked", String(enabled));
-      moveView(false);
-      centerView();
-    }
-    original.addEventListener("click", () => setOriginal(tools.hidden));
-    fit.addEventListener("click", () => setOriginal(false));
-    pan.addEventListener("click", () => {
-      if (!handFree()) return;
-      if (!house.hidden) close();
-      moveView(!moving);
-    });
-    for (const room of sections.keys()) {
-      const view = scene(room).parentElement;
-      view.addEventListener("pointerdown", event => {
-        if (!moving || !event.isPrimary || event.button !== 0 || room !== current) return;
-        view.setPointerCapture(event.pointerId);
-        panDrag = {id: event.pointerId, x: event.clientX + view.scrollLeft, y: event.clientY + view.scrollTop};
-      });
-      view.addEventListener("pointermove", event => {
-        if (panDrag?.id !== event.pointerId || room !== current) return;
-        view.scrollLeft = panDrag.x - event.clientX;
-        view.scrollTop = panDrag.y - event.clientY;
-      });
-      // Chromium can swallow the next toolbar click after a touch drag even
-      // with touch-action:none. The pointer already scrolls this view.
-      view.addEventListener("touchmove", event => {
-        if (panDrag && room === current && event.cancelable) event.preventDefault();
-      }, {passive: false});
-      view.addEventListener("lostpointercapture", event => {
-        if (panDrag?.id === event.pointerId) panDrag = null;
-      });
-    }
-  }
   const banner = doc.getElementById("house-banner"), label = doc.getElementById("house-banner-label");
   const mic = doc.getElementById("babyz-mic-button");
   const gamesLink = doc.getElementById("house-web-games");
@@ -341,6 +281,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       }
       doc.dispatchEvent(new CustomEvent("babyz-house-bar-press"));
       panel.showModal();
+      panel.dispatchEvent?.(new CustomEvent("babyz-dialog-open"));
     }
     button.addEventListener("click", openPanel);
     if (name === "help") doc.getElementById("house-help-open")?.addEventListener("click", openPanel);
@@ -354,21 +295,51 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     });
   }
   // Options > Clean Up Toyz (command 0x4e2e) asks before calling the chest's CleanUpPlaypen
-  // (VA 0x50c385, 0x50c3b5). The house asks every time. A dialog leaves the room's updates running.
+  // (VA 0x50c385, 0x50c3b5), matching Petz Reframed's Cleanup confirmation checkboxes and focus rules.
   const cleanup = doc.getElementById("house-cleanup"), status = doc.getElementById("house-cleanup-status");
   if (cleanup) {
     const name = doc.getElementById("house-cleanup-room");
-    doc.getElementById("house-cleanup-button").addEventListener("click", () => {
-      if (cleanup.open || !handFree()) return;
-      if (!house.hidden) close();
-      name.textContent = current;
-      status.textContent = "";
-      cleanup.showModal();
-    });
-    doc.getElementById("house-cleanup-confirm").addEventListener("click", () => {
+    const confirmBtn = doc.getElementById("house-cleanup-confirm");
+    const cancelBtn = cleanup.querySelector?.("[data-cleanup-cancel]") ??
+      cleanup.querySelector?.("form[method=dialog] button:not(#house-cleanup-confirm)") ?? null;
+    const keepWallsInput = doc.getElementById("house-cleanup-keep-walls");
+    const keepLedgesInput = doc.getElementById("house-cleanup-keep-ledges");
+    const cleanupKey = "babyz:cleanup-options";
+    const readCleanupOptions = () => {
+      try {
+        const parsed = JSON.parse(storage?.getItem?.(cleanupKey) ?? "null");
+        return {
+          keepWalls: parsed?.keepWalls === true,
+          keepLedges: parsed?.keepLedges === true,
+        };
+      } catch {
+        return {keepWalls: false, keepLedges: false};
+      }
+    };
+    const writeCleanupOptions = options => {
+      try {
+        if (!options.keepWalls && !options.keepLedges) storage?.removeItem?.(cleanupKey);
+        else storage?.setItem?.(cleanupKey, JSON.stringify({
+          keepWalls: Boolean(options.keepWalls),
+          keepLedges: Boolean(options.keepLedges),
+        }));
+      } catch {
+        // Blocked storage leaves the cleanup choices for this confirmation alone.
+      }
+    };
+    const setDefaultButton = isConfirm => {
+      confirmBtn?.classList?.toggle?.("nd-default", isConfirm);
+      cancelBtn?.classList?.toggle?.("nd-default", !isConfirm);
+    };
+    const runCleanup = () => {
       if (!cleanup.open || name.textContent !== current || !handFree()) return;
+      const options = {
+        keepWalls: keepWallsInput ? Boolean(keepWallsInput.checked) : true,
+        keepLedges: keepLedgesInput ? Boolean(keepLedgesInput.checked) : false,
+      };
+      if (keepWallsInput || keepLedgesInput) writeCleanupOptions(options);
       cleanup.close();
-      const detail = {scene: scene(current), count: 0};
+      const detail = {scene: scene(current), count: 0, ...options};
       // A static list includes toys beyond the room edges, even as copies remove themselves from the scene.
       for (const toy of detail.scene.querySelectorAll(".movable-toy [role=button]")) {
         toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
@@ -378,6 +349,31 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       doc.dispatchEvent(new CustomEvent("babyz-toys-cleaned", {detail}));
       status.textContent = !detail.count ? "No loose toys to put away." :
         detail.count === 1 ? "Put away 1 toy." : "Put away " + detail.count + " toys.";
+    };
+    doc.getElementById("house-cleanup-button").addEventListener("click", () => {
+      if (cleanup.open || !handFree()) return;
+      if (!house.hidden) close();
+      name.textContent = current;
+      status.textContent = "";
+      const saved = readCleanupOptions();
+      if (keepWallsInput) keepWallsInput.checked = saved.keepWalls;
+      if (keepLedgesInput) keepLedgesInput.checked = saved.keepLedges;
+      setDefaultButton(false);
+      cleanup.showModal();
+      cancelBtn?.focus?.();
+    });
+    confirmBtn.addEventListener("click", runCleanup);
+    cleanup.addEventListener?.("focusin", event => {
+      if (event.target === cancelBtn) setDefaultButton(false);
+      else if (event.target === confirmBtn || event.target === keepWallsInput || event.target === keepLedgesInput) {
+        setDefaultButton(true);
+      }
+    });
+    cleanup.addEventListener?.("keydown", event => {
+      if (event.key === "Enter" && (event.target === keepWallsInput || event.target === keepLedgesInput)) {
+        event.preventDefault?.();
+        runCleanup();
+      }
     });
   }
   const tips = JSON.parse(banner?.dataset.tips ?? "[]");
@@ -461,55 +457,54 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   }
   if (showTips && tips.length) cycleTimer = clock.setTimeout(cycle, 30);
 
-  // General Options (dialog 128) edits a draft. Reopening after Escape or
-  // Cancel restores the choices actually in use by the room.
+  // General Options (dialog 128) applies changes live as controls are toggled.
+  // OK, Escape and the caption's close button keep them; Cancel restores the opening values.
   const options = doc.getElementById("house-options");
   if (options) {
     const form = doc.getElementById("house-options-form"), box = doc.getElementById("house-tips");
-    const bubbles = doc.getElementById("house-bubbles-off");
-    // Each room can load its own bubble module. All of them read the same confirmed choice.
-    if (bubbles) {
-      const settings = doc.documentElement.dataset;
-      try {
-        if (storage?.getItem(BABYZ_BUBBLES_OFF_KEY) === "true") settings.bubblesOff = "true";
-      } catch {
-        // CShlGlobals starts with bubbles enabled (0x4cafe6).
-      }
-      form.addEventListener("babyz-options-open", () => {
-        bubbles.checked = settings.bubblesOff === "true";
-      });
-      form.addEventListener("submit", () => {
-        if (bubbles.checked === (settings.bubblesOff === "true")) return;
-        if (bubbles.checked) settings.bubblesOff = "true";
-        else delete settings.bubblesOff;
-        try {
-          storage?.setItem(BABYZ_BUBBLES_OFF_KEY, String(bubbles.checked));
-        } catch {
-          // The change still applies for this visit.
+    let openingTips = showTips;
+    let openingTipsStored = null;
+    const applyShowTips = (next, rawStored = undefined) => {
+      next = Boolean(next);
+      if (showTips !== next) {
+        showTips = next;
+        if (showTips && tips.length) {
+          if (cycleTimer == null) cycleTimer = clock.setTimeout(cycle, 30);
+        } else {
+          if (cycleTimer != null) clock.clearTimeout(cycleTimer);
+          cycleTimer = null;
+          hint = null;
+          if (banner) drawBanner();
         }
-      });
-    }
-    doc.getElementById("house-options-button").addEventListener("click", () => {
-      if (options.open || !handFree()) return;
-      box.checked = showTips;
-      form.dispatchEvent(new Event("babyz-options-open"));
-      options.showModal();
-    });
-    doc.getElementById("house-options-cancel").addEventListener("click", () => options.close());
-    form.addEventListener("submit", () => {
-      if (showTips === box.checked) return;
-      showTips = box.checked;
-      if (showTips && tips.length) cycleTimer = clock.setTimeout(cycle, 30);
-      else {
-        if (cycleTimer != null) clock.clearTimeout(cycleTimer);
-        hint = null;
-        if (banner) drawBanner();
       }
       try {
-        storage?.setItem(BABYZ_TIPS_KEY, String(showTips));
+        if (rawStored === null) storage?.removeItem?.(BABYZ_TIPS_KEY);
+        else storage?.setItem(BABYZ_TIPS_KEY, rawStored ?? String(showTips));
       } catch {
         // Continue with the chosen setting for this visit.
       }
+    };
+    doc.getElementById("house-options-button").addEventListener("click", () => {
+      if (options.open || !handFree()) return;
+      openingTips = showTips;
+      try {
+        openingTipsStored = storage?.getItem(BABYZ_TIPS_KEY) ?? null;
+      } catch {
+        openingTipsStored = null;
+      }
+      if (box) box.checked = showTips;
+      form.dispatchEvent(new Event("babyz-options-open"));
+      options.showModal();
+    });
+    box?.addEventListener("change", () => applyShowTips(box.checked));
+    doc.getElementById("house-options-cancel").addEventListener("click", () => {
+      applyShowTips(openingTips, openingTipsStored);
+      if (box) box.checked = openingTips;
+      form.dispatchEvent(new Event("babyz-options-cancel"));
+      options.close();
+    });
+    form.addEventListener("submit", () => {
+      if (box && showTips !== box.checked) applyShowTips(box.checked);
     });
   }
   controls.addEventListener("focusin", ({target}) => {
@@ -607,13 +602,6 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     }
     scene(room).append(controls);
     heading.textContent = room;
-    // WinMenu::SetGotoMenuEnableState disables the current room (0x514f7b).
-    for (const button of destinations) {
-      button.disabled = button.dataset.goTo === room;
-      if (button.disabled) button.setAttribute("aria-current", "location");
-      else button.removeAttribute("aria-current");
-    }
-    centerView();
     if (status) status.textContent = "";
     if (storageLine) storageLine.dataset.room = room;
     const arriving = baby(room);
@@ -653,14 +641,56 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   }
 
   const firstBaby = enter(current);
-  if (emptyHouse) firstBaby.dataset.babyAbsent = "true";
-  else firstBaby.removeAttribute("display");
+  if (emptyHouse) {
+    firstBaby.dataset.babyAbsent = "true";
+    firstBaby.setAttribute("display", "none");
+  } else firstBaby.removeAttribute("display");
   doc.addEventListener("babyz-crib-resumed", () => {
     if (current === "Nursery" || !sections.has("Nursery")) return;
     babyRoom = "Nursery";
     const place = baby(current);
     place.dataset.babyAbsent = "true";
     place.setAttribute("display", "none");
+  });
+  doc.addEventListener("babyz-house-reselect", ({detail}) => {
+    const empty = Boolean(detail?.empty);
+    const target = !empty && sections.has(detail?.room) ? detail.room : current;
+    if (!house.hidden) close();
+    pending = null;
+    clock.clearTimeout(timer);
+    timer = null;
+    if (target !== current) {
+      for (const audio of recordings) audio.pause();
+      recordings.clear();
+    }
+    for (const room of sections.keys()) {
+      const place = baby(room);
+      place.removeAttribute("id");
+      place.setAttribute("href", "#entry-reference-0");
+      place.setAttribute("display", "none");
+      for (const attr of ["data-turn", "data-roll", "data-held", "data-held-ball", "data-layers",
+                          "data-selected-ball", "data-container", "data-entry-variant"]) {
+        place.removeAttribute(attr);
+      }
+      delete place.dataset.babyAbsent;
+    }
+    const keptStatus = status?.textContent;
+    const place = enter(target);
+    if (status && keptStatus !== undefined) status.textContent = keptStatus;
+    if (empty) {
+      babyRoom = null;
+      place.dataset.babyAbsent = "true";
+      place.setAttribute("display", "none");
+    } else {
+      babyRoom = target;
+      delete place.dataset.babyAbsent;
+      place.removeAttribute("display");
+      try {
+        storage?.setItem(BABYZ_AREA_KEY, target);
+      } catch {
+        // Keep the live room change when storage refuses the write.
+      }
+    }
   });
   controls.hidden = false;
   const grip = doc.getElementById("house-bar-grip");
@@ -891,7 +921,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   // A release in another window can leave Camera blocking Nav or a drag blocking Go To.
   function interrupt() {
     drag?.restore();
-    drag = panDrag = null;
+    drag = null;
     releaseButtons();
     for (const {state} of shortcuts) state(0);
     showLabel(null);
@@ -918,19 +948,20 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       if (event.detail === 0 && !house.hidden && handFree()) choose(entry);
     });
   }
-  // WinMenu::SetAreaByMenuText (0x514e32) chooses the destination by name.
-  // A new choice supersedes any countdown left on the closed house map.
-  for (const button of destinations) {
-    button.addEventListener("click", () => {
-      const room = button.dataset.goTo;
-      if (room === current || !sections.has(room) || panDrag || drag || !handFree()) return;
-      // Restore keyboard focus before the arrival disables the chosen button.
-      roomMenu.hidePopover();
-      pending = null;
-      if (!house.hidden) close();
-      go(room);
-    });
-  }
+  // Direct room choice (used by the Petz Reframed Carrying Case Go To popup, petz-case.mjs)
+  // supersedes any countdown left on the closed house map.
+  doc.addEventListener("babyz-house-go-to", event => {
+    const room = event?.detail?.room;
+    if (typeof room !== "string" || room === current || !sections.has(room) || drag || !handFree()) return;
+    pending = null;
+    if (!house.hidden) close();
+    go(room);
+  });
 }
 
-if (typeof document !== "undefined") bindHouseTravel(document, {getStorage: () => window.localStorage});
+if (typeof document !== "undefined") {
+  const clock = document.getElementById("babyz-house")
+    ? installBabyzSimulationClock(document).clock
+    : window;
+  bindHouseTravel(document, {clock, getStorage: () => window.localStorage});
+}

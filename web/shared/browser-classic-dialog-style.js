@@ -39,10 +39,11 @@ const ICONS=Object.freeze({
 });
 const W='.nd-window';
 const css=image=>`
-${W}{box-sizing:border-box;overflow:hidden;background:${FACE};color:${TEXT};text-align:left;cursor:default}
+${W}{box-sizing:border-box;overflow:hidden;background:${FACE};color:${TEXT};text-align:left;cursor:default;user-select:none;-webkit-user-select:none}
+${W} :is(input,textarea,[contenteditable=true],.nd-selectable,.nd-msg-text){user-select:text;-webkit-user-select:text}
 ${W}.nd-frame3{box-shadow:${WINDOW}}
 ${W}.nd-frame1{border:1px solid ${TEXT}}
-${W} .nd-caption{box-sizing:border-box;height:18px;margin:0;padding:0 2px 0 3px;background:linear-gradient(90deg,#0a246a,#a6caf0);color:#fff;font:${CAPTION_FONT};line-height:18px;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+${W} .nd-caption{box-sizing:border-box;height:18px;margin:0;padding:0 2px 0 3px;background:linear-gradient(90deg,#0a246a,#a6caf0);color:#fff;font:${CAPTION_FONT};line-height:18px;white-space:pre;overflow:hidden;text-overflow:ellipsis;user-select:none;-webkit-user-select:none}
 ${W} .nd-caption.nd-has-close{padding-right:21px}
 ${W} .nd-close,${W} .nd-close:hover:not(:disabled){position:absolute;top:2px;right:2px;width:16px;height:14px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:${FACE} ${image(mark(CLOSE,TEXT))} no-repeat 4px 3px;box-shadow:${RAISED};font-size:0;color:transparent;cursor:default;transition:none;outline:none}
 ${W} .nd-close:active:not(:disabled){box-shadow:${PRESSED};background-position:5px 4px}
@@ -50,7 +51,7 @@ ${W} .nd-close:disabled{opacity:1;background-image:${image(mark(CLOSE,GRAY))}}
 ${W} .nd-close:focus-visible{outline:none}
 ${W} .nd-sunken{box-shadow:${SUNKEN}}
 ${W} .nd-static-sunken{box-shadow:inset 1px 1px ${SHADOW},inset -1px -1px ${HILIGHT}}
-${W} .nd-push,${W} .nd-push:hover:not(:disabled){letter-spacing:inherit;box-sizing:border-box;min-height:0;margin:0;padding:0 1px;border:0;border-radius:0;background:${FACE};color:${TEXT};font:inherit;font-weight:inherit;text-align:center;white-space:pre;overflow:hidden;box-shadow:${RAISED};cursor:default;transition:none;outline:none}
+${W} .nd-push,${W} .nd-push:hover:not(:disabled){letter-spacing:inherit;box-sizing:border-box;min-height:0;margin:0;padding:0 1px;border:0;border-radius:0;background:${FACE};color:${TEXT};font:inherit;font-weight:inherit;text-align:center;white-space:pre;overflow:hidden;box-shadow:${RAISED};cursor:default;transition:none;outline:none;user-select:none;-webkit-user-select:none}
 ${W} .nd-push.nd-default,${W} .nd-push.nd-default:hover:not(:disabled){box-shadow:inset 0 0 0 1px ${TEXT},inset -2px -2px ${TEXT},inset 2px 2px ${HILIGHT},inset -3px -3px ${SHADOW},inset 3px 3px ${FACE}}
 ${W} .nd-push:active:not(:disabled){box-shadow:inset 0 0 0 1px ${TEXT},inset 0 0 0 2px ${SHADOW};padding:2px 0 0 2px}
 ${W} .nd-push:focus-visible{outline:1px dotted ${TEXT};outline-offset:-4px}

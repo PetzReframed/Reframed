@@ -140,4 +140,4 @@ export function bindFireplace(svg, clock = globalThis) {
   }
 }
 
-if (typeof document !== "undefined") bindFireplace(document.getElementById("family-room-fire"));
+if (typeof document !== "undefined") bindFireplace(document.getElementById("family-room-fire"), document.babyzSimClock ?? globalThis);

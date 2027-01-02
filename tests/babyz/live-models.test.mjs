@@ -517,9 +517,10 @@ function sharedPage(t) {
   bindLiveModels(first.doc, clock);
   // Only the first binding should read the source, even after a turn or a change of clothes.
   elements["baby-live"].textContent = "";
-  return {first, elements, step() { timers.splice(0).forEach(step => step()); }, add(prefix) {
-    const next = actor(prefix, {"baby-live": group(), "baby-eyes": first.get("baby-eyes").cloneNode(),
-                                "baby-scripts": first.get("baby-scripts").cloneNode()});
+  return {first, elements, step() { timers.splice(0).forEach(step => step()); }, add(prefix, appearance = "") {
+    const next = actor(prefix, {"baby-live": group(appearance ? {appearance} : {}),
+                                "baby-eyes": group(),
+                                "baby-scripts": group()});
     next.doc.mainDocument = first.doc;
     first.send("babyz-bind-live-playmate", {doc: next.doc, prefix});
     return next;
@@ -580,6 +581,25 @@ test("a hidden playmate pauses its blink while the two visible babies keep going
   assert.deepEqual(last.blinks, ["closed"]);
   assert.deepEqual(first.blinks, ["closed", "opened"]);
   assert.notEqual(next.get("entry-reference-0"), last.get("entry-reference-0"));
+});
+
+test("a playmate with its own appearance populates empty script data and live rebinding resets primary pivots", t => {
+  const {first, elements, add} = sharedPage(t);
+  const guest = add("playmate1-", "alternate");
+  const guestEntry = guest.get("entry-reference-0");
+  assert.ok(guestEntry.dataset.hitBalls);
+  assert.deepEqual(JSON.parse(guest.get("baby-scripts").dataset.scripts),
+                   {pivotBalls: [0, 1], toyLanding: {ball: 1}});
+  assert.equal(guest.get("baby-eyes").dataset.upper, "#554433");
+
+  delete elements["baby-live"].dataset.appearance;
+  first.send("babyz-rebind-live-baby", {});
+  assert.deepEqual(JSON.parse(first.get("baby-scripts").dataset.scripts),
+                   {pivotBalls: [0], toyLanding: {ball: 0}});
+  assert.equal(first.get("baby-eyes").dataset.upper, "#887766");
+
+  first.send("babyz-rebind-live-baby", {empty: true});
+  assert.equal(first.get("entry-reference-0").innerHTML, "");
 });
 
 test("the live frame keeps both eye points when an omitted eye and a zero-size eye leave the hit list", () => {

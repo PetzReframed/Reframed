@@ -570,8 +570,6 @@ function makeDomNode(tagName, doc, attrs = {}) {
       if (selector === '[data-held="true"]') return node.dataset.held === "true";
       if (selector === '[role="menuitem"]') return node.getAttribute("role") === "menuitem";
       if (selector === '[role^="menuitem"]') return String(node.getAttribute("role") ?? "").startsWith("menuitem");
-      const goToMatch = /^#house-goto \[data-go-to="([^"]+)"\]$/.exec(selector);
-      if (goToMatch) return node.dataset.goTo === goToMatch[1];
       const toyKindMatch = /^\[data-toy-kind="([^"]+)"\]$/.exec(selector);
       if (toyKindMatch) return node.dataset.toyKind === toyKindMatch[1];
       return false;
@@ -749,14 +747,10 @@ function createCaseHarness({storage = memoryStorage(), indexedDB = browserDataba
 
   const house = makeDomNode("main", doc, {id: "babyz-house"});
   const toolbar = makeDomNode("header", doc, {id: "house-toolbar"});
-  const gotoMenu = makeDomNode("nav", doc, {id: "house-goto"});
   const travelledRooms = [];
-  for (const room of ["Attic", "Clothes Closet", "Family Room", "Kitchen", "Nursery", "Playroom", "Back Yard"]) {
-    const btn = makeDomNode("button", doc, {"data-go-to": room});
-    btn.textContent = room;
-    btn.addEventListener("click", () => travelledRooms.push(room));
-    gotoMenu.append(btn);
-  }
+  doc.addEventListener("babyz-house-go-to", event => {
+    if (event?.detail?.room) travelledRooms.push(event.detail.room);
+  });
   const scene = makeDomNode("div", doc, {class: "scene", "data-room": "Playroom"});
   const chestSvg = makeDomNode("svg", doc, {id: "babyz-chest", viewBox: "0 0 1024 768"});
   const frog = makeDomNode("g", doc, {
@@ -789,10 +783,8 @@ function createCaseHarness({storage = memoryStorage(), indexedDB = browserDataba
 
   const optionsBlock = makeDomNode("div", doc, {id: "babyz-petz-case-options", hidden: "true"});
   const enabledBox = makeDomNode("input", doc, {id: "babyz-petz-case-enabled", type: "checkbox"});
-  const skinSelect = makeDomNode("select", doc, {id: "babyz-petz-case-skin"});
-  const colorsBtn = makeDomNode("button", doc, {id: "babyz-petz-case-colors"});
   const doorLockedBox = makeDomNode("input", doc, {id: "babyz-petz-door-locked", type: "checkbox"});
-  optionsBlock.append(enabledBox, skinSelect, colorsBtn, doorLockedBox);
+  optionsBlock.append(enabledBox, doorLockedBox);
 
   // Tools > Toy Case dialog.
   const toyCaseDialog = makeDomNode("dialog", doc, {id: "house-toy-case"});
@@ -831,7 +823,7 @@ function createCaseHarness({storage = memoryStorage(), indexedDB = browserDataba
   const bundleScript = makeDomNode("script", doc, {id: "babyz-petz-case"});
   bundleScript.textContent = JSON.stringify(bundlePayload);
 
-  house.append(toolbar, gotoMenu, scene, optionsForm, optionsBlock, toyCaseDialog, bundleScript);
+  house.append(toolbar, scene, optionsForm, optionsBlock, toyCaseDialog, bundleScript);
   doc.body.append(house);
 
   bindToyChest(doc, view);
@@ -915,11 +907,26 @@ test("bindPetzCase hands off stowed toys with Babyz ToyChests, switches sizes, l
       h.doc.dispatchEvent(new CustomEvent("babyz-chest-drop", {detail: dropInFrog}));
       assert.equal(dropInFrog.slot, 1);
 
-      // Enable "Use Petz Reframed Carrying Case" via General Options submit.
+      // Toggling "Use Petz Reframed Carrying Case" in General Options hot-loads live; Cancel rolls back to Frog chest.
       h.optionsForm.dispatchEvent(new Event("babyz-options-open"));
       h.enabledBox.checked = true;
       h.enabledBox.dispatchEvent(new Event("change"));
       assert.equal(h.chestChoice.disabled, true);
+      assert.equal(controller.enabled, true);
+      assert.equal(storage.getItem(BABYZ_PETZ_CASE_ENABLED_KEY), "true");
+      assert.equal(h.chestSvg.babyzToyChest.isSuspended(), true);
+      assert.equal(controller.occupiedCount, 1);
+
+      h.optionsForm.dispatchEvent(new Event("babyz-options-cancel"));
+      assert.equal(controller.enabled, false);
+      assert.equal(storage.getItem(BABYZ_PETZ_CASE_ENABLED_KEY), "false");
+      assert.equal(h.chestSvg.babyzToyChest.isSuspended(), false);
+      assert.equal(h.chestChoice.disabled, false);
+
+      // Re-open General Options, enable the Case live, and submit OK to keep it.
+      h.optionsForm.dispatchEvent(new Event("babyz-options-open"));
+      h.enabledBox.checked = true;
+      h.enabledBox.dispatchEvent(new Event("change"));
       h.optionsForm.dispatchEvent(new Event("submit"));
 
       assert.equal(controller.enabled, true);

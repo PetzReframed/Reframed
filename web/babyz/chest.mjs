@@ -406,13 +406,29 @@ export function bindToyChest(doc, clock = globalThis) {
   }
   if (choice && form) {
     doc.getElementById("house-options-chest").append(choice.closest("p"));
+    let openingChest = "";
     form.addEventListener("babyz-options-open", () => {
       selectionPoint = null;
-      choice.value = chest.dataset.chest;
-      choice.disabled = busy();
+      openingChest = chest?.dataset?.chest ?? choice.value;
+      choice.value = openingChest;
+      choice.disabled = busy() || suspended;
       preview();
     });
-    choice.addEventListener("change", preview);
+    choice.addEventListener("change", () => {
+      preview();
+      switchChest();
+    });
+    form.addEventListener("babyz-options-cancel", () => {
+      selectionPoint = null;
+      const targetChest = openingChest || chest?.dataset?.chest || "";
+      if (!suspended && targetChest && chest?.dataset?.chest !== targetChest) {
+        choice.value = targetChest;
+        switchChest();
+      } else if (chest?.dataset?.chest) {
+        choice.value = chest.dataset.chest;
+      }
+      preview();
+    });
     form.addEventListener("submit", switchChest);
   } else {
     choice?.addEventListener("change", switchChest);
@@ -486,4 +502,4 @@ export function bindToyChest(doc, clock = globalThis) {
   for (const toy of doc.querySelectorAll("[data-chest-slot]")) toy.dispatchEvent(new Event("babyz-chest-sync"));
 }
 
-if (typeof document !== "undefined") bindToyChest(document);
+if (typeof document !== "undefined") bindToyChest(document, document.babyzSimClock ?? globalThis);

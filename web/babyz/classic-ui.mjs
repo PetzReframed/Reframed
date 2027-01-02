@@ -5,7 +5,11 @@
 import {classicFlowDialog} from "../shared/browser-classic-dialog-layout.js";
 import {installClassicDialogStyle} from "../shared/browser-classic-dialog-style.js";
 import {createBrowserGameStatus} from "../shared/browser-game-page.js";
-import {bindClassicMenubar, GUIDE_URL, openExternal} from "./classic-menubar.mjs";
+import {bindClassicMenubar, GUIDE_URL, hideMenu, openExternal, syncHelpMenu, syncOptionsMenu} from "./classic-menubar.mjs";
+import {bindBabyzHelpDialogs} from "./help-dialogs.mjs";
+import {mountBabyzOptionsParity} from "./options-panels.mjs";
+import {bindBabyzPhoneControls} from "./phone-controls.mjs";
+import {ADOPTION_PREFIX, BABYZ_FIRST_START_OFFERED_KEY, GRANDMA_PREFIX, houseBabies} from "./storage.mjs";
 import {babyzHouseArea, bindBabyzWelcome} from "./welcome-page.mjs";
 
 const ROUTINE_KEPT = / is kept in this browser, in the |^All Babyz are visiting Grandma's House\.$/;
@@ -13,16 +17,16 @@ const ALERT_TEXT = /cannot|could not|not available|another tab|failed|choose a|c
 const ALERT_DURATION_MS = 8000;
 
 const CLASSIC_DIALOGS = [
-  {id: "house-options", heading: "#house-options-title", width: 420, primary: "#house-options-form button[type=submit]"},
-  {id: "house-adopt", heading: "#house-adopt-title", width: 340, primary: "#house-adopt button[type=submit]"},
+  {id: "house-options", heading: "#house-options-title", width: 560, primary: "#house-options-form button[type=submit]"},
+  {id: "house-adopt", heading: "#house-adopt-title", width: 650, primary: "#house-adopt button[type=submit]"},
   {id: "babyz-certificate", title: "Adoption Certificate", width: 648, primary: "#adoption-confirm"},
-  {id: "house-babies", heading: "#house-babies-title", width: 380, primary: "#babyz-stock-form button[type=submit]"},
+  {id: "house-rename-dialog", heading: "#house-rename-title", width: 380, primary: "#babyz-stock-form button[type=submit]"},
+  {id: "house-first-start", heading: "#house-first-start-title", width: 400, primary: "#house-first-start-create"},
   {id: "house-playmates-dialog", heading: "#house-playmates-title", width: 360, primary: "#babyz-playmates button[type=submit]"},
-  {id: "house-grandma-dialog", heading: "#house-grandma-title", width: 360},
+  {id: "house-grandma-dialog", heading: "#house-grandma-title", width: 380, primary: "#house-grandma-dialog form[method=dialog] button"},
   {id: "house-code-dialog", heading: "#house-code-title", width: 380, primary: "#babyz-code-form button[type=submit]"},
-  {id: "house-speech", heading: "#house-speech-title", width: 420, nonModal: true},
   {id: "house-help", heading: "#house-help-title", width: 480, resizable: true, primary: "#house-help form[method=dialog] button"},
-  {id: "house-cleanup", heading: "#house-cleanup-title", width: 360, primary: "#house-cleanup form[method=dialog] button:first-child"},
+  {id: "house-cleanup", heading: "#house-cleanup-title", width: 380, primary: "#house-cleanup [data-cleanup-cancel], #house-cleanup form[method=dialog] button:last-child"},
   {id: "house-toy-case", heading: "#house-toy-case-title", width: 420, primary: "#house-toy-case form[method=dialog] button"},
   {id: "house-web", heading: "#house-web-title", width: 340, primary: "#house-web form[method=dialog] button"},
 ];
@@ -37,14 +41,36 @@ function openDialog(dialog, {nonModal = false, onOpen} = {}) {
 }
 
 function bindDialogOpeners(doc, view) {
-  const babiesDialog = doc.getElementById("house-babies");
-  doc.getElementById("house-manage-babies-open")?.addEventListener("click", () => {
-    openDialog(babiesDialog, {onOpen: () => babiesDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
+  const renameDialog = doc.getElementById("house-rename-dialog");
+  const renameOpen = doc.getElementById("house-rename-baby-open");
+  const adoptDialog = doc.getElementById("house-adopt");
+  renameOpen?.addEventListener("click", () => {
+    if (!renameOpen.disabled) {
+      openDialog(renameDialog, {onOpen: () => renameDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
+    }
   });
+
+  const firstStartDialog = doc.getElementById("house-first-start");
+  doc.getElementById("house-first-start-create")?.addEventListener("click", () => {
+    firstStartDialog?.close?.();
+    openDialog(adoptDialog, {onOpen: () => adoptDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
+  });
+
+  const playmatesList = doc.getElementById("babyz-playmates-list");
+  const playmatesSubmit = doc.querySelector?.("#babyz-playmates button[type=submit]");
+  if (playmatesList && playmatesSubmit) {
+    const syncPlaymatesPanel = () => {
+      const hasChoices = Boolean(playmatesList.querySelector("input[type=checkbox]"));
+      playmatesSubmit.disabled = !hasChoices;
+    };
+    syncPlaymatesPanel();
+    if (typeof view?.MutationObserver === "function") {
+      new view.MutationObserver(syncPlaymatesPanel).observe(playmatesList, {childList: true, subtree: true});
+    }
+  }
 
   const playmatesDialog = doc.getElementById("house-playmates-dialog");
   const playmatesOpen = doc.getElementById("house-playmates-open");
-  const playmatesList = doc.getElementById("babyz-playmates-list");
   if (playmatesOpen && playmatesDialog) {
     const syncPlaymates = () => {
       const hasChoices = Boolean(playmatesList?.querySelector("input[type=checkbox]"));
@@ -85,41 +111,39 @@ function bindDialogOpeners(doc, view) {
 
   const adoptOpen = doc.getElementById("house-adopt-open");
   const adoptBar = doc.getElementById("house-adopt-button");
-  if (adoptOpen && adoptBar) {
-    const syncAdopt = () => { adoptOpen.disabled = adoptBar.disabled; };
+  if (adoptBar && adoptOpen) {
+    const syncAdopt = () => {
+      adoptOpen.disabled = adoptBar.disabled;
+    };
     syncAdopt();
     if (typeof view?.MutationObserver === "function") {
       new view.MutationObserver(syncAdopt).observe(adoptBar, {attributes: true, attributeFilter: ["disabled"]});
     }
-  }
-
-  const speechDialog = doc.getElementById("house-speech");
-  doc.getElementById("house-speech-open")?.addEventListener("click", () => {
-    if (!speechDialog) return;
-    openDialog(speechDialog, {
-      nonModal: true,
-      onOpen: () => speechDialog.dispatchEvent(new Event("toggle")),
+    adoptOpen.addEventListener("click", () => {
+      if (!adoptOpen.disabled) {
+        openDialog(adoptDialog, {onOpen: () => adoptDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
+      }
     });
-  });
-  if (speechDialog) {
-    doc.addEventListener("keydown", event => {
-      if (event.key !== "Escape" || !speechDialog.open) return;
-      if (doc.querySelector?.("dialog:modal")) return;
-      event.preventDefault();
-      speechDialog.close?.();
+  } else if (adoptOpen) {
+    adoptOpen.addEventListener("click", () => {
+      if (!adoptOpen.disabled) {
+        openDialog(adoptDialog, {onOpen: () => adoptDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
+      }
     });
   }
 
-  const voiceCommandsOpen = doc.getElementById("house-voice-commands-open");
+  const optionsVoiceOpen = doc.getElementById("babyz-options-voice-commands");
   const voiceOptionsSource = doc.getElementById("babyz-voice-options");
   const voiceLine = doc.getElementById("babyz-voice");
-  if (voiceCommandsOpen && voiceOptionsSource && voiceLine) {
-    const syncVoice = () => { voiceCommandsOpen.hidden = voiceLine.hidden; };
+  if (optionsVoiceOpen && voiceOptionsSource && voiceLine) {
+    const syncVoice = () => {
+      optionsVoiceOpen.hidden = voiceLine.hidden;
+    };
     syncVoice();
     if (typeof view?.MutationObserver === "function") {
       new view.MutationObserver(syncVoice).observe(voiceLine, {attributes: true, attributeFilter: ["hidden"]});
     }
-    voiceCommandsOpen.addEventListener("click", () => voiceOptionsSource.click());
+    optionsVoiceOpen.addEventListener("click", () => voiceOptionsSource.click());
   }
 
   doc.getElementById("house-help-guide")?.addEventListener("click", () => openExternal(view, GUIDE_URL));
@@ -161,7 +185,7 @@ function dressHouseDialogs(doc, view) {
     const dialog = doc.getElementById(spec.id);
     if (!dialog) continue;
     const heading = spec.heading ? dialog.querySelector(spec.heading) : null;
-    const buttons = Array.from(dialog.querySelectorAll("button"));
+    const buttons = Array.from(dialog.querySelectorAll("button:not(.creator-swatch)"));
     const combos = Array.from(dialog.querySelectorAll("select"));
     const edits = Array.from(dialog.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea"));
     classicFlowDialog(dialog, {
@@ -176,16 +200,6 @@ function dressHouseDialogs(doc, view) {
       resizable: spec.resizable === true,
     });
     if (spec.primary) dialog.querySelector(spec.primary)?.classList.add("nd-default");
-  }
-
-  // Keep dynamically added call buttons inside Speak to Baby styled as classic push buttons.
-  const calls = doc.getElementById("babyz-say-calls");
-  if (calls && typeof view.MutationObserver === "function") {
-    const styleCalls = () => {
-      for (const button of calls.querySelectorAll("button")) button.classList.add("nd-push");
-    };
-    styleCalls();
-    new view.MutationObserver(styleCalls).observe(calls, {childList: true});
   }
 }
 
@@ -273,22 +287,116 @@ function bindHouseNotices(doc, view) {
   return notices;
 }
 
-export function bindBabyzClassicUi(doc, {view = doc?.defaultView ?? globalThis, welcome: welcomeOptions = null} = {}) {
+export function bindBabyzClassicUi(doc, {
+  view = doc?.defaultView ?? globalThis,
+  welcome: welcomeOptions = null,
+  options: optionsOverrides = null,
+} = {}) {
   const menubar = bindClassicMenubar(doc, {view});
   if (!menubar) return null;
+  doc.addEventListener("mousedown", event => {
+    if (!(event.detail > 1)) return;
+    let hit = false;
+    for (let cur = event.target; cur; cur = cur.parentElement ?? cur.parentNode ?? null) {
+      if (cur.tagName === "BUTTON" || cur.classList?.contains?.("creator-swatch")) {
+        hit = true;
+        break;
+      }
+    }
+    if (hit) {
+      event.preventDefault?.();
+      view?.getSelection?.()?.removeAllRanges?.();
+    }
+  }, true);
   bindDialogOpeners(doc, view);
   dressHouseDialogs(doc, view);
   const notices = bindHouseNotices(doc, view);
-  const welcome = bindBabyzWelcome(doc, {view, ...welcomeOptions});
-  if (welcome) {
-    const startHost = doc.getElementById("babyz-start-host");
-    if (startHost && doc.documentElement?.dataset?.babyzHouseReady !== "true") {
-      doc.addEventListener("babyz-house-ready", () => { void welcome.open(); }, {once: true});
-    } else {
-      void welcome.open();
+
+  let storage = null;
+  let session = null;
+  try {
+    storage = view?.localStorage ?? null;
+    void storage?.length;
+  } catch {
+    storage = null;
+  }
+  try {
+    session = view?.sessionStorage ?? null;
+  } catch {
+    session = null;
+  }
+
+  const phoneControls = bindBabyzPhoneControls(doc, {view, storage});
+
+  const helpDialogs = bindBabyzHelpDialogs(doc, {
+    view,
+    ...(optionsOverrides?.load ? {load: optionsOverrides.load} : {}),
+    ...(optionsOverrides?.fetch ? {fetch: optionsOverrides.fetch} : {}),
+    openExternal: url => openExternal(view, url),
+  });
+
+  const protocol = doc.location?.protocol ?? "";
+  const canLoadShared = Boolean(
+    optionsOverrides?.load || view?.__REFRAMED_DESKTOP__ === true || protocol === "http:" || protocol === "https:",
+  );
+  const optionsReady = canLoadShared
+    ? mountBabyzOptionsParity(doc, {
+        view,
+        storage,
+        session,
+        closeMenus: () => {
+          for (const entry of menubar.entries) hideMenu(entry.menu);
+        },
+        syncMenubar: () => {
+          syncOptionsMenu(doc, doc.getElementById("house-settings"));
+          syncHelpMenu(doc, doc.getElementById("house-help-menu"));
+        },
+        notice: notices ? (text, role) => notices.show(text, role) : null,
+        ...optionsOverrides,
+      }).catch(() => null)
+    : Promise.resolve(null);
+
+  let offeredFirstStart = false;
+  function maybeOfferFirstBaby() {
+    if (offeredFirstStart) return;
+    const firstStartDialog = doc.getElementById("house-first-start");
+    const storageLine = doc.getElementById("babyz-storage");
+    if (!firstStartDialog || !doc.getElementById("babyz-stock-form") || !storage) return;
+    if (doc?.documentElement?.dataset?.babyzContinuing === "true") return;
+    if (view?.__REFRAMED_DESKTOP_SMOKE__ === true) return;
+    if (doc.querySelector?.("dialog:modal")) return;
+    try {
+      if (session?.getItem?.(BABYZ_FIRST_START_OFFERED_KEY) === "1") return;
+      const first = storageLine?.dataset?.adoptionId ?? "";
+      if (first && (storage.getItem(ADOPTION_PREFIX + first) !== null || storage.getItem(GRANDMA_PREFIX + first) === "1")) {
+        return;
+      }
+      const visiting = new Map(), atHome = houseBabies(storage, first, visiting);
+      if (atHome.size > 0 || visiting.size > 0) return;
+      offeredFirstStart = true;
+      session?.setItem?.(BABYZ_FIRST_START_OFFERED_KEY, "1");
+      openDialog(firstStartDialog);
+    } catch {
+      // Blocked storage or non-interactive contexts simply skip the optional offer.
     }
   }
-  return {entries: menubar.entries, notices, welcome};
+
+  const welcome = bindBabyzWelcome(doc, {view, storage, ...welcomeOptions});
+  const launchStartupFlow = async () => {
+    const opened = welcome ? await welcome.open() : false;
+    if (opened) {
+      doc.getElementById("babyz-welcome-dialog")?.addEventListener("close", () => maybeOfferFirstBaby(), {once: true});
+    } else {
+      maybeOfferFirstBaby();
+    }
+  };
+  const startHost = doc.getElementById("babyz-start-host");
+  if (startHost && doc.documentElement?.dataset?.babyzHouseReady !== "true") {
+    doc.addEventListener("babyz-house-ready", () => { void launchStartupFlow(); }, {once: true});
+  } else {
+    void launchStartupFlow();
+  }
+  return {entries: menubar.entries, notices, welcome, helpDialogs, optionsReady, phoneControls};
 }
 
 if (typeof document !== "undefined" && document.getElementById("babyz-house")) bindBabyzClassicUi(document);

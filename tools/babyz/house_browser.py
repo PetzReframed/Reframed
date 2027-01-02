@@ -116,16 +116,8 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
   background:ButtonFace; border:2px solid ButtonShadow; border-top:0 }
 #babyz-house[data-toolbar-hidden] { --bar-height:0px }
 #babyz-house[data-toolbar-hidden] #house-toolbar { display:none !important }
-#babyz-house:has(#house-car-controls:not([hidden])) { --car-height:2.5rem }
-#babyz-house:not([data-original]):has(#house-car-controls:not([hidden])) { min-width:min(18rem, 100vw) }
-#babyz-house:not([data-original]) .room-viewport { max-width:var(--room-width); margin-inline:auto }
-#babyz-house[data-original] { width:min(calc(var(--native-width) + 4px), 100vw) }
-#babyz-house[data-original] .room-viewport { overflow:auto; overscroll-behavior:contain;
-  max-height:calc(100svh - 2 * var(--bar-height) - var(--car-height, 0px) - 4px) }
-#babyz-house[data-original] .scene { width:var(--native-width) }
+#babyz-house .room-viewport { max-width:var(--room-width); margin-inline:auto }
 #babyz-house .scene[data-toy-hand], #babyz-house .scene[data-toy-hand] * { cursor:var(--toy-hand) !important }
-#babyz-house[data-panning] .room-viewport { cursor:grab; touch-action:none }
-#babyz-house[data-panning] .room-viewport:active { cursor:grabbing }
 #babyz-house > p:has(#babyz-chest-choice) { display:none }
 :where([role=menubar]) button { cursor:pointer; border-radius:8px }
 :where([role=menubar]) button:disabled { opacity:.5; cursor:wait }
@@ -137,21 +129,11 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 #house-toolbar nav { display:flex; align-items:stretch; flex:none; height:100% }
 #house-toolbar nav button { padding:2px 8px; margin:0; height:100%; background:ButtonFace; color:inherit;
   border:0; border-radius:8px; font:inherit; text-align:left; white-space:nowrap; cursor:pointer }
-#house-right-tap { display:none }
-@media (any-pointer:coarse) {
-  #house-toolbar #house-right-tap { display:inline-flex; align-items:center; align-self:center; flex:none; margin-left:4px;
-    padding:0 6px; height:calc(var(--bar-height) - 4px); background:ButtonFace; color:ButtonText; border:0; border-radius:0;
-    font:inherit; white-space:nowrap; cursor:pointer;
-    box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px ButtonFace }
-  #house-toolbar #house-right-tap[aria-pressed=true] { background:#0a246a; color:#fff;
-    box-shadow:inset 1px 1px #404040, inset -1px -1px #fff }
-}
 @media (max-width: 560px) {
-  #house-toolbar { font-size:11px !important }
-  #house-toolbar nav button { padding:2px 4px !important }
-  #house-toolbar > button[data-port-command] { width:20px !important; min-width:20px !important }
-  #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:2px !important }
-  #house-toolbar #house-right-tap { margin-left:2px; padding:0 4px }
+  #house-toolbar { font-size:10px !important }
+  #house-toolbar nav button { padding:2px 2.5px !important }
+  #house-toolbar > button[data-port-command] { width:18px !important; min-width:18px !important; padding:0 !important }
+  #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:1px !important }
 }
 .house-room > p:first-child { display:none }
 .house-menu { box-sizing:border-box; position:fixed; margin:0; padding:2px; min-width:180px;
@@ -162,26 +144,20 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 .house-menu > button { margin:0; padding:2px 8px;
   background:ButtonFace; color:inherit; border:0; border-radius:8px; font:inherit;
   text-align:left; white-space:nowrap; cursor:pointer }
-#house-goto > button, .house-menu:has(> [role=menuitemcheckbox]) > button { position:relative; padding-left:22px }
+.house-menu:has(> [role=menuitemcheckbox]) > button { position:relative; padding-left:22px }
 .house-menu > button[hidden], .house-menu > hr[hidden] { display:none }
 #house-toolbar nav > button:disabled, .house-menu > button:disabled { opacity:.5; cursor:wait }
 #house-toolbar nav > button:focus-visible, .house-menu > button:focus-visible { outline:3px solid #c99257; outline-offset:3px }
-.house-menu > button[aria-current=location]::before,
 .house-menu > button[aria-checked=true]::before { content:"\\2713"; position:absolute; left:7px; top:50%;
   transform:translateY(-50%) }
 .house-menu > hr { align-self:stretch; width:auto; margin:3px 1px }
-#house-viewbar:not([hidden]), #house-car-controls:not([hidden]) { display:flex; align-items:stretch; gap:3px;
-  padding:2px 3px; box-sizing:border-box; background:#d4d0c8; border-bottom:1px solid #808080;
-  font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif }
-#house-viewbar:not([hidden]) { height:var(--bar-height) }
-#house-car-controls:not([hidden]) { height:var(--car-height); border-bottom:0; border-top:1px solid #808080 }
-#house-car-controls span { align-self:center; padding:0 6px; font-weight:700 }
-#house-viewbar button, #house-car-controls button { flex:1; border:0; border-radius:0; padding:0 6px;
-  font:inherit; background:#d4d0c8; color:#000; cursor:pointer;
-  box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #d4d0c8 }
-#house-car-controls button { font-size:1.25rem; touch-action:none; user-select:none; -webkit-touch-callout:none }
-#babyz-house[data-panning] #house-pan, #house-car-controls [aria-pressed=true] { background:#0a246a; color:#fff;
-  box-shadow:inset 1px 1px #404040, inset -1px -1px #fff }
+body[data-babyz-phone=true] { display:flex; flex-direction:column; height:100dvh; overflow:hidden; overscroll-behavior:none }
+body[data-babyz-phone=true][data-babyz-phone-side=true] { flex-direction:row; align-items:stretch }
+#babyz-touch-bar { background:#f0ece1; color:#293d38; border-top:1px solid #c9c3b4 }
+body[data-babyz-phone-side=true] #babyz-touch-bar { border-top:0; border-left:1px solid #c9c3b4 }
+#babyz-touch-bar button { font:600 13px/1.2 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; color:#1f2d2a; background:#fffdf8;
+  border:1px solid #8a8477; border-radius:6px; padding:6px 10px; cursor:pointer }
+#babyz-touch-bar button:disabled { opacity:.45; cursor:default }
 .nd-window .house-check:not([hidden]) { display:flex; align-items:center; gap:5px; margin:4px 0 }
 .nd-window .house-field:not([hidden]) { display:grid; grid-template-columns:76px minmax(0,1fr); gap:6px; align-items:center; margin:5px 0 }
 .nd-window .house-field > span { white-space:nowrap }
@@ -191,36 +167,93 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 .nd-window .house-dialog-footer form { display:contents }
 .nd-window .house-inline-action { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin:4px 0 2px }
 .nd-window .house-button-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
-dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-action, #babyz-stock-rename, #babyz-say) :is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }
+dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-action, #babyz-stock-rename, .classic-tabs, .babyz-creator-name-row, .babyz-creator-code-row) :is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }
+.nd-window input[type=number].nd-edit { height:21px }
 .nd-window fieldset + fieldset { margin-top:8px }
+.house-options-columns { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; align-items:start }
+.house-options-column > fieldset[hidden] { display:none }
+.house-options-column > fieldset:not([hidden]) + fieldset:not([hidden]) { margin-top:8px }
+.house-speed-row { display:grid; grid-template-columns:auto minmax(90px, 1fr) auto; gap:6px; align-items:center; margin:4px 0 }
+.house-speed-row > input[type=range] { width:100%; margin:0 }
+.house-speed-row > span:last-child { min-width:72px; text-align:right; font-variant-numeric:tabular-nums }
+@media (max-width:620px) {
+  .house-options-columns { grid-template-columns:minmax(0, 1fr) }
+}
 .nd-window .house-help-note { margin-top:8px; padding:6px 8px; background:#fff; color:#000;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
 .nd-window .house-help-note p:last-child { margin-bottom:0 }
 .nd-window .house-confirm-body { display:flex; align-items:flex-start; gap:12px; margin:4px 0 8px }
 .nd-window .house-confirm-body p { margin:0; align-self:center }
+.nd-window .house-cleanup-checks { display:flex; flex-direction:column; gap:2px; margin:0 0 8px 44px }
+.nd-window .house-cleanup-checks .house-check { margin:2px 0 }
 .nd-window .house-portrait-box { display:flex; justify-content:center; margin:0 0 8px }
-#house-adopt-portrait:not([hidden]) { display:block; max-width:100%; height:auto; background:#fff;
-  box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8; padding:2px }
-#babyz-stock-choice { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 8px; align-items:center }
-#babyz-stock-portrait { grid-row:1/3; width:min(96px, 28vw); height:auto; background:#fff; padding:2px;
+#house-adopt-portrait:not([hidden]) { display:block; width:220px; max-width:100%; height:auto; background:#f8f4ea; cursor:ew-resize;
+  touch-action:none; box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8; padding:2px }
+#babyz-house :is(button, .house-menu, .creator-swatch, legend, .house-check, .house-field > span, .creator-sub-label, #babyz-touch-bar) {
+  user-select:none; -webkit-user-select:none }
+.classic-tabs { display:flex; flex-wrap:wrap; gap:3px; margin:0 }
+dialog.nd-window[data-classic-flow] .classic-tabs :is(.nd-push, .nd-push:hover:not(:disabled)) {
+  height:23px; min-width:58px; padding:0 8px; margin:0 }
+dialog.nd-window[data-classic-flow] .classic-tabs .nd-push[hidden] { display:none }
+dialog.nd-window[data-classic-flow] .classic-tabs .nd-push[aria-selected=true] {
+  font-weight:700; background:#dfdcd5;
+  box-shadow:inset 1px 1px #404040, inset -1px -1px #fff, inset 2px 2px #808080, inset -2px -2px #d4d0c8 }
+.classic-tab-body:not([hidden]) { margin-top:6px; padding:0 }
+.babyz-creator-studio { display:grid; grid-template-columns:224px minmax(0, 1fr); gap:10px; align-items:start }
+.babyz-creator-preview-col { display:flex; flex-direction:column; gap:6px; min-width:0 }
+.babyz-creator-stage { margin:0 }
+.babyz-creator-turn-bar { display:grid; grid-template-columns:23px minmax(0,1fr) 23px 23px; gap:4px; align-items:center }
+.babyz-creator-turn-bar input[type=range] { width:100%; min-width:0; margin:0 }
+dialog#house-adopt.nd-window[data-classic-flow] .babyz-creator-turn-bar :is(.nd-push, .nd-push:hover:not(:disabled)) {
+  width:23px; min-width:23px; height:21px; padding:0; margin:0; font-size:10px; line-height:21px }
+.babyz-creator-stage-selects .house-field { grid-template-columns:58px minmax(0,1fr); margin:3px 0 }
+.babyz-creator-quick-row { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+dialog#house-adopt.nd-window[data-classic-flow] .babyz-creator-quick-row :is(.nd-push, .nd-push:hover:not(:disabled)) {
+  width:100%; min-width:0; margin:0; padding:0 6px }
+dialog#house-adopt.nd-window[data-classic-flow] :is(.babyz-creator-name-row, .babyz-creator-code-row) :is(.nd-push, .nd-push:hover:not(:disabled)) {
+  height:21px; min-width:66px; padding:0 8px; margin:0 }
+dialog#house-adopt.nd-window[data-classic-flow] [data-milestone-preset]:is(.nd-push, .nd-push:hover:not(:disabled)) {
+  min-width:0; padding:0 8px; margin:0 }
+.babyz-creator-controls-col { min-width:0 }
+.babyz-creator-tabbar-wrap { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.babyz-creator-controls-col .classic-tab-body:not([hidden]) { max-height:min(384px, 56dvh); overflow-y:auto; padding:0 4px 2px 0 }
+.babyz-creator-name-row, .babyz-creator-code-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:center; margin:4px 0 }
+.babyz-creator-name-row .house-field, .babyz-creator-code-row .house-field { margin:0 }
+.creator-slider-row { display:grid; grid-template-columns:78px minmax(80px,1fr) 40px; gap:6px; align-items:center; margin:4px 0 }
+.creator-slider-row input[type=range] { width:100%; min-width:0; margin:0 }
+.creator-slider-row > span:last-child { text-align:right; font-variant-numeric:tabular-nums }
+.creator-sub-label { margin:6px 0 3px; font-weight:700; color:#000 }
+.creator-swatch-grid { display:flex; flex-wrap:wrap; gap:4px; padding:1px; margin:3px 0 5px }
+.creator-swatch { box-sizing:border-box; width:22px; height:20px; padding:0; border:0; border-radius:0;
+  background:var(--swatch-color, #d4d0c8); cursor:default; outline:none;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
-#babyz-stock-choice .house-field, #babyz-stock-switch { grid-column:2; margin:0 }
-#babyz-stock-choice .house-field { grid-template-columns:auto minmax(0,1fr) }
-#babyz-stock-switch { justify-self:end; margin:0 }
-#babyz-stock-rename:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; margin-top:6px }
-#babyz-stock-rename .house-field { grid-template-columns:auto minmax(0,1fr); margin:0 }
-#babyz-stock-editing:not(:empty), #babyz-code-info:not(:empty) { display:block; margin:0 0 6px; color:#404040 }
+.creator-swatch[data-swatch-auto=true] { width:auto; min-width:40px; padding:0 7px; font:inherit; color:#000; background:#d4d0c8;
+  box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #d4d0c8 }
+.creator-swatch:not([data-swatch-auto=true])[aria-pressed=true] {
+  box-shadow:0 0 0 1px #000, inset 0 0 0 1px #fff, inset 0 0 0 2px #000 }
+.creator-swatch[data-swatch-auto=true][aria-pressed=true] {
+  font-weight:700; background:#dfdcd5;
+  box-shadow:inset 1px 1px #404040, inset -1px -1px #fff, inset 2px 2px #808080, inset -2px -2px #d4d0c8 }
+.creator-swatch:focus-visible { outline:1px dotted #000; outline-offset:1px }
+.creator-palette-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; margin-top:6px }
+.creator-palette-grid label { display:grid; grid-template-columns:auto minmax(0,1fr) 16px; gap:4px; align-items:center }
+.creator-palette-grid input { width:100%; min-width:0 }
+.creator-palette-grid i { display:block; width:16px; height:16px; box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
+#house-adopt-error:not(:empty) { display:block; margin-top:6px; color:#8b0000; font-weight:700 }
+@media (max-width:640px) {
+  .babyz-creator-studio { grid-template-columns:minmax(0,1fr) }
+  .babyz-creator-controls-col .classic-tab-body:not([hidden]) { max-height:42dvh }
+}
+#babyz-stock-choice { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 8px; align-items:center; margin-bottom:6px }
+#babyz-stock-portrait:not([hidden]) { width:min(96px, 28vw); height:auto; background:#fff; padding:2px;
+  box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
+#babyz-stock-choice .house-field { grid-template-columns:46px minmax(0,1fr); margin:0 }
+#babyz-stock-editing:not(:empty), #babyz-code-info:not(:empty) { display:block; margin:4px 0 6px; color:#404040 }
 #house-options-camera label:not([hidden]) { display:flex; align-items:center; gap:5px; margin:5px 0 }
 #house-options-chest p { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0 }
 #house-options-chest img { max-width:45%; height:auto; background:#fff; padding:2px;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
 #babyz-playmates-list label { display:flex; align-items:center; gap:6px; margin:4px 0 }
-#house-speech p { margin:0 0 6px }
-#house-speech #babyz-say:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:0 0 8px }
-#house-speech #babyz-say-word { flex:1 1 180px; min-width:0 }
-#babyz-say-calls:not([hidden]) { display:flex; flex-wrap:wrap; gap:5px; flex-basis:100% }
-#babyz-say-progress:not(:empty), #babyz-lesson:not(:empty), #babyz-voice-heard:not(:empty) {
-  display:block; flex-basis:100%; white-space:pre-line; overflow-wrap:anywhere }
 #babyz-progress details { margin:0 0 6px; padding:4px 6px; background:#fff;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
 #babyz-progress summary { cursor:pointer; font-weight:700; padding:2px 0; overflow-wrap:anywhere }
@@ -256,15 +289,10 @@ html[data-reframed-desktop=true] body {
 html[data-reframed-desktop=true] #babyz-house {
   --room-width:min(100vw, calc((100dvh - var(--bar-height) - var(--car-height, 0px)) * var(--room-w, 1024) / var(--room-h, 768))) !important;
   width:min(var(--room-width), 100vw); border:0 }
-html[data-reframed-desktop=true] #babyz-house[data-original] {
-  width:min(var(--native-width), 100vw) }
-html[data-reframed-desktop=true] #babyz-house[data-original] .room-viewport {
-  max-height:calc(100dvh - 2 * var(--bar-height) - var(--car-height, 0px)) }
 @media (max-width:540px) {
   #house-toolbar nav button { padding:2px 3px !important; font-size:11px !important; letter-spacing:-.02em }
   #house-toolbar > button[data-port-command] { width:20px; min-width:20px }
   #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:2px }
-  #house-toolbar #house-right-tap { margin-left:2px; padding:0 4px; font-size:11px }
   .nd-window .house-field { grid-template-columns:minmax(0,1fr); gap:3px }
 }
 @media (max-width:440px) {
@@ -272,7 +300,6 @@ html[data-reframed-desktop=true] #babyz-house[data-original] .room-viewport {
   #house-toolbar nav button { padding:2px 2px !important; font-size:10px !important; letter-spacing:-.03em }
   #house-toolbar > button[data-port-command] { width:18px; min-width:18px }
   #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:1px }
-  #house-toolbar #house-right-tap { margin-left:2px; padding:0 3px; font-size:10px }
 }
 """
 VOICE_LINE = ('<div id="babyz-say" hidden><span>Say to <span id="babyz-say-one">the baby</span></span>'
@@ -289,7 +316,7 @@ VOICE_LINE = ('<div id="babyz-say" hidden><span>Say to <span id="babyz-say-one">
               '<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
               '<button type="button" id="babyz-voice-options">Voice Commands...</button> '
               '<output id="babyz-voice-heard" aria-live="polite"></output></p>')
-INSTRUCTIONS = ("Choose a room from Go To or press House Navigation on the corner bar and pick a room in the house. "
+INSTRUCTIONS = ("Press House Navigation on the corner bar and pick a room in the house. "
                 "The baby comes along. Drag the bar by its end to move it to another corner.")
 
 
@@ -397,7 +424,7 @@ def banner_tips(library: PeFile) -> list[dict]:
                  34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 46}
     requires = {6: "house-adopt-button", 9: "babyz-mic-button", 11: "babyz-mic-button"}
     for row in (12, 13, 14, 17, 18, 23, 26, 32, 42):
-        requires[row] = "babyz-say-word"
+        requires[row] = "babyz-mic-button"
     for row in (19, 21, 38, 41):
         requires[row] = "house-camera-button"
     tips = []
@@ -729,6 +756,14 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     room_import = ("<p>To bring toys from the original game, choose File → Restore... and select a room file like "
                    "Host Attic's AlpoInfo.lkv in Resource/Keys. You can check the count before placing the toys.</p>"
                    if stock_house else "")
+    first_start_panel = ("""
+<dialog id="house-first-start" class="house-panel" aria-labelledby="house-first-start-title" aria-describedby="house-first-start-prompt">
+<h2 id="house-first-start-title">Welcome Home</h2>
+<div class="house-confirm-body"><span class="nd-msg-icon nd-icon1" aria-hidden="true"></span>
+<p id="house-first-start-prompt">Your house is ready to explore. No baby is required to play — would you like to create your first baby now?</p></div>
+<footer class="house-dialog-footer"><button type="button" id="house-first-start-create">Create a Baby...</button>
+<form method="dialog"><button id="house-first-start-explore">Explore House First</button></form></footer>
+</dialog>""" if stock_house else "")
     welcome_icon = image_source((SITE_ICONS / "icon-192.png").read_bytes())
     help_panels = f"""<dialog id="house-help" class="house-panel" aria-labelledby="house-help-title">
 <h2 id="house-help-title">Playing in the <span id="house-help-room"></span></h2>
@@ -737,11 +772,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
 <p>Drag the baby to pick them up. To tickle, press an empty spot in the room and stroke the baby.
 Hold a toy near the baby to offer it.</p>
 <p>{INSTRUCTIONS} A baby resting in the crib stays in the Nursery.</p>
-<p>On a small screen, choose Options → Original Room Size to see more detail. Choose Move View and drag to look
-around. Choose Play to handle toys or Fit Room to see the whole room.</p>
-<p>On a touch screen, choose Right tap before touching a baby to lift it during standing practice or without
-taking off clothes. Use Right tap on a picture frame to choose a photo or on the Record Player to replay a finished song.
-To take a photo while holding a baby or toy, tap the camera with a second finger.</p>
+<p>On a touch screen, use the touch bar's Lift / right-click button (or hold a finger still for half a second) to lift a baby during standing practice or without taking off clothes, choose a photo for a picture frame, or replay a finished song on the Record Player. Pinch or use the Zoom controls to magnify the room, and tap the camera with a second finger to take a photo while holding a baby or toy.</p>
 <p>Use File → Back Up... to keep a copy of your family and rooms. Choose File → Restore... to bring them back.</p>
 {room_import}
 <form method="dialog" class="house-dialog-footer"><button autofocus>Close</button></form></dialog>
@@ -749,13 +780,17 @@ To take a photo while holding a baby or toy, tap the camera with a second finger
 <h2 id="babyz-welcome-title">Welcome to Babyz Reframed</h2>
 <img id="babyz-welcome-logo" src="{welcome_icon}" alt="">
 <button id="babyz-welcome-play" type="button">Play</button>
-</dialog>
+</dialog>{first_start_panel}
 <dialog id="house-cleanup" class="house-panel" aria-labelledby="house-cleanup-title" aria-describedby="house-cleanup-prompt">
 <h2 id="house-cleanup-title">Clean Up Toyz</h2>
 <div class="house-confirm-body"><span class="nd-msg-icon nd-icon2" aria-hidden="true"></span>
-<p id="house-cleanup-prompt">Put away all the loose toys in the <strong id="house-cleanup-room"></strong>?
-You can get toys back from the supply closets.</p></div>
-<form method="dialog" class="house-dialog-footer"><button autofocus>Cancel</button> <button type="button" id="house-cleanup-confirm">Clean Up</button></form>
+<p id="house-cleanup-prompt">Clean up the <strong id="house-cleanup-room"></strong>?
+Loose toys and clothing will be put away.</p></div>
+<div class="house-cleanup-checks">
+<label class="house-check"><input type="checkbox" id="house-cleanup-keep-walls"><span>Keep Items Hung On Walls</span></label>
+<label class="house-check"><input type="checkbox" id="house-cleanup-keep-ledges"><span>Keep Items On Ledges</span></label>
+</div>
+<form method="dialog" class="house-dialog-footer"><button type="button" id="house-cleanup-confirm">Clean Up</button> <button data-cleanup-cancel autofocus>Cancel</button></form>
 </dialog>
 <dialog id="house-web" class="house-panel" aria-labelledby="house-web-title">
 <h2 id="house-web-title">Babyz on the Web</h2>
@@ -766,73 +801,60 @@ You can get toys back from the supply closets.</p></div>
 <p><a href="https://discord.com/invite/6YS8SAqZsV" target="_blank" rel="noreferrer">Discord</a></p>
 <form method="dialog" class="house-dialog-footer"><button autofocus>Close</button></form></dialog>"""
     babies = '<button type="button" popovertarget="house-babies-menu">Babyz</button>' if stock_house else ""
-    code_item = ('<button type="button" id="house-code-open" role="menuitem" aria-haspopup="dialog" '
-                 'aria-controls="house-code-dialog">Adopt with a Code...</button>' if outfits else "")
-    babies_menu = (f"""<div popover id="house-babies-menu" class="house-menu" role="menu" aria-label="Babyz">
-<button type="button" id="house-manage-babies-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-babies">Manage Babyz...</button>
-<button type="button" id="house-adopt-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-adopt" disabled>Adoption Center...</button>
+    babies_menu = ("""<div popover id="house-babies-menu" class="house-menu" role="menu" aria-label="Babyz">
+<hr id="house-babies-quick-sep" class="house-menu-sep" hidden>
+<button type="button" id="house-adopt-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-adopt" disabled>Create a Baby...</button>
 <button type="button" id="house-playmates-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-playmates-dialog" disabled>Play Together...</button>
 <button type="button" id="house-grandma-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-grandma-dialog">Grandma's House...</button>
-{code_item}
-<hr class="house-menu-sep">
-<button type="button" id="house-import-baby-open" role="menuitem" disabled>Import Baby...</button>
+<button type="button" id="house-rename-baby-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-rename-dialog" disabled>Rename Baby...</button>
 </div>""" if stock_house else "")
-    speak = '<button type="button" popovertarget="house-speech-menu">Voice Rec</button>' if voice else ""
-    speech_menu = ("""<div popover id="house-speech-menu" class="house-menu" role="menu" aria-label="Voice Rec">
-<button type="button" id="house-speech-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-speech">Speak to Baby...</button>
-<button type="button" id="house-voice-commands-open" role="menuitem" hidden>Voice Commands...</button>
-</div>""" if voice else "")
-    speech = (f'<dialog id="house-speech" class="house-panel" aria-labelledby="house-speech-title">'
-              f'<h2 id="house-speech-title">Speak to Baby</h2>{VOICE_LINE}'
-              '<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>'
-              if voice else "")
-    tools = '<button type="button" popovertarget="house-tools-menu">Tools</button>' if petz_case else ""
-    tools_menu = ("""<div popover id="house-tools-menu" class="house-menu" role="menu" aria-label="Tools">
-<button type="button" id="house-toy-case-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-toy-case">Toy Case...</button>
-</div>""" if petz_case else "")
+    voice_state = VOICE_LINE if voice else ""
+    tools_rows = []
+    if petz_case:
+        tools_rows.append('<button type="button" id="house-toy-case-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-toy-case">Toy Case...</button>')
+    tools = '<button type="button" popovertarget="house-tools-menu">Tools</button>' if tools_rows else ""
+    tools_menu = (f'<div popover id="house-tools-menu" class="house-menu" role="menu" aria-label="Tools">\n'
+                  + "\n".join(tools_rows) + "\n</div>" if tools_rows else "")
     if hosted and stock_house:
         pose_view = hosted_stock_pose_view(pose_view)
-    destinations = "".join(f'<button type="button" role="menuitem" data-go-to="{part.room}">{part.room}</button>' for part in order)
-    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-w:{width}; --room-h:{height}; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
+    main = f"""<main id="babyz-house" style="--room-w:{width}; --room-h:{height}; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
 <header id="house-toolbar"><nav aria-label="Game">
 <button type="button" popovertarget="house-files">File</button>
 <button type="button" popovertarget="house-settings">Options</button>
-<button type="button" popovertarget="house-goto">Go To</button>
-{babies}{speak}{tools}
+{babies}{tools}<button type="button" popovertarget="house-scene-menu">Scene</button>
 <button type="button" popovertarget="house-web-menu">Web</button>
 <button type="button" popovertarget="house-help-menu">Help</button>
 </nav><h1 id="house-room" class="house-sr-only">{FIRST_ROOM}</h1>
-<button type="button" id="house-right-tap" aria-pressed="false" title="Lift a baby, change a picture or replay a record on the next tap">Right tap</button>
 </header>
-<div id="house-viewbar" hidden>
-<button type="button" id="house-pan">Move View</button><button type="button" id="house-fit">Fit Room</button></div>
 <div popover id="house-settings" class="house-menu" role="menu" aria-label="Options">
 <button type="button" id="house-options-button" role="menuitem" aria-haspopup="dialog" aria-controls="house-options">General Options...</button>
-<button type="button" id="house-original" role="menuitemcheckbox" aria-checked="false">Original Room Size</button>
+<button type="button" id="babyz-sound-options" role="menuitem">Sound Options...</button>
+<button type="button" id="babyz-options-voice-commands" role="menuitem" hidden>Voice Commands...</button>
+<button type="button" id="babyz-behavior-options" role="menuitem">Behavior Options...</button>
+<button type="button" id="babyz-keybind-options" role="menuitem">Keybind Options...</button>
+<button type="button" id="babyz-online-options" role="menuitem" hidden>Online Options...</button>
+<hr class="house-menu-sep">
+<button type="button" id="babyz-debug-options" role="menuitem">Debug Options...</button>
 <hr class="house-menu-sep">
 <button type="button" id="house-cleanup-button" role="menuitem" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz...</button>
 </div>
-<nav popover id="house-goto" class="house-menu" role="menu" aria-label="Go To">{destinations}</nav>
-{babies_menu}{speech_menu}{tools_menu}
+{babies_menu}{tools_menu}<div popover id="house-scene-menu" class="house-menu" role="menu" aria-label="Scene"></div>
 <div popover id="house-web-menu" class="house-menu" role="menu" aria-label="Web"></div>
 <div popover id="house-help-menu" class="house-menu" role="menu" aria-label="Help">
 <button type="button" id="house-help-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-help">Babyz Help...</button>
+<button type="button" id="house-report-bug" role="menuitem" hidden>Report a Bug...</button>
+<hr class="house-menu-sep">
 <button type="button" id="house-welcome-open" role="menuitem" aria-haspopup="dialog" aria-controls="babyz-welcome-dialog" hidden>Welcome...</button>
 <hr class="house-menu-sep">
+<button type="button" id="house-about-open" role="menuitem">About...</button>
+<button type="button" id="house-licence-open" role="menuitem" hidden>Licence...</button>
 <button type="button" id="house-help-guide" role="menuitem">Babyz Guide</button>
 </div>
-{speech}{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
+{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
 {rooms_html}
-<div id="house-car-controls" role="group" aria-label="Red Toy Car" hidden>
-<span>Toy Car</span>
-<button type="button" data-car-key="ArrowLeft" aria-label="Turn left" aria-pressed="false">←</button>
-<button type="button" data-car-key="ArrowUp" aria-label="Drive forward" aria-pressed="false">↑</button>
-<button type="button" data-car-key="ArrowDown" aria-label="Reverse" aria-pressed="false">↓</button>
-<button type="button" data-car-key="ArrowRight" aria-label="Turn right" aria-pressed="false">→</button>
-</div>
 {named}<output id="house-cleanup-status" class="house-sr-only" aria-live="polite"></output>
 {storage}{book_artwork(game_dir)}{photo_palette(colors)}
-{help_panels}<div id="house-internal-state" hidden aria-hidden="true">{care}<output id="baby-touch" aria-live="polite"></output></div>
+{help_panels}<div id="house-internal-state" hidden aria-hidden="true">{care}{voice_state}<output id="baby-touch" aria-live="polite"></output></div>
 {frame_model}{chest}{petz_case}{controls}{pose_view}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
     data += movable_dolls(game_dir, colors, {name for part in order for name in part.dolls})
@@ -847,18 +869,18 @@ You can get toys back from the supply closets.</p></div>
 <script>
 {play_foley("Babyz")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
-document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
-document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
+document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot, "pets"));
+document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail, undefined, "pets"));
 const houseSounds = JSON.parse(document.getElementById("house-audio").textContent);
-document.addEventListener("babyz-house-bar-press", () => playFoley(houseSounds.bar, "press", 0));
-document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));
-document.addEventListener("babyz-camera-shutter", () => playFoley(houseSounds.camera, "shutter", 0));
+document.addEventListener("babyz-house-bar-press", () => playFoley(houseSounds.bar, "press", 0, "interface"));
+document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0, "interface"));
+document.addEventListener("babyz-camera-shutter", () => playFoley(houseSounds.camera, "shutter", 0, "interface"));
 document.addEventListener("babyz-chest-sound", event =>
   playFoley(houseSounds.chest?.[event.detail.name] ?? {{}}, event.detail.sound, event.detail.index));
 document.addEventListener("babyz-petz-case-sound", event =>
   playFoley(houseSounds.petzCase?.[event.detail.bank] ?? {{}}, event.detail.sound, event.detail.index));
 document.addEventListener("babyz-crib-intercom", event =>
-  playFoley(houseSounds.intercom, event.detail.sound, event.detail.index));
+  playFoley(houseSounds.intercom, event.detail.sound, event.detail.index, "pets"));
 document.addEventListener("babyz-petting-sound", event =>
   playFoley(houseSounds.petting, "stroke", event.detail.index));
 {lines}

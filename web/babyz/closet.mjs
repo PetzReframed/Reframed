@@ -14,6 +14,18 @@ export function inside([left, top, right, bottom], [x, y]) {
   return x >= left && x < right && y >= top && y < bottom;
 }
 
+export function onSceneLedge(scene, rect) {
+  if (!scene || !rect) return false;
+  const [left, , right, bottom] = rect;
+  const raw = scene.querySelector?.("[data-room-floors]")?.dataset?.roomLedges ?? "";
+  if (!raw) return false;
+  return raw.split(";").filter(Boolean).some(entry => {
+    const [l, y, r, low] = entry.split(",").map(Number);
+    return right > l && left < r &&
+      (bottom === low || bottom === Math.max(low, y + 4) || (bottom >= y - 2 && bottom <= low + 4));
+  });
+}
+
 // check_run_clicks_on_rect sets the slot's count to 14 (VA 0x661154), and RunAlways lowers it once an update.
 export const TAKEN_UPDATES = 14;
 // Sprite_Tri_State_Button::RunClicks fires a held button again every eighth update (VA 0x677402).
@@ -227,13 +239,15 @@ function registerSceneWheel(scene, closet) {
   list.push(closet);
 }
 
-// Bind a Petz-style closet search strip (and optional clothing category selector) in `scene`.
+// Bind a cabinet-mounted closet search toggle button and collapsible filter popover in `scene`.
 export function bindClosetSearch(doc, bar) {
   if (!bar) return null;
   if (searchBars.has(bar)) return searchBars.get(bar);
   const scene = bar.closest(".scene");
   const targetIds = (bar.dataset.closetSearch ?? "").split(",").filter(Boolean);
   const doorId = bar.dataset.closetDoor ?? "";
+  const toggleButton = bar.querySelector("[data-closet-search-toggle]");
+  const panel = bar.querySelector("[data-closet-search-panel]") ?? bar.querySelector(".closet-search-bar");
   const input = bar.querySelector("input");
   const clearButton = bar.querySelector("[data-closet-search-clear]");
   const select = bar.querySelector("select");
@@ -241,15 +255,40 @@ export function bindClosetSearch(doc, bar) {
     ? Array.from(scene?.querySelectorAll?.("[data-closet-search-empty]") ?? [])
       .find(node => node.dataset.closetSearchEmpty === bar.id) ?? null
     : null;
+  let expanded = Boolean(panel && !panel.hidden);
+  let pressedWhileOpen = null;
+  let pressedDirect = null;
 
+  function directHitOn(node, event) {
+    if (!node || !Number.isFinite(event?.clientX) || !Number.isFinite(event?.clientY)) return true;
+    const box = node.getBoundingClientRect?.();
+    if (!box || (!box.width && !box.height)) return true;
+    return event.clientX >= box.left - 1 && event.clientX <= box.right + 1 &&
+           event.clientY >= box.top - 1 && event.clientY <= box.bottom + 1;
+  }
+
+  function isFiltering() {
+    return ((input?.value ?? "").trim() !== "") || ((select?.value ?? "") !== "");
+  }
+  function setExpanded(next) {
+    expanded = Boolean(next);
+    if (panel && toggleButton) panel.hidden = !expanded;
+    toggleButton?.setAttribute?.("aria-expanded", String(expanded));
+    if (bar.dataset) {
+      if (expanded) bar.dataset.searchOpen = "true";
+      else delete bar.dataset.searchOpen;
+    }
+  }
   function resolvedTargets() {
     return targetIds.map(id => closets.get(id)).filter(Boolean);
   }
   function syncEmpty() {
+    const active = isFiltering();
+    if (bar.dataset) {
+      if (active) bar.dataset.filtering = "true";
+      else delete bar.dataset.filtering;
+    }
     if (!emptyHint) return;
-    const needle = (input?.value ?? "").trim();
-    const category = select?.value ?? "";
-    const active = needle !== "" || category !== "";
     const targets = resolvedTargets();
     const total = targets.reduce((sum, target) => sum + (target.filterCount?.() ?? 0), 0);
     emptyHint.hidden = !(active && total === 0 && targets.some(target => target.isOpen()));
@@ -258,6 +297,7 @@ export function bindClosetSearch(doc, bar) {
     const needle = (input?.value ?? "").trim().toLowerCase();
     const category = select?.value ?? "";
     const active = needle !== "" || category !== "";
+    if (active && !expanded) setExpanded(true);
     for (const target of resolvedTargets()) {
       if (!active) {
         target.setFilter(null);
@@ -269,11 +309,13 @@ export function bindClosetSearch(doc, bar) {
     }
     syncEmpty();
   }
-  function clear(blur = false) {
+  function clear(blur = false, collapse = false) {
     const changed = Boolean((input && input.value !== "") || (select && select.value !== ""));
     if (input) input.value = "";
     if (select) select.value = "";
     if (changed || (emptyHint && !emptyHint.hidden)) apply();
+    else syncEmpty();
+    if (collapse && toggleButton) setExpanded(false);
     if (blur) {
       if (input && doc.activeElement === input) input.blur?.();
       if (select && doc.activeElement === select) select.blur?.();
@@ -281,18 +323,73 @@ export function bindClosetSearch(doc, bar) {
   }
   function syncDoor(open) {
     bar.hidden = !open;
-    if (!open) clear(false);
+    if (!open) clear(false, true);
   }
 
-  // Keep pointer and keyboard events on the search strip out of the room's own handlers.
-  for (const type of ["pointerdown", "pointermove", "wheel"]) {
-    bar.addEventListener(type, event => event.stopPropagation());
+  // Keep pointer and keyboard events on the open search panel and direct toggle hits out of the room's own handlers,
+  // while letting Chromium mobile touch-adjustment redirects from neighboring closet buttons or slots pass through.
+  bar.addEventListener("pointerdown", event => {
+    if (panel && !panel.hidden && panel.contains?.(event.target)) {
+      event.stopPropagation();
+      return;
+    }
+    if (toggleButton && (event.target === toggleButton || toggleButton.contains?.(event.target))) {
+      if (!directHitOn(toggleButton, event)) {
+        pressedDirect = false;
+        pressedWhileOpen = null;
+        return;
+      }
+      pressedDirect = true;
+      pressedWhileOpen = expanded;
+      event.stopPropagation();
+    }
+  });
+  for (const type of ["pointermove", "wheel"]) {
+    bar.addEventListener(type, event => {
+      if (panel && !panel.hidden && panel.contains?.(event.target)) event.stopPropagation();
+    });
   }
+  toggleButton?.addEventListener("pointercancel", () => {
+    pressedDirect = null;
+    pressedWhileOpen = null;
+  });
+  function activateToggle(wasOpen) {
+    if (wasOpen) {
+      clear(true, true);
+      return;
+    }
+    setExpanded(true);
+    input?.focus?.({preventScroll: true});
+  }
+  toggleButton?.addEventListener("click", event => {
+    if (pressedDirect === false) {
+      pressedDirect = null;
+      pressedWhileOpen = null;
+      return;
+    }
+    const wasOpen = event?.detail === 0 ? expanded : (pressedWhileOpen ?? expanded);
+    pressedDirect = null;
+    pressedWhileOpen = null;
+    activateToggle(wasOpen);
+  });
+  toggleButton?.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault?.();
+      event.stopPropagation();
+      activateToggle(expanded);
+    }
+  });
+  bar.addEventListener("focusout", event => {
+    if (!toggleButton || !expanded || isFiltering()) return;
+    const next = event?.relatedTarget;
+    if (next && bar.contains?.(next)) return;
+    setExpanded(false);
+  });
   bar.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       event.preventDefault?.();
       event.stopPropagation();
-      clear(true);
+      clear(true, true);
       return;
     }
     event.stopPropagation();
@@ -300,12 +397,23 @@ export function bindClosetSearch(doc, bar) {
   input?.addEventListener("input", apply);
   select?.addEventListener("change", apply);
   clearButton?.addEventListener("click", () => {
-    if (input) input.value = "";
-    apply();
-    input?.blur?.();
+    if (input && input.value !== "") {
+      input.value = "";
+      apply();
+      if (isFiltering()) input.focus?.({preventScroll: true});
+      else {
+        input.blur?.();
+        setExpanded(false);
+      }
+      return;
+    }
+    clear(true, true);
   });
 
-  const controller = {bar, targetIds, doorId, apply, clear, syncDoor, syncEmpty};
+  const controller = {bar, targetIds, doorId, apply, clear: (blur = false) => clear(blur, true), syncDoor, syncEmpty,
+    open() { setExpanded(true); input?.focus?.({preventScroll: true}); },
+    close() { clear(true, true); },
+    get expanded() { return expanded; }};
   searchBars.set(bar, controller);
   return controller;
 }
@@ -752,7 +860,7 @@ export function bindDoorCloset(doc, svg, clock = globalThis) {
   return closet;
 }
 
-export function bindRoomClosets(doc, clock = globalThis) {
+export function bindRoomClosets(doc, clock = doc?.babyzSimClock ?? globalThis) {
   for (const svg of doc.querySelectorAll(".closet-contents[data-room-closet]")) bindRoomCloset(doc, svg, clock);
   for (const svg of doc.querySelectorAll(".closet-contents[data-door-closet]")) bindDoorCloset(doc, svg, clock);
 }

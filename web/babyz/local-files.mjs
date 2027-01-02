@@ -103,7 +103,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
   const hasTextures = Boolean(textures && indexedDB);
   const textureStore = hasTextures ? babyzTextureStore({indexedDB, load}) : null;
   const hasSkins = Boolean(skins && indexedDB);
-  const skinStore = hasSkins ? babyzCaseSkinStore({indexedDB, load}) : null;
+  const skinStore = hasSkins ? babyzCaseSkinStore({indexedDB, storage, load}) : null;
   const hasSplash = Boolean((skins || textures || house) && indexedDB);
   const splashStore = hasSplash ? (textureStore ?? babyzTextureStore({indexedDB, load})) : null;
   let openColorPicker = null, panelI18n = null, loadingMod = null;
@@ -1293,13 +1293,8 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           return entry.name + " was removed from Loading Screen.";
         }
         if (entry.skin) {
-          const store = await skinStore.open({create: false});
-          try {
-            if (!store) throw new BabyzFileError("missing", "That Case skin was already removed.");
-            await store.remove(entry.skin.key, entry.skin.id);
-          } finally {
-            store?.close();
-          }
+          const removed = await skinStore.removeSkin(entry.skin.key, entry.skin.id);
+          if (!removed) throw new BabyzFileError("missing", "That Case skin was already removed.");
           if (readSelectedCaseSkin(storage).toLowerCase() === "custom:" + entry.name.toLowerCase()) {
             writeSelectedCaseSkin(storage, "Default");
           }

@@ -287,4 +287,4 @@ export function bindDrawOrder(doc, clock = globalThis) {
   clock.setInterval(update, 30);
 }
 
-if (typeof document !== "undefined") bindDrawOrder(document);
+if (typeof document !== "undefined") bindDrawOrder(document, document.babyzSimClock ?? globalThis);

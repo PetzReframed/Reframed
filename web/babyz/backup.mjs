@@ -844,13 +844,16 @@ export async function restoreBabyzBackup({file, storage, photos = null, textures
       store.restoreEntries(undo);
     };
   }
-  let localStore = null, addedTextures = 0, addedPalettes = 0, addedSkins = 0, addedSplashes = 0;
-  const storeEntries = [...textureEntries, ...paletteEntries, ...skinEntries, ...splashEntries];
+  let localStore = null, skinStore = null, addedTextures = 0, addedPalettes = 0, addedSkins = 0, addedSplashes = 0;
+  const babyzStoreEntries = [...textureEntries, ...paletteEntries, ...splashEntries];
   try {
-    if (storeEntries.length) {
-      const opener = (textureEntries.length || paletteEntries.length || splashEntries.length) ? textures : skins;
-      localStore = await opener.open({create: true});
-      await localStore.fits(storeEntries);
+    if (babyzStoreEntries.length) {
+      localStore = await textures.open({create: true});
+      await localStore.fits(babyzStoreEntries);
+    }
+    if (skinEntries.length) {
+      skinStore = await skins.open({create: true});
+      await skinStore.fits(skinEntries);
     }
     if (photoEntries.length) {
       const album = await photos.open({create: true});
@@ -864,11 +867,11 @@ export async function restoreBabyzBackup({file, storage, photos = null, textures
         album.close();
       }
     } else replaceRecords();
-    if (localStore) {
+    if (localStore || skinStore) {
       try {
         if (textureEntries.length) addedTextures = (await localStore.restoreFiles(textureEntries)).imported;
         if (paletteEntries.length) addedPalettes = (await localStore.restoreFiles(paletteEntries)).imported;
-        if (skinEntries.length) addedSkins = (await localStore.restoreFiles(skinEntries)).imported;
+        if (skinEntries.length) addedSkins = (await skinStore.restoreFiles(skinEntries)).imported;
         if (splashEntries.length) addedSplashes = (await localStore.restoreFiles(splashEntries)).imported;
       } catch (error) {
         rollback?.();
@@ -877,6 +880,7 @@ export async function restoreBabyzBackup({file, storage, photos = null, textures
     }
   } finally {
     localStore?.close();
+    skinStore?.close();
   }
   return {babies: babies?.length ?? 0, settings: settings?.length ?? 0, photos: added,
           ...(addedTextures ? {textures: addedTextures} : {}),

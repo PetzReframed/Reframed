@@ -35,14 +35,14 @@ from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 # until then the baby's voice is skipped.
 BABY_VOICE_LISTENER = """<script>
 document.addEventListener("babyz-baby-voice", event => {
-  if (navigator.userActivation?.hasBeenActive !== false) playFoley(heldSounds.script ?? {}, event.detail);
+  if (navigator.userActivation?.hasBeenActive !== false) playFoley(heldSounds.script ?? {}, event.detail, undefined, "pets");
 });
 </script>"""
 # The pose view's other soundPlay commands, which entry playback sends as babyz-script-sound (the held frames', the
 # feeding's and the poop's farts, babyz/autonomous-play.md#poop-on-the-pages), play from the same bank on every such
 # page. A page holds one pose view, so the house page plays each sound once.
 SCRIPT_SOUND_LISTENER = """<script>
-document.addEventListener("babyz-script-sound", event => playFoley(heldSounds.script ?? {}, event.detail));
+document.addEventListener("babyz-script-sound", event => playFoley(heldSounds.script ?? {}, event.detail, undefined, "pets"));
 </script>"""
 # The paws, universal balls 6 to 9, which BabySprite::MapFromUBall maps to balls 90, 91, 59 and 60 (table at
 # VA 0x794694). ScriptSprite::GetIfPawIsInAir tests each against one bit of the frame's flags word, 0x8 to 0x40

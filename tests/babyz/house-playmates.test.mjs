@@ -440,3 +440,108 @@ test("a baby in the crib stays while another follows the player across several r
   assert.equal(group.stop(guests[1].id), actors[1]);
   assert.deepEqual(visits, ["capture", "-Nursery", "capture"]);
 });
+
+test("departGuest and removeChoice update Play Together, Say to and the second chair live without reloading", async () => {
+  const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
+  const guestOne = await adoption("other", storage), guestTwo = await adoption("source", storage);
+  const initial = panel(active, storage, session);
+  initial.choices[0].checked = true;
+  initial.apply();
+
+  let chairHidden = false;
+  const opener = {disabled: false};
+  const doc = node(), form = node(), list = node(), section = {hidden: true}, messages = [];
+  form.closest = () => section;
+  const audience = Object.assign(node(), {hidden: true, value: ""}), single = {hidden: false};
+  const chair = {
+    get hidden() { return chairHidden; },
+    removeAttribute(name) { assert.equal(name, "display"); chairHidden = false; },
+    setAttribute(name, value) { assert.equal(name, "display"); assert.equal(value, "none"); chairHidden = true; },
+  };
+  doc.getElementById = id => ({
+    "second-chair": chair, "babyz-playmates": form, "babyz-playmates-list": list,
+    "babyz-say-to": audience, "babyz-say-one": single, "house-playmates-open": opener,
+  })[id];
+  doc.createElement = () => {
+    const child = node();
+    child.append = function(...items) {
+      for (const item of items) {
+        if (item && typeof item === "object") item.parentElement = this;
+        this.children.push(item);
+      }
+    };
+    child.remove = function() {
+      const parent = this.parentElement;
+      if (parent) {
+        const idx = parent.children.indexOf(this);
+        if (idx >= 0) parent.children.splice(idx, 1);
+      }
+    };
+    return child;
+  };
+  for (const parent of [list, audience]) {
+    parent.append = function(...items) {
+      for (const item of items) {
+        if (item && typeof item === "object") item.parentElement = this;
+        this.children.push(item);
+      }
+    };
+  }
+  let disposedStorage = 0, disposedBinding = 0, removedLayers = 0;
+  const group = bindHousePlaymates(doc, {
+    first: active.id, active, storage, getSession: () => session, flushProgress() {},
+    show: message => messages.push(message), reload: () => messages.push("reload"),
+    bind: () => ({flushProgress() {}, currentFile: () => null, stop() {}, dispose() { disposedStorage++; }}),
+  });
+  const scene = Object.assign(node(), {dataset: {room: "Playroom"}});
+  const makeLayer = () => Object.assign(node(), {
+    setAttribute() {}, removeAttribute() {},
+    remove() { removedLayers++; },
+  });
+  const original = Object.assign(node(), {
+    setAttribute() {}, removeAttribute() {},
+    closest: selector => selector === ".scene" ? scene : false,
+    cloneNode: () => Object.assign(node(), {
+      setAttribute() {}, removeAttribute() {},
+      closest: selector => selector === ".scene" ? scene : false,
+    }),
+    ownerSVGElement: {parentNode: scene, cloneNode: makeLayer},
+  });
+  const baseGetById = doc.getElementById;
+  doc.getElementById = id => id === "room-entry-pose" ? original : baseGetById(id);
+  doc.querySelectorAll = () => [original];
+  doc.addEventListener("babyz-bind-playmate", ({detail}) => {
+    detail.binding = {
+      start() {}, stop() {}, staysBehind: () => false, resume() {},
+      dispose() { disposedBinding++; },
+    };
+  });
+  doc.dispatchEvent(new Event("DOMContentLoaded"));
+  assert.deepEqual(group.guestIds(), [guestOne.id]);
+  assert.equal(list.children.length, 2);
+  assert.equal(chairHidden, false);
+  assert.equal(opener.disabled, false);
+  assert.equal(audience.hidden, false);
+  assert.equal(single.hidden, true);
+
+  // Sending the waiting baby at home removes its Play Together checkbox while keeping the live playmate and second chair.
+  group.removeChoice(guestTwo.id);
+  assert.equal(list.children.length, 1);
+  assert.equal(chairHidden, false);
+  assert.deepEqual(group.guestIds(), [guestOne.id]);
+
+  // Sending the playing guest detaches it cleanly, hides Say to and the second chair, and triggers zero reloads.
+  const departing = group.departGuest(guestOne.id);
+  assert.ok(departing?.actor);
+  departing.dispose();
+  assert.deepEqual(group.guestIds(), []);
+  assert.equal(list.children.length, 0);
+  assert.equal(chairHidden, true);
+  assert.equal(opener.disabled, true);
+  assert.equal(audience.hidden, true);
+  assert.equal(single.hidden, false);
+  assert.equal(disposedStorage, 1);
+  assert.equal(disposedBinding, 1);
+  assert.equal(removedLayers, 1);
+  assert.deepEqual(messages, []);
+});

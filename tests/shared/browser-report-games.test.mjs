@@ -18,15 +18,17 @@ const UPLOADS=Object.freeze({enabled:true,maxBytes:65536,maxRequestBytes:1677721
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const t=(key,values)=>values?key+' '+JSON.stringify(values):key;
 
-test('each game names itself in its reports: the first line, Oddballz\'s Game line after the code, the same codes',()=>{
- assert.deepEqual(Object.keys(BROWSER_REPORT_GAMES),['petz','oddballz']);
- assert.deepEqual([BROWSER_REPORT_GAMES.petz.file,BROWSER_REPORT_GAMES.petz.line,BROWSER_REPORT_GAMES.oddballz.file,BROWSER_REPORT_GAMES.oddballz.line],['petz',null,'oddballz','Game: Oddballz']);
+test('each game names itself in its reports: the first line, Oddballz\'s and Babyz\'s Game line after the code, the same codes',()=>{
+ assert.deepEqual(Object.keys(BROWSER_REPORT_GAMES),['petz','oddballz','babyz']);
+ assert.deepEqual([BROWSER_REPORT_GAMES.petz.file,BROWSER_REPORT_GAMES.petz.line,BROWSER_REPORT_GAMES.oddballz.file,BROWSER_REPORT_GAMES.oddballz.line,BROWSER_REPORT_GAMES.babyz.file,BROWSER_REPORT_GAMES.babyz.line],['petz',null,'oddballz','Game: Oddballz','babyz','Game: Babyz']);
  assert.equal(BROWSER_REPORT_KINDS,BROWSER_REPORT_GAMES.petz.kinds,'the kinds as they were are Petz 5\'s');
  assert.deepEqual(JSON.parse(JSON.stringify(BROWSER_REPORT_GAMES.oddballz.kinds)),{crash:{prefix:'RF',title:'Oddballz Reframed error report'},bug:{prefix:'BUG',title:'Oddballz Reframed bug report'},recovered:{prefix:'ERR',title:'Oddballz Reframed recovered error report'}});
- const petz=createBrowserErrorReport(failure(),{now:NOW}),odd=createBrowserErrorReport(failure(),{game:'oddballz',now:NOW});
+ assert.deepEqual(JSON.parse(JSON.stringify(BROWSER_REPORT_GAMES.babyz.kinds)),{crash:{prefix:'RF',title:'Babyz Reframed error report'},bug:{prefix:'BUG',title:'Babyz Reframed bug report'},recovered:{prefix:'ERR',title:'Babyz Reframed recovered error report'}});
+ const petz=createBrowserErrorReport(failure(),{now:NOW}),odd=createBrowserErrorReport(failure(),{game:'oddballz',now:NOW}),babyz=createBrowserErrorReport(failure(),{game:'babyz',now:NOW});
  assert.ok(petz.text.startsWith(`Petz Reframed error report\nCode: ${petz.code}\nTime: 2000-01-01T00:00:00.000Z\nError: `),petz.text);
  assert.ok(odd.text.startsWith(`Oddballz Reframed error report\nCode: ${odd.code}\nGame: Oddballz\nTime: 2000-01-01T00:00:00.000Z\nError: `),odd.text);
- assert.equal(odd.code,petz.code,'the code names the failure, whichever game reports it');assert.equal(odd.kind,'crash');
+ assert.ok(babyz.text.startsWith(`Babyz Reframed error report\nCode: ${babyz.code}\nGame: Babyz\nTime: 2000-01-01T00:00:00.000Z\nError: `),babyz.text);
+ assert.equal(odd.code,petz.code,'the code names the failure, whichever game reports it');assert.equal(babyz.code,petz.code);assert.equal(odd.kind,'crash');
  assert.ok(!petz.text.includes('Game:'),'Petz 5\'s report has no Game line');
  const bug=createBrowserErrorReport(null,{game:'oddballz',kind:'bug',bug:{happened:'The egg rolled off the shelf.'},now:NOW});
  assert.match(bug.code,/^BUG-[0-9A-F]{8}$/);
@@ -35,7 +37,7 @@ test('each game names itself in its reports: the first line, Oddballz\'s Game li
  const recovered=createBrowserErrorReport(failure(),{game:'oddballz',kind:'recovered',caught:'page error',now:NOW});
  assert.ok(recovered.text.startsWith(`Oddballz Reframed recovered error report\nCode: ${recovered.code}\nGame: Oddballz\nTime: 2000-01-01T00:00:00.000Z\nKind: error the game recovered from; the game did not stop\nCaught: page error\nError: Error: The playpen could not draw\n`),recovered.text);
  assert.equal(recovered.code.slice(4),odd.code.slice(3));
- for(const game of ['babyz','toString',''])assert.throws(()=>createBrowserErrorReport(null,{game}),/Unknown report game/);
+ for(const game of ['unknown','toString',''])assert.throws(()=>createBrowserErrorReport(null,{game}),/Unknown report game/);
  assert.throws(()=>createBrowserErrorReport(null,{game:'oddballz',kind:'unknown'}),/Unknown report kind/);
 });
 
@@ -43,7 +45,7 @@ test('Send takes a report of either game, and refuses a code and first line that
  const setup=report=>{const button={hidden:false,disabled:false,addEventListener(type,fn){this[type]=fn;}},status={},posts=[];
   bindBrowserErrorReportUpload({button,status,t,configuration:{enabled:true,maxBytes:65536},getReport:()=>report,fetch:async(_url,options)=>{posts.push(JSON.parse(options.body));return{status:201,json:async()=>({id:'receipt-'+posts.length})};},setTimeout:()=>1,clearTimeout(){}});
   return{button,status,posts};};
- for(const kind of ['crash','bug','recovered'])for(const game of ['petz','oddballz']){
+ for(const kind of ['crash','bug','recovered'])for(const game of ['petz','oddballz','babyz']){
   const report=createBrowserErrorReport(failure(),{game,kind,bug:{happened:'x'},now:NOW}),f=setup(report);
   await f.button.click();assert.deepEqual(f.posts,[{code:report.code,report:report.text}],game+' '+kind);
  }

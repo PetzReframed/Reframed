@@ -461,8 +461,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
 <script>
 {play_foley(room)}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
-document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
-document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
+document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot, "pets"));
+document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail, undefined, "pets"));
 {toy_lines}
 </script>{record_scripts}"""
     modules = (*ROOM_MODULES, BUTTERFLY_MODULE) if butterfly_layer else ROOM_MODULES

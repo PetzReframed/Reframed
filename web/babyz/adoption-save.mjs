@@ -1,7 +1,7 @@
 // Build a solo save from one validated house adoption. A native import always
 // keeps its own stream, including any other baby, unknown records and portraits.
 import {adoptionBody} from "./adoption-body.mjs";
-import {adoptionLinez} from "./adoption-cache.mjs";
+import {adoptionLinez, adoptionLinezFromSections} from "./adoption-cache.mjs";
 import {adoptionTail} from "./adoption-tail.mjs";
 import {adoptionDraws, adoptionTraits} from "./adoption-traits.mjs";
 import {encodeWordMemory, nativeWardrobe} from "./care-fields.mjs";
@@ -57,9 +57,11 @@ function careRecord({baby, development, diaper, illness, favoriteToy, favoriteFo
   return bytes;
 }
 
-export function adoptionSave(data, {cache, portrait, catalog, words}) {
+export function adoptionSave(data, {cache, sections, portrait, catalog, words, allowLongName = false}) {
   const {baby, id} = data;
-  const {record, marks} = adoptionLinez(cache, baby.appearance, baby.seed);
+  const {record, marks} = sections
+    ? adoptionLinezFromSections(sections, baby.seed)
+    : adoptionLinez(cache, baby.appearance, baby.seed);
   const uuid = adoptionUuid(id);
   // InitNewBabySprite stamps these clocks once, separately from SaveAnAdoptedPet's last save time.
   const adoptedTime = baby.adoptedTime ?? baby.care.savedTime, counter = Number.parseInt(id.slice(8, 16), 16);
@@ -81,7 +83,7 @@ export function adoptionSave(data, {cache, portrait, catalog, words}) {
   // SavePetzInfo accepts 3000 through 3999 (0x591168). The destination game
   // reassigns a duplicate. Choose the same number on repeat downloads.
   const sessionId = 3000 + Number.parseInt(id.slice(16, 24), 16) % 1000;
-  const save = frameBabySave({id, baby, sessionId, body, portrait});
+  const save = frameBabySave({id, baby, sessionId, body, portrait, allowLongName});
   const layout = savedBabyLayout(save);
   if (!layout?.wardrobeAt || save.length > HOUSE_SAVE_BYTES) throw new Error("Invalid Babyz transfer layout.");
   const wardrobe = nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), catalog);

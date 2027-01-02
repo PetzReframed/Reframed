@@ -3101,7 +3101,13 @@ test("sending a different baby to Grandma asks by name and keeps the current bab
   assert.equal(reloads, 0);
   accepted = true;
   page.send.click();
-  assert.equal(reloads, 1);
+  assert.equal(reloads, 0);
+  assert.equal(page.list.value, first);
+  assert.equal(page.nodes["babyz-storage"].dataset.room, "Kitchen");
+  assert.deepEqual(page.away.options.map(option => option.value), [other]);
+  assert.deepEqual(page.home.options.map(option => option.value), [first]);
+  assert.equal(page.home.disabled, false);
+  assert.equal(page.send.disabled, false);
   const next = open();
   assert.equal(next.list.value, first);
   assert.equal(next.nodes["babyz-storage"].dataset.room, "Kitchen");
@@ -3167,8 +3173,9 @@ test("a visit to Grandma keeps the other babies in play, even when the active ba
     page.home.value = id;
     page.home.change();
     page.send.click();
-    assert.equal(page.reloads, 1, page.status());
+    assert.equal(page.reloads, 0, page.status());
     const [next, ...remaining] = [selected, ...guests].filter(member => member !== id);
+    assert.equal(page.list.value, next);
     assert.equal(storage.getItem(HOUSE_BABY_KEY), next);
     assert.deepEqual(JSON.parse(session.getItem("babyz:playmates")), {active: next, ids: remaining});
     assert.deepEqual(JSON.parse(storage.getItem(HOUSE_PLAYMATES_KEY)), {active: next, ids: remaining});
@@ -3218,7 +3225,7 @@ test("a full group leaves a visitor at Grandma until a place is available", asyn
   assert.deepEqual(JSON.parse(session.getItem("babyz:playmates")), {active: id, ids: [first, second]});
 });
 
-test("Grandma saves the visit before the hands carry the selected baby out and reloads after departure", async () => {
+test("Grandma saves the visit before the hands carry the selected baby out and switches in place after departure", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage();
   bound(stockHouse(first), storage, {reload() {}}).add(readBabySaveParts(authoredBaby({role: "other"})).name);
   const other = storage.getItem(HOUSE_BABY_KEY);
@@ -3244,7 +3251,10 @@ test("Grandma saves the visit before the hands carry the selected baby out and r
   page.send.click();
   assert.equal(reloads, 0);
   finish();
-  assert.equal(reloads, 1);
+  assert.equal(reloads, 0);
+  assert.equal(page.list.value, first);
+  assert.equal(page.away.options[0].value, other);
+  assert.equal(page.send.disabled, false);
 });
 
 test("Grandma cannot take a dependent or a baby changed in another tab during confirmation", async () => {
@@ -3561,8 +3571,8 @@ for (const count of ["native", "browser"]) {
     function open(guest) {
       const page = stockHouse(first);
       return bound(page, storage, {session, reload() {}, confirm: () => true, download: file => files.push(file),
-        bindPlaymates(doc, {bind}) {
-          if (!guest) return;
+        bindPlaymates(doc, {active, bind}) {
+          if (!guest || active?.id === guest) return;
           page.friend = roomPage("Playroom");
           const actor = bind(page.friend.doc, guest);
           assert.ok(actor);
@@ -3581,12 +3591,11 @@ for (const count of ["native", "browser"]) {
     assert.equal(visits(together), expected);
     assert.equal(resident, 2);
     together.send.click();
-    const home = open();
-    assert.equal(home.list.value, first);
-    assert.equal(visits(home), resident);
-    assert.equal(continuing(home), "true");
-    home.away.value = id;
-    home.bring.click();
+    assert.equal(together.list.value, first);
+    assert.equal(visits(together), resident);
+    assert.equal(continuing(together), "true");
+    together.away.value = id;
+    together.bring.click();
     const returned = open(first);
     assert.equal(returned.list.value, id);
     assert.equal(returned.nodes["babyz-storage"].dataset.fromGrandma, "true");
@@ -8924,7 +8933,13 @@ test("Send All to Grandma's and sending the last baby leave a playable empty hou
   finishes[0]();
   assert.equal(reloads, 0, "waits for the second baby to finish departing");
   finishes[1]();
-  assert.equal(reloads, 1);
+  assert.equal(reloads, 0, "transitions to an empty house without reloading");
+  assert.equal(departingPage.status(), "All Babyz are visiting Grandma's House.");
+  assert.equal(departingPage.list.options.length, 0);
+  assert.equal(departingPage.send.disabled, true);
+  assert.equal(departingPage.sendAll.disabled, true);
+  assert.equal(departingPage.away.options.length, 2);
+  assert.equal(departingPage.bring.disabled, false);
   assert.equal(storage.getItem(HOUSE_BABY_KEY), "");
   assert.equal(storage.getItem("babyz:grandma:" + first), "1");
   assert.equal(storage.getItem("babyz:grandma:" + second), "1");
@@ -8977,4 +8992,50 @@ test("Send All to Grandma's and sending the last baby leave a playable empty hou
   const withNewBaby = open(restored);
   assert.equal(withNewBaby.nodes["babyz-stock-name"].value, BABY_NAMES.visitor);
   assert.equal(withNewBaby.away.options.length, 2);
+});
+
+test("live house switching closes Play Together and Rename Baby dialogs in place without reloading the page", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), session = memoryStorage();
+  const otherName = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const page = stockHouse(first);
+  page.nodes["babyz-house"] = {};
+  page.doc.querySelector = selector => selector === "section.house-room" ? {} : null;
+  let playmatesClosed = 0, renameClosed = 0, reloads = 0;
+  const playmatesDialog = page.nodes["house-playmates-dialog"] = {
+    open: true,
+    close() { this.open = false; playmatesClosed++; },
+  };
+  const renameDialog = page.nodes["house-rename-dialog"] = {
+    open: true,
+    addEventListener() {},
+    close() { this.open = false; renameClosed++; },
+  };
+  let triggerPlaymatesReload = null;
+  bound(page, storage, {
+    session,
+    reload() { reloads++; },
+    bindPlaymates(_doc, {reload}) {
+      triggerPlaymatesReload = reload;
+      return {
+        guestIds: () => [],
+        flushProgress() {},
+        dispose() {},
+      };
+    },
+  });
+  page.add(otherName);
+  assert.equal(reloads, 0);
+  assert.equal(typeof triggerPlaymatesReload, "function");
+  playmatesDialog.open = true;
+  triggerPlaymatesReload();
+  assert.equal(playmatesDialog.open, false);
+  assert.equal(playmatesClosed, 1);
+  assert.equal(reloads, 0);
+
+  renameDialog.open = true;
+  page.appearance.value = "WGX";
+  page.rename(otherName);
+  assert.equal(renameDialog.open, false);
+  assert.equal(renameClosed, 1);
+  assert.equal(reloads, 0);
 });
