@@ -1,0 +1,636 @@
+{
+  "format": "reframed-scp-v1",
+  "wordBits": 32,
+  "signature": "PFM_[V2.001] Horsez species animation script table.",
+  "stateCount": 16,
+  "startState": 0,
+  "headerWords": [
+    0,
+    0
+  ],
+  "actions": [
+    {
+      "id": 0,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        1,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 0
+    },
+    {
+      "id": 1,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 1
+    },
+    {
+      "id": 2,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 2
+    },
+    {
+      "id": 3,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 3
+    },
+    {
+      "id": 4,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 4
+    },
+    {
+      "id": 5,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 5
+    },
+    {
+      "id": 6,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 6
+    },
+    {
+      "id": 7,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 7
+    },
+    {
+      "id": 8,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 8
+    },
+    {
+      "id": 9,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 9
+    },
+    {
+      "id": 10,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 10
+    },
+    {
+      "id": 11,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 11
+    },
+    {
+      "id": 12,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 12
+    },
+    {
+      "id": 13,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 13
+    },
+    {
+      "id": 14,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 14
+    },
+    {
+      "id": 15,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 15
+    },
+    {
+      "id": 16,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 16
+    },
+    {
+      "id": 17,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 17
+    },
+    {
+      "id": 18,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 18
+    },
+    {
+      "id": 19,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 19
+    },
+    {
+      "id": 20,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 20
+    },
+    {
+      "id": 21,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 21
+    },
+    {
+      "id": 22,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 22
+    },
+    {
+      "id": 23,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 23
+    },
+    {
+      "id": 24,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 24
+    },
+    {
+      "id": 25,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 25
+    },
+    {
+      "id": 26,
+      "startState": 0,
+      "endState": 0,
+      "metadata": [
+        65535,
+        0,
+        0,
+        3,
+        65535,
+        0
+      ],
+      "scriptCount": 1,
+      "firstScript": 26
+    }
+  ],
+  "scripts": [
+    {
+      "index": 0,
+      "tokens": [
+        "op:0",
+        0,
+        8
+      ]
+    },
+    {
+      "index": 1,
+      "tokens": [
+        "op:0",
+        1,
+        12
+      ]
+    },
+    {
+      "index": 2,
+      "tokens": [
+        "op:0",
+        2,
+        10
+      ]
+    },
+    {
+      "index": 3,
+      "tokens": [
+        "op:0",
+        3,
+        10
+      ]
+    },
+    {
+      "index": 4,
+      "tokens": [
+        "op:0",
+        4,
+        8
+      ]
+    },
+    {
+      "index": 5,
+      "tokens": [
+        "op:0",
+        5,
+        8
+      ]
+    },
+    {
+      "index": 6,
+      "tokens": [
+        "op:0",
+        6,
+        8
+      ]
+    },
+    {
+      "index": 7,
+      "tokens": [
+        "op:0",
+        7,
+        10
+      ]
+    },
+    {
+      "index": 8,
+      "tokens": [
+        "op:0",
+        8,
+        12
+      ]
+    },
+    {
+      "index": 9,
+      "tokens": [
+        "op:0",
+        9,
+        8
+      ]
+    },
+    {
+      "index": 10,
+      "tokens": [
+        "op:0",
+        10,
+        12
+      ]
+    },
+    {
+      "index": 11,
+      "tokens": [
+        "op:0",
+        11,
+        10
+      ]
+    },
+    {
+      "index": 12,
+      "tokens": [
+        "op:0",
+        12,
+        8
+      ]
+    },
+    {
+      "index": 13,
+      "tokens": [
+        "op:0",
+        13,
+        8
+      ]
+    },
+    {
+      "index": 14,
+      "tokens": [
+        "op:0",
+        14,
+        10
+      ]
+    },
+    {
+      "index": 15,
+      "tokens": [
+        "op:0",
+        15,
+        10
+      ]
+    },
+    {
+      "index": 16,
+      "tokens": [
+        "op:0",
+        16,
+        10
+      ]
+    },
+    {
+      "index": 17,
+      "tokens": [
+        "op:0",
+        17,
+        8
+      ]
+    },
+    {
+      "index": 18,
+      "tokens": [
+        "op:0",
+        18,
+        8
+      ]
+    },
+    {
+      "index": 19,
+      "tokens": [
+        "op:0",
+        19,
+        8
+      ]
+    },
+    {
+      "index": 20,
+      "tokens": [
+        "op:0",
+        20,
+        8
+      ]
+    },
+    {
+      "index": 21,
+      "tokens": [
+        "op:0",
+        21,
+        8
+      ]
+    },
+    {
+      "index": 22,
+      "tokens": [
+        "op:0",
+        22,
+        8
+      ]
+    },
+    {
+      "index": 23,
+      "tokens": [
+        "op:0",
+        23,
+        10
+      ]
+    },
+    {
+      "index": 24,
+      "tokens": [
+        "op:0",
+        24,
+        6
+      ]
+    },
+    {
+      "index": 25,
+      "tokens": [
+        "op:0",
+        25,
+        6
+      ]
+    },
+    {
+      "index": 26,
+      "tokens": [
+        "op:0",
+        26,
+        8
+      ]
+    }
+  ]
+}

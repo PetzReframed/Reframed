@@ -19,6 +19,7 @@
 // Rows the original leaves silent (never-shipped names) are not in these tables.
 // Each rule is [first row, last row, target rows]; source row k plays target k mod n.
 export const NATIVE_PIG_BUNNY_YOUNG_PITCH = 1.3;
+export const NATIVE_HORSE_YOUNG_PITCH = 1.28;
 const span = (first, last) => Array.from({length: last - first + 1}, (_, i) => first + i);
 const PIG = {
   burp: span(113, 117), oink: [...span(467, 472), 488, 489], sneeze: span(382, 384),
