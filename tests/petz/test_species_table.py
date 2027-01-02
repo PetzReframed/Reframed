@@ -15,7 +15,7 @@ from tools.petz.assets.tree import SPECIES as TREE
 ROOT = Path(__file__).resolve().parents[2]
 NODE = shutil.which('node')
 SCRIPT = ("import('./web/petz/species.js').then(m=>console.log(JSON.stringify("
-          "{species:m.PETZ_SPECIES,engines:m.PETZ_ENGINE_TYPES,hosted:m.PETZ_HOSTED_SPECIES})))")
+          "{species:m.PETZ_SPECIES,engines:m.PETZ_ENGINE_TYPES,hosted:m.PETZ_HOSTED_SPECIES,port:m.PETZ_PORT_SPECIES})))")
 
 
 def engine_species(row):
@@ -29,11 +29,11 @@ class SpeciesTableTests(unittest.TestCase):
     def test_rows_are_whole_and_distinct(self):
         for row in SPECIES:
             self.assertLessEqual({'key', 'folder', 'extension', 'animal', 'engine'}, set(row))
-            self.assertLessEqual(set(row), {'key', 'folder', 'extension', 'animal', 'engine', 'breed'})
+            self.assertLessEqual(set(row), {'key', 'folder', 'extension', 'animal', 'engine', 'breed', 'port'})
             self.assertIn(row['engine'], ENGINE_TYPES)
             self.assertTrue(row['extension'].startswith('.') and row['extension'] == row['extension'].lower())
             self.assertEqual(row['key'], row['folder'].lower())  # the Local Files folder is named after the run-time one
-            self.assertEqual('breed' in row, row['animal'] != row['engine'])
+            self.assertEqual('breed' in row or bool(row.get('port')), row['animal'] != row['engine'])
             engine_species(row)
         for field in ('key', 'folder', 'extension', 'animal'):
             self.assertEqual(len({row[field].lower() for row in SPECIES}), len(SPECIES), field)
@@ -47,8 +47,8 @@ class SpeciesTableTests(unittest.TestCase):
             self.assertEqual(tree.get('breeds'), (row['breed'],) if 'breed' in row else None, row['key'])
 
     def test_what_the_game_reads_from_the_table_is_what_it_listed_by_name(self):
-        self.assertEqual(FOLDERS, {'Catz': ('cat', 0), 'Dogz': ('dog', 1), 'Pigz': ('pig', None), 'Bunnyz': ('bunny', None)})
-        self.assertEqual(list(FOLDERS), ['Catz', 'Dogz', 'Pigz', 'Bunnyz'])
+        self.assertEqual(FOLDERS, {'Catz': ('cat', 0), 'Dogz': ('dog', 1), 'Pigz': ('pig', None), 'Bunnyz': ('bunny', None), 'Horsez': ('horse', None)})
+        self.assertEqual(list(FOLDERS), ['Catz', 'Dogz', 'Pigz', 'Bunnyz', 'Horsez'])
         self.assertEqual(ENGINE_TYPES, {'cat': 0, 'dog': 1})
 
     @unittest.skipUnless(NODE, 'Node.js required')
@@ -66,6 +66,9 @@ class SpeciesTableTests(unittest.TestCase):
             {'key': 'bunnyz', 'host': 'catz', 'type': 0, 'original': 'Bunny.cat',
              'originalPath': 'C:\\Petz\\Resource\\Catz\\Bunny.cat', 'path': 'C:\\Petz\\Resource\\Bunnyz\\Bunny.bunny'}])
         for row, server in zip(browser['hosted'], (row for row in SPECIES if 'breed' in row)):
+            self.assertEqual({key: row[key] for key in server}, server)
+        self.assertEqual([row['key'] for row in browser['port']], ['horsez'])
+        for row, server in zip(browser['port'], (row for row in SPECIES if row.get('port'))):
             self.assertEqual({key: row[key] for key in server}, server)
 
 

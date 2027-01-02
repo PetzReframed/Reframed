@@ -32,6 +32,7 @@ SPECIES = {
              "library": "Resource/Dogz 5 Snd.dll"},
     "pigz": {"install": "Resource/Dogz", "suffix": ".dog", "breeds": ("Pig",)},
     "bunnyz": {"install": "Resource/Catz", "suffix": ".cat", "breeds": ("Bunny",), "sounds": "bunny-sounds"},
+    "horsez": {"install": "Resource/Catz", "suffix": ".cat", "port": True},
 }
 # Folders of modules: one module folder per file, named after the file without its extension.
 MODULE_FOLDERS = {
@@ -74,6 +75,8 @@ def species_path(install: str) -> str | None:
     path = PurePosixPath(install)
     parent = path.parent.as_posix()
     for name, row in sorted(SPECIES.items(), key=lambda item: "breeds" not in item[1]):  # named breed files first
+        if row.get("port"):
+            continue
         if install == row.get("shared"):
             return f"species/{name}"
         if install == row.get("library"):

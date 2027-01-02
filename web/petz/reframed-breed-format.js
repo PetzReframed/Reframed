@@ -222,14 +222,15 @@ function analyseReframedBreed(fileName,bytes){
  const parentName=typeof doc.parent==='string'?doc.parent.trim():'';
  const parent=NATIVE_BREED_CODE_EVIDENCE.find(row=>row.name.toLowerCase()===parentName.toLowerCase()||row.name.slice(0,-4).toLowerCase()===parentName.toLowerCase());
  if(!parent)refuse('code',parentName);
- const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3),animal=hosted?.animal??species;
+ const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3);
  const base=stripModernBreedExtension(fileName);
- const explicitMatch=/^([\x20-\x7e]+)\.(cat|dog|pig|bunny)$/i.exec(base);
+ const explicitMatch=/^([\x20-\x7e]+)\.(cat|dog|pig|bunny|horse)$/i.exec(base);
  const breedName=typeof doc.breedName==='string'?doc.breedName:(typeof doc.name==='string'?doc.name:'');
  const stem=explicitMatch?explicitMatch[1]:base||breedName;
+ const animal=doc.animal==='horse'?'horse':hosted?.animal??species;
  const ext=explicitMatch?explicitMatch[2].toLowerCase():animal;
  if(!stem||stem.length>CUSTOM_BREED_LIMITS.name||/[\\/:*?"<>|]/.test(stem)||/^ | $|\.$/.test(stem))refuse('file-name',String(fileName));
- if(ext!==species&&ext!==animal)refuse('species',parent.name);
+ if(ext!==species&&ext!==animal&&!(ext==='horse'&&species==='cat'))refuse('species',parent.name);
  const petName=typeof doc.petName==='string'?doc.petName:breedName;
  const listedName=typeof doc.listedName==='string'?doc.listedName:breedName;
  const id=doc.id;
@@ -528,7 +529,7 @@ export function decompilePeBreedToReframed(fileName,peBytes,parentPeBytes,{zip=n
  const rec=childOwn.get('10:1003');
  const id=new DataView(peBytes.buffer,peBytes.byteOffset+rec.offset,rec.size).getInt32(68,true);
  const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3),animal=hosted?.animal??species;
- const breedName=strings.get(1001)??stripModernBreedExtension(fileName).replace(/\.(cat|dog|pig|bunny)$/i,'');
+ const breedName=strings.get(1001)??stripModernBreedExtension(fileName).replace(/\.(cat|dog|pig|bunny|horse)$/i,'');
  const petName=strings.get(1000)??breedName;
  const listedName=strings.get(1004)??breedName;
  const diffs=[],removed=[];

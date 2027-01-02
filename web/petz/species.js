@@ -16,12 +16,18 @@ export const PETZ_SPECIES=Object.freeze([
  {key:'dogz',folder:'Dogz',extension:'.dog',animal:'dog',engine:'dog'},
  {key:'pigz',folder:'Pigz',extension:'.pig',animal:'pig',engine:'dog',breed:'Pig'},
  {key:'bunnyz',folder:'Bunnyz',extension:'.bunny',animal:'bunny',engine:'cat',breed:'Bunny'},
+ {key:'horsez',folder:'Horsez',extension:'.horse',animal:'horse',engine:'cat',port:true},
 ].map(Object.freeze));
 // An engine's number in the original: LoadInfo +310 of a breed or pet file and DownloadInfo::LoadAll's ELoadType (4bbb70).
 export const PETZ_ENGINE_TYPES=Object.freeze({cat:0,dog:1});
 // The species with a breed of their own, each with where the original keeps it: host (its engine's species), type
 // (its engine's number), original (the breed file's name there), originalPath and path (the file there and in its own folder).
-export const PETZ_HOSTED_SPECIES=Object.freeze(PETZ_SPECIES.filter(s=>s.breed).map(s=>{
+export const PETZ_HOSTED_SPECIES=Object.freeze(PETZ_SPECIES.filter(s=>Boolean(s.breed)).map(s=>{
  const host=PETZ_SPECIES.find(e=>e.animal===s.engine),original=s.breed+host.extension;
  return Object.freeze({...s,host:host.key,type:PETZ_ENGINE_TYPES[s.engine],original,originalPath:'C:\\Petz\\Resource\\'+host.folder+'\\'+original,path:'C:\\Petz\\Resource\\'+s.folder+'\\'+s.breed+s.extension});
+}));
+// Multi-breed species introduced by this port (no hidden original breed file in Catz or Dogz).
+export const PETZ_PORT_SPECIES=Object.freeze(PETZ_SPECIES.filter(s=>Boolean(s.port)).map(s=>{
+ const host=PETZ_SPECIES.find(e=>e.animal===s.engine);
+ return Object.freeze({...s,host:host.key,type:PETZ_ENGINE_TYPES[s.engine]});
 }));

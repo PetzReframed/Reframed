@@ -285,9 +285,17 @@ export const BUNNY16 = Object.freeze([
   ".###########....", "...###########..", "................", "................",
 ]);
 
+export const HORSE16 = Object.freeze([
+  "................", "..........##....", ".........####...", "........#####...",
+  ".......######...", "......###.###...", ".....####.##....", "..#######.###...",
+  ".############...", ".##.########....", ".#..##....##....", "....##....##....",
+  "....##....##....", "...###...###....", "................", "................",
+]);
+
 const buttonMask = mask => Object.freeze(["...................", ...mask.map(row => "." + row + ".."), "..................."]);
 export const PIG19 = buttonMask(PIG16);
 export const BUNNY19 = buttonMask(BUNNY16);
+export const HORSE19 = buttonMask(HORSE16);
 
 // Extra Case controls: search field glyphs and standalone 22x24 Search and Menu Bar buttons.
 export const CASE_MAGNIFIER_ROWS = Object.freeze([

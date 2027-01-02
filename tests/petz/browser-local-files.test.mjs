@@ -34,7 +34,7 @@ test('a breed or palette file is decided by the breed loader\'s own modules, whi
  assert.equal(localFileNeedsBreedTools('Mystery.cat',module),true);assert.equal(localFileNeedsBreedTools('Rex.DOG',module),true);assert.equal(localFileNeedsBreedTools('HexPal.bmp',colours),true);
  for(const [name,bytes]of [['tool.exe',module],['s.bmp',skinBmp()],['a.wav',wav({seconds:0.05})]])assert.equal(localFileNeedsBreedTools(name,bytes),false,name);
  for(const name of ['Ball.toy','Hat.clo','Pig.pig','Bunny.bunny'])assert.equal(localFileNeedsBreedTools(name,module),true,name);
- assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>localFolderNeedsBreedTools(f.id)).map(f=>f.id),['catz','dogz','pigz','bunnyz','palettes','toyz','clothes']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>localFolderNeedsBreedTools(f.id)).map(f=>f.id),['catz','dogz','pigz','bunnyz','horsez','palettes','toyz','clothes']);
  code(()=>identifyLocalFile('Mystery.cat',module),'breed-tools');code(()=>identifyLocalFile('HexPal.bmp',colours),'breed-tools');
  assert.equal(identifyLocalFile('s.bmp',skinBmp()).kind,'skin','nothing else waits for them');
  const tools=await loadLocalBreedTools();assert.equal(await loadLocalBreedTools(),tools);assert.equal(typeof tools.inspect,'function');
@@ -183,7 +183,7 @@ test('a stored file must already be exactly what the window stores, in a folder 
  code(()=>checkLocalFile('skinz','p.bmp',png(800,600)),'stored','bytes');
 });
 test('the folder table: every kind has one folder that takes it, the others say why they take nothing',()=>{
- assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','returned','runaway','skinz','splash','songz','sounds','catz','dogz','pigz','bunnyz','palettes','textures','toyz','clothes','area','wallpapers','hostz']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','returned','runaway','skinz','splash','songz','sounds','catz','dogz','pigz','bunnyz','horsez','palettes','textures','toyz','clothes','area','wallpapers','hostz']);
  for(const [kind,row]of Object.entries(LOCAL_FILE_KINDS))assert.equal(LOCAL_FILE_FOLDERS.find(f=>f.id===row.folder).accepts,kind);
  // Petz, first: the player's pets, in the game's pet storage (Adopted Petz). Nothing of it is this store's or its backup's,
  // a pet is never a stored kind. Its switch belongs to the roster.
@@ -192,7 +192,7 @@ test('the folder table: every kind has one folder that takes it, the others say 
  for(const folder of LOCAL_FILE_FOLDERS)assert.ok(Boolean(folder.accepts)!==Boolean(folder.unsupported)&&/^C:\\Petz\\/.test(folder.path));
  assert.equal(browserLocalFileBackupPath('songz','a.wav'),'Resource\\Songz\\a.wav');assert.equal(browserLocalFileBackupPath('skinz','s.bmp'),'Skinz\\s.bmp');assert.equal(browserLocalFileBackupPath('splash','Logo.bmp'),'Splash\\Logo.bmp');
  assert.equal(browserLocalFileBackupPath('catz','Hexcat.cat'),'Resource\\Catz\\Hexcat.cat');assert.equal(browserLocalFileBackupPath('dogz','Rex.dog'),'Resource\\Dogz\\Rex.dog');assert.equal(browserLocalFileBackupPath('palettes','HexPal.bmp'),'Resource\\palettes\\HexPal.bmp');
- assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.prepared).map(f=>f.id),['catz','dogz','pigz','bunnyz','palettes']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.prepared).map(f=>f.id),['catz','dogz','pigz','bunnyz','horsez','palettes']);
 });
 
 const original=wav({seconds:0.05,hertz:200});
@@ -492,7 +492,7 @@ test('a skin is accepted exactly where the Case\'s loader accepts a file: rows e
 test('the switched-off list: plain lower-case names of folders that can be switched, bounded; the toys\' tunes stay on',()=>{
  assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.switch===true).map(f=>f.id),['petz','songz','palettes','textures']);
  // The folders whose boxes switch off the game's offer and never a file (native-content-switch.js).
- assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>f.id),['catz','dogz','pigz','bunnyz','toyz','clothes','area','wallpapers','hostz']);assert.deepEqual([...localFilesOff(['palettes\\hexpal.bmp'])],['palettes\\hexpal.bmp']);assert.ok(LOCAL_FILE_FOLDERS.every(f=>!(f.offer&&f.switch)));
+ assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>f.id),['catz','dogz','pigz','bunnyz','horsez','toyz','clothes','area','wallpapers','hostz']);assert.deepEqual([...localFilesOff(['palettes\\hexpal.bmp'])],['palettes\\hexpal.bmp']);assert.ok(LOCAL_FILE_FOLDERS.every(f=>!(f.offer&&f.switch)));
  assert.deepEqual([...localFilesOff(['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env','pigz\\pig.pig'])],['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env']);
  assert.deepEqual(['Adoption Center.env','FAMILY ROOM.ENV','Nursery.env','Kitchen.env','My Scene.env'].map(n=>localFileKept('area',n)),['needed','needed','needed',null,null]);
  assert.equal(localFileKept('wallpapers','LOGO.BMP'),'needed');
