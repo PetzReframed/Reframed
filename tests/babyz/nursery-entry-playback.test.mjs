@@ -1133,3 +1133,55 @@ test("room entry plays the selected frame sequence once and scrubbing cancels re
   assert.equal(frames[2].hidden, false);
   assert.equal(pending, null);
 });
+
+test("bindEntryPlayback advances Back Yard, butterfly, and record-beat room effects in an empty house", () => {
+  const frames = [{dataset: {frame: "28"}, id: "entry-reference-0", hidden: true}];
+  const yard = [], beats = [];
+  const storage = {
+    dataset: {},
+    minuteOffset: 96,
+    updateButterflies: frame => yard.push([frame, "butterfly"]),
+    updateBackYard: frame => yard.push([frame, "yard"]),
+    dispatchEvent(event) {
+      if (event.type === "babyz-record-beat") beats.push(this.shellFrame());
+    },
+  };
+  const room = {dataset: {babyAbsent: "true"}, setAttribute(name, href) { this.href = href; }};
+  const nodes = {"babyz-storage": storage, "room-entry-pose": room};
+  let pending = null, hideHandler = null;
+  const clock = {
+    matchMedia: () => ({matches: false}),
+    setTimeout(callback, delay) {
+      assert.equal(pending, null);
+      assert.equal(delay, 30);
+      pending = callback;
+      return callback;
+    },
+    clearTimeout(id) {
+      assert.equal(id, pending);
+      pending = null;
+    },
+    addEventListener(type, fn) {
+      if (type === "pagehide") hideHandler = fn;
+    },
+  };
+  function tick() {
+    const callback = pending;
+    pending = null;
+    callback();
+  }
+  bindEntryPlayback({
+    querySelectorAll: selector => selector === "#baby-pose g[data-frame]" ? frames : [],
+    getElementById: id => nodes[id] ?? null,
+    addEventListener() {},
+  }, clock);
+  assert.ok(pending);
+  for (const frame of [97, 98, 99]) {
+    tick();
+    assert.equal(storage.shellFrame(), frame);
+  }
+  assert.deepEqual(beats, [98]);
+  assert.deepEqual(yard, [97, 98, 99].flatMap(frame => [[frame, "butterfly"], [frame, "yard"]]));
+  hideHandler?.({persisted: false});
+  assert.equal(pending, null);
+});

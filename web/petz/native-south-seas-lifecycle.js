@@ -143,7 +143,8 @@ export function createNativeSouthSeasLifecycle(world){
   if(nil(host)||castNativeStartupArea(host,world)!==area)return;
   if(!nil(call('castNativeHost',toy,host,'AlpoSprite')))return;
   toyVirtual(toy,0x6c,1);clear(link);}
- const sound=(area,out,id,pan)=>createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,0,100,pan,0); //PlaySoundIndexMaybe +130
+ const quiet=area=>world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)===true;
+ const sound=(area,out,id,pan,{wave=false}={})=>{if(!wave&&quiet(area))return out;const res=createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,0,100,pan,0);if(!wave)world.nativeSceneOptions?.noteOutdoorSound?.(area,out);return res;}; //PlaySoundIndexMaybe +130
  // 10001720: on every twentieth tick a 25% chance of one ambient sound: 20% one of 0xf2..0xf9;
  // otherwise rungs of two draws (6% and 10%, 6% and 7%, 6% and 5%) for 0xf0+r%2, then
  // 0xfc+r%2 and 0xfa+r%2, the last two with a rand2(-100,100) pan drawn after the index.
@@ -158,7 +159,7 @@ export function createNativeSouthSeasLifecycle(world){
  // every twentieth tick past 50 with no host, MakeHostCharacter; last the ambient sounds.
  function* runUpdateTask(area,updateScenePhase){if(!world.restoredRoomSet?.['South Seas Island'])nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0;
   if(world.runNativeSouthSeasBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeSouthSeasBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
-  if(world.updateWideSouthSeasWaveTiming?.(area))frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0));
+  if(world.updateWideSouthSeasWaveTiming?.(area))frame(area,0x14,(h,raw,v)=>sound(area,v.record(0,20),0xf0+rand()%2,0,{wave:true}));
   createWideSouthSeasWaveContact(world).update(area);
   if(world.nativeGameplay?.disableMosquito===true&&area.fieldc90.fieldc?.execution.field0.module?.container==='Toyz/Mosquito.toy')killThemedToy(area); //port addition: Scene > Disable Mosquito
   if((area.fieldc88|0)!==0)area.fieldc88=Math.max((area.fieldc88-1)|0,0);

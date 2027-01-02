@@ -8,9 +8,10 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.ui_assets import sprite_png
 from tools.babyz.kitchen_preview import draw_layers
-from tools.babyz.nursery_browser import filmstrip_group, image_source, sound_bank, toy_banner, toy_class_setting
+from tools.babyz.nursery_browser import filmstrip_group, frame_source, image_source, sound_bank, toy_banner, toy_class_setting
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import inline_source
+from tools.babyz.petz_shared_toys import petz_frames_of
 from tools.babyz.restored_toys import thumbnail_frame
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
@@ -86,6 +87,9 @@ MICROWAVE_SOUNDS = {"beep": [0], "close": [1, 2], "hum": [3], "off": [4], "on": 
 
 
 def frames_of(module: PeFile, name: str) -> list[dict]:
+    petz_frames = petz_frames_of(module, name)
+    if petz_frames is not None:
+        return petz_frames
     return decode_legacy_filmstrip(module.get("FLH", name), module.get("FLM", name))["frames"]
 
 
@@ -129,9 +133,7 @@ def away_place(frames: list[dict], slot: int, rect: tuple[int, int, int, int]) -
 def frame_image(frame: dict, colors: list[str], attributes: str) -> str:
     """An SVG image of one filmstrip frame at its own bounds."""
     w, h = frame["width"], frame["height"]
-    pixels = [None] * (w * h)
-    draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
-    src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+    src = frame_source(frame, colors)
     return f'<image {attributes} x="{frame["left"]}" y="{frame["top"]}" width="{w}" height="{h}" href="{src}"/>'
 
 

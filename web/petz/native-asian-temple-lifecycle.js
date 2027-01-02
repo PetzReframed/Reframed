@@ -61,7 +61,7 @@ export function createNativeAsianTempleLifecycle(world){
  function* clicksTask(area,updateScenePhase){yield* updateScenePhase(area,0); //Host::RunClicks 4c0b50
   const monkey=area.field21c;props.invoke(monkey,monkey.execution.field0,0x2d8,(area.field9d4.flag14&255)?0:1);
   frame(area,0x10,(h,raw,v)=>{const rect=v.record(0,16);[rect.field0,rect.field4,rect.field8,rect.fieldc]=MINI_GAME_RECT;return invoke(area,area.field0,0x120,rect);});}
- const sound=(area,out,id,pan)=>createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,0,100,pan,0);
+ const sound=(area,out,id,pan)=>{if(world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)===true)return out;const res=createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,0,100,pan,0);world.nativeSceneOptions?.noteOutdoorSound?.(area,out);return res;};
  // RunUpdate 100021ec..100022bd: on every twentieth tick a 25% chance of a chime: below 8 the
  // gong 0xf2; otherwise behind <6 and <10 draws one of 0xf0/0xf1 (signed rand%2). Pan rand2(-100,100).
  function chimes(area){if((shell().field368%20)!==0)return;if(rand()%100>=25)return;frame(area,20,(h,raw,v)=>{const out=v.record(0,20);

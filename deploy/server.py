@@ -39,7 +39,8 @@ from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 # that sends its reports here from elsewhere asks for (the desktop game, a page of another origin).
 GAME_APIS = frozenset(('/api/health', '/api/version', '/api/runtime-config', '/api/native-help',
                        '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                       '/api/crash-reports', '/api/restored-family-room-art', '/api/petz/backyard-ants/model.json'))
+                       '/api/crash-reports', '/api/restored-family-room-art', '/api/petz/backyard-ants/model.json',
+                       '/api/babyz/rabbit-runtime.json'))
 
 
 def allowed_get(path):
@@ -456,6 +457,23 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             parsed = urlsplit(self.path)
             path = parsed.path
             if babyz_nursery:
+                if path == '/api/babyz/rabbit-runtime.json':
+                    if parsed.query:
+                        self.send_json(400, {'error': 'Babyz rabbit runtime configuration does not accept query parameters'})
+                        return
+                    module = None
+                    if releases is not None and 'babyzRabbit' in releases.current.entries:
+                        module = f"/releases/{releases.current.identifier}/{releases.current.entries['babyzRabbit']}"
+                    elif (getattr(base, 'served_web_root', WEB_ROOT) / 'petz' / 'babyz-rabbit-engine.js').is_file():
+                        module = '/petz/babyz-rabbit-engine.js'
+                    if module is None:
+                        self.send_json(404, {'error': 'Not found'})
+                        return
+                    self.send_revalidated(
+                        json.dumps({'module': module, 'assets': '/api/native-application/'}, separators=(',', ':')).encode('utf-8'),
+                        'application/json',
+                    )
+                    return
                 if path == BABYZ_PAGE[:-1]:
                     self.send_page_redirect(308, BABYZ_PAGE)
                     return

@@ -71,6 +71,17 @@ function butterfliesInRoom(room) {
     }
   });
 
+  room.scene?.addEventListener("babyz-call-butterfly", ({detail}) => {
+    if (!outdoors || room.hidden() || room.disabled?.() || butterflies.length >= 5) return;
+    const fly = make();
+    const target = detail?.toy && room.perchFor?.(detail.toy);
+    if (target) {
+      fly.wait = 350 + draw(350);
+      fly.perch = target;
+    }
+    butterflies.push(fly);
+  });
+
   // Sprite_BFly_X1's constructor draws the kind, the life (1680 to 2519) and the wait (210 to 419)
   // (0x1000120e-0x10001254). InitToyResources loads the kind's filmstrip and asks for FlyA or FlyB
   // (0x10001464-0x100014a6). InitToyExtraCode takes a window of the room and one of its points (ChooseWindow,
@@ -391,6 +402,7 @@ function layerRoom(layer, clock) {
       }
       return false;
     },
+    perchFor: toy => (perch(toy) ? () => perch(toy) : null),
     perches() {
       // Flowers.toy takes the room's direct sprites at speed zero and explicitly includes
       // g_CursorSprite (0x10001dcc–0x10001e64). The Red Toy Car always reports speed 10.

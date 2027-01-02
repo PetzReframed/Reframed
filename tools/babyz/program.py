@@ -15,6 +15,8 @@ TOY_GRIPS = {
     "normalRelease": (1082, 1081, 1080, 1000),
     "special": (1040, 1041, 1042, 1043, 1044, 1005),
     "specialRelease": (1060, 1061, 1062, 1000),
+    "pet": (1160, 1160, 1161, 1161, 1162, 1162, 1001),
+    "petRelease": (1180, 1181, 1182, 1000),
 }
 TOY_HAND = tuple(sorted({n for order in TOY_GRIPS.values() for n in order}))
 HOUSE_HANDS = tuple(dict.fromkeys((*SUPPORT_HAND, *PETTING_HAND, *TOY_HAND)))

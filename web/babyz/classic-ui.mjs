@@ -279,10 +279,13 @@ function bindHouseNotices(doc, view) {
     for (const node of doc.querySelectorAll('[id^="picture-status"]')) watch(node, true, "picture");
   }
   doc.addEventListener("babyz-picture-error", ({detail}) => announce(detail, {allowRoutine: true, source: "picture"}));
-  doc.addEventListener("babyz-room-enter", dismissNotice);
-  doc.addEventListener("babyz-house-visit", dismissNotice);
+  for (const eventName of ["babyz-camera-shutter", "babyz-room-enter", "babyz-house-visit"]) {
+    doc.addEventListener(eventName, dismissNotice);
+  }
   doc.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !toast.hidden) dismissNotice();
+    if (event.key === "Escape" && !toast.hidden && !event.defaultPrevented && !doc.querySelector?.("dialog:modal")) {
+      dismissNotice();
+    }
   });
   return notices;
 }

@@ -14,7 +14,7 @@ from server.petz.runtime_assets import load_runtime_assets
 from tools.petz.desktop_voice import write_desktop_voice
 from server.shared.changelog import WEB_ROOT, game_root, read_changelog
 from server.shared.runtime_config import load_runtime_config
-from tools.babyz.desktop_payload import write_babyz_payload
+from tools.babyz.desktop_payload import write_babyz_payload, write_babyz_rabbit_payload
 from tools.oddballz.desktop_payload import write_oddballz_payload
 from tools.petz.image_maker_desktop_payload import write_image_maker_payload
 
@@ -93,6 +93,7 @@ def write_game(root, releases, game, runtime, oddballz_bundle, babyz_house=None)
             raise ValueError('Prepared runtime has no Babyz house')
         bundle = runtime.babyz_bundle_root if runtime else None
         digest = write_babyz_payload(root, house, bundle=bundle)
+        write_babyz_rabbit_payload(root, releases, runtime)
         config['buildId'] = releases.current.identifier if releases is not None else digest
     elif game == 'image-maker':
         digest, cross_game = write_image_maker_payload(root, runtime)

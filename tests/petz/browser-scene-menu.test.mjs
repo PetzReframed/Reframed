@@ -27,14 +27,16 @@ const shown=rows=>rows.map(row=>[row.textContent,row.attributes['aria-checked'],
 
 test('the Scene menu rows have their commands and deployment keys',()=>{
  assert.equal(BROWSER_SCENE_MENU,'menu.scene');
- assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet'],['mosquito',61224,'Disable Mosquito','menu.scene.disableMosquito'],['ship',61225,'Disable Ship','menu.scene.disableShip'],['waves',61226,'Disable Waves','menu.scene.disableWaves'],['weather',61227,'Weather Effects','menu.scene.weather'],['lighting',61228,'Day-Night Effects','menu.scene.lighting'],['room-items',61229,'Room Items','menu.scene.roomItems']]);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet'],['refrigerator-hum',61231,'Disable Refrigerator Hum','menu.scene.disableRefrigeratorHum'],['mosquito',61224,'Disable Mosquito','menu.scene.disableMosquito'],['ship',61225,'Disable Ship','menu.scene.disableShip'],['waves',61226,'Disable Waves','menu.scene.disableWaves'],['outdoor-noises',61232,'Disable Outdoor Noises','menu.scene.disableOutdoorNoises'],['weather',61227,'Weather Effects','menu.scene.weather'],['lighting',61228,'Day-Night Effects','menu.scene.lighting'],['room-items',61229,'Room Items','menu.scene.roomItems']]);
  assert.ok(Object.isFrozen(BROWSER_SCENE_ROWS)&&BROWSER_SCENE_ROWS.every(row=>Object.isFrozen(row)));
  assert.deepEqual(browserSceneRowKeys('mouse-holes'),['menu.scene','menu.scene.mouse_holes_closed','command.61220']);
  assert.deepEqual(browserSceneRowKeys('ants'),['menu.scene','menu.scene.disable_ants','command.61221']);
  assert.deepEqual(browserSceneRowKeys('cockroaches'),['menu.scene','menu.scene.disable_cockroaches','command.61222']);
  assert.deepEqual(browserSceneRowKeys('leaking-faucet'),['menu.scene','menu.scene.leaking_faucet','command.61223']);
+ assert.deepEqual(browserSceneRowKeys('refrigerator-hum'),['menu.scene','menu.scene.disable_refrigerator_hum','command.61231']);
  assert.deepEqual(browserSceneRowKeys('mosquito'),['menu.scene','menu.scene.disable_mosquito','command.61224']);
  assert.deepEqual(browserSceneRowKeys('ship'),['menu.scene','menu.scene.disable_ship','command.61225']);
+ assert.deepEqual(browserSceneRowKeys('outdoor-noises'),['menu.scene','menu.scene.disable_outdoor_noises','command.61232']);
  assert.deepEqual(browserSceneRowKeys('weather'),['menu.scene','menu.scene.weather_effects','command.61227']);
  assert.deepEqual(browserSceneRowKeys('lighting'),['menu.scene','menu.scene.day_night_effects','command.61228']);
  assert.deepEqual(browserSceneRowKeys('unknown'),[]);

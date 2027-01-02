@@ -11,6 +11,11 @@ import {createNativeAreaPermissions} from '../../web/petz/native-area-permission
 import {createNativeRegionAdd} from '../../web/petz/native-region-add.js';
 import {createNativeSurfaceMapAllocation} from '../../web/petz/native-surface-map-allocation.js';
 import {registerNativeScenePropTables} from '../../web/petz/native-kitchen-prop-tables.js';
+import {NATIVE_KITCHEN_CABINET_TABLES} from '../../web/petz/native-kitchen-cabinet.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {nativeFamilyRoomBackgroundTables} from '../../web/petz/native-family-room-background.js';
+import {NATIVE_DOOR_TABLES} from '../../web/petz/native-adoption-door.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../../web/petz/native-mouse-sprite-construction.js';
 
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.hostServices.allocateNativePetConstruction(n),blocks=[];
@@ -230,4 +235,47 @@ test('room viewport debug shows the cropped physical bounds inside the full draw
  f.show({x:0,y:0,sourceX:0,sourceY:0});f.api.set(true);
  const room=f.records.at(-1).geometry.rects.find(rect=>rect.kind==='room');
  assert.deepEqual(room,{kind:'room',label:'Room viewport',x:320,y:0,width:1280,height:650});
+});
+
+test('Kitchen cabinets, active Case buttons, clickable room props and mice expose exact hit, shelf and draw bounds',()=>{
+ const f=fixture();
+ const cabinetCells=f.words([100,120,140,160,140,120,180,160]);
+ const cabinet=actor({
+  field0:NATIVE_KITCHEN_CABINET_TABLES.root,flag3667:0,field353c:0,
+  field3c60:90,field3c64:110,field3c68:190,field3c6c:220,
+  field3c70:90,field3c74:110,field3c78:115,field3c7c:220,
+  field3c80:100,field3c84:120,field3c88:180,field3c8c:200,
+  field3ca8:cabinetCells,field3cac:2,
+ });
+ const suitcase=createNativeCaseConstruction({...f.world,nextRandom:()=>0}).construct(f.alloc(0x43bc),1);
+ const caseBytes=f.heap.bytes(f.heap.owner(suitcase.execution)),caseView=new DataView(caseBytes.buffer,caseBytes.byteOffset,caseBytes.byteLength);
+ caseBytes[0x3e30]=1;
+ caseView.setInt32(0x3c74,600,true);caseView.setInt32(0x3c78,400,true);caseView.setInt32(0x3c7c,640,true);caseView.setInt32(0x3c80,420,true);
+ Object.assign(suitcase.execution,{flag3667:0,field3c60:1,field3d30:3,field3de8:650,field3dec:400,field3df0:740,field3df4:490,field3e10:0});
+ caseView.setInt32(0x3ce4,660,true);caseView.setInt32(0x3ce8,492,true);caseView.setInt32(0x3cec,679,true);caseView.setInt32(0x3cf0,503,true);
+ const familyMod={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256};
+ const fireSwitch=actor({field0:nativeFamilyRoomBackgroundTables(familyMod,'background').root,flag3667:0,field3c60:448,field3c64:92,field3c68:491,field3c6c:129});
+ const familyWindow=actor({field0:nativeFamilyRoomBackgroundTables(familyMod,'foreground').root,flag3667:0,field140:882,field144:56,field148:1024,field14c:216});
+ f.world.wideFamilyWindowActive=()=>true;f.world.restoredFamilyRoom=true;
+ const sinkTable={};registerNativeScenePropTables('sink',sinkTable,{});
+ const sink=actor({field0:sinkTable,flag3667:0,field140:460,field144:140,field148:570,field14c:180});
+ const petDoor=actor({field0:NATIVE_DOOR_TABLES.root,flag3667:0,field140:20,field144:300,field148:80,field14c:390});
+ const mouse=actor({field0:NATIVE_MOUSE_SPRITE_TABLES.root,flag3667:0,field140:310,field144:410,field148:340,field14c:430});
+ f.actors([cabinet,suitcase,fireSwitch,familyWindow,sink,petDoor,mouse]);
+ f.show({x:0,y:0,sourceX:0,sourceY:0});f.api.set(true);
+ let rects=f.records.at(-1).geometry.rects;
+ assert.ok(rects.some(r=>r.kind==='hit'&&r.label==='Cabinet door'&&r.x===538&&r.y===110&&r.width===100));
+ assert.ok(rects.some(r=>r.kind==='hit'&&r.x===1048&&r.y===400&&r.width===40&&r.height===20),'enabled Case button hitbox');
+ assert.ok(rects.some(r=>r.kind==='hit'&&r.label==='Case scroll'&&r.x===1108&&r.y===492));
+ assert.ok(rects.some(r=>r.kind==='hit'&&r.label==='Fireplace switch'&&r.x===896&&r.y===92));
+ assert.ok(rects.some(r=>r.kind==='hit'&&r.label==='Window'&&r.x===1330&&r.y===56&&r.width===81),'widescreen Family Room window clamps right curtain');
+ assert.ok(rects.some(r=>r.kind==='hit'&&r.label==='Sink'&&r.x===908&&r.y===140));
+ assert.ok(rects.some(r=>r.kind==='hit'&&r.label==='Door'&&r.x===468&&r.y===300));
+ assert.ok(rects.some(r=>r.kind==='draw'&&r.x===758&&r.y===410&&r.width===30&&r.height===20),'mouse draw bounds');
+ cabinet.execution.field353c=2;
+ f.show({x:0,y:0,sourceX:0,sourceY:0});
+ rects=f.records.at(-1).geometry.rects;
+ assert.ok(rects.some(r=>r.kind==='shelf'&&r.label==='Cabinet inventory'&&r.x===548&&r.y===120&&r.width===80));
+ assert.ok(rects.some(r=>r.kind==='hit'&&r.label==='Cabinet close'&&r.x===538&&r.y===110&&r.width===25));
+ assert.equal(rects.filter(r=>r.kind==='shelf'&&!r.label).length,2,'open cabinet publishes its two shelf slot cells');
 });

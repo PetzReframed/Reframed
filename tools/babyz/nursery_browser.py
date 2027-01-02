@@ -36,6 +36,8 @@ from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.babyz.restored_toys import (RESTORED_ADJECTIVES, RESTORED_DOLLS, RESTORED_RATTLES, SURPRISE_BOX_GROUPS,
                                        SURPRISE_BOX_SOUNDS, SURPRISE_LID_GROUPS, SURPRISE_LID_SOUNDS, SURPRISE_TOYS,
                                        restored_skeleton, restored_source_module, surprise_frames)
+from tools.babyz.petz_shared_toys import (composite_rgba_framed_picture, petz_frames_of,
+                                          petz_propeller_plane_sounds, petz_toy_groups_and_attrs)
 from tools.babyz.room_inventory import catalogue
 from tools.petz.assets import sounds_flac
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -46,6 +48,8 @@ def image_source(png: bytes) -> str:
 
 
 def frame_source(frame: dict, colors: list[str]) -> str:
+    if "png" in frame:
+        return image_source(frame["png"])
     w, h = frame["width"], frame["height"]
     pixels = [None] * (w * h)
     draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
@@ -1258,8 +1262,14 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
     # The second LoadInfo entry is the seed and the flower it becomes, or the Surprise Lid, separate from the box.
     if not garment and toy_name not in TREATS:
         settings += toy_class_setting(toy, 1 if toy_name in SEEDS or toy_name == "Surprise Lid" else 0)
-    frames = (surprise_frames(toy, name, colors) if toy_name in SURPRISE_TOYS else
-              decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"])
+    petz_frames = None if garment else petz_frames_of(toy, name)
+    if petz_frames is not None:
+        frames = petz_frames
+        groups, extra_settings = petz_toy_groups_and_attrs(toy, toy_name, groups)
+        settings += extra_settings
+    else:
+        frames = (surprise_frames(toy, name, colors) if toy_name in SURPRISE_TOYS else
+                  decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"])
     if toy_id in BALLS:
         # A ball also shows the rolling groups its filmstrip names. Sprite_Ball::RunUpdate pushes none that the
         # filmstrip lacks (GetCommentIndex below 0, VA 0x691e08, babyz/toys.md#the-roll-of-the-balls).
@@ -1296,19 +1306,27 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                 dial = frames[min(named_frame(frames, name, "HangingA"), start + index) + CLOCK_FACE_STEP]
                 face = f' data-face="{dial["left"]},{dial["top"]},{dial["right"]},{dial["bottom"]}"'
             w, h = frame["width"], frame["height"]
-            pixels = [None] * (w * h)
-            draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
-            if toy_name in PICTURE_BOOKS and page <= len(BOOK_SPREADS):
-                # Only a resting spread shows its two pictures. DrawFilmstripImage masks index 253 and places them
-                # relative to the book's draw rectangle (Sprite_Picture_Book_Base::draw_current_page_images, VA 0x6a4e5f).
-                for side, x, y in (("l", 12, 30), ("r", 125, 17)):
-                    art = frames[named_frame(frames, name, f"p{page}{side}")]
-                    draw_frame(pixels, w, h, art, x - art["left"], y - art["top"])
-            if picture is not None:
-                inset = frames[start + index + 9]
-                draw_framed_picture(pixels, frame, inset, picture, colors)
-                face = f' data-inset="{inset["left"]},{inset["top"]},{inset["width"]},{inset["height"]}"'
-            src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+            if "rgba" in frame:
+                if picture is not None:
+                    inset = frames[start + index + 9]
+                    src = image_source(composite_rgba_framed_picture(frame, inset, picture, colors))
+                    face = f' data-inset="{inset["left"]},{inset["top"]},{inset["width"]},{inset["height"]}"'
+                else:
+                    src = frame_source(frame, colors)
+            else:
+                pixels = [None] * (w * h)
+                draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+                if toy_name in PICTURE_BOOKS and page <= len(BOOK_SPREADS):
+                    # Only a resting spread shows its two pictures. DrawFilmstripImage masks index 253 and places them
+                    # relative to the book's draw rectangle (Sprite_Picture_Book_Base::draw_current_page_images, VA 0x6a4e5f).
+                    for side, x, y in (("l", 12, 30), ("r", 125, 17)):
+                        art = frames[named_frame(frames, name, f"p{page}{side}")]
+                        draw_frame(pixels, w, h, art, x - art["left"], y - art["top"])
+                if picture is not None:
+                    inset = frames[start + index + 9]
+                    draw_framed_picture(pixels, frame, inset, picture, colors)
+                    face = f' data-inset="{inset["left"]},{inset["top"]},{inset["width"]},{inset["height"]}"'
+                src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
             visible = "" if page == initial_group and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}"{face} x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
@@ -1321,9 +1339,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         images.append(f'<path data-clock-hands="" fill="{colors[CLOCK_HAND_COLOR]}" d=""/>')
         for frame in filmstrip_group(frames, named_frame(frames, name, "TimeA")):
             w, h = frame["width"], frame["height"]
-            pixels = [None] * (w * h)
-            draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
-            src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+            src = frame_source(frame, colors)
             images.append(f'<image data-clock-swing="" x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}" display="none"/>')
     # A treat's model is named for its kind, whatever its class, and so is a block's.
@@ -1593,6 +1609,15 @@ def room_toy_effects(game_dir: Path, room: str, names, width: int, height: int, 
             calls += [(f"{kind}-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
                       (f"{kind}-drop", 'playFoley(toySounds.plastic, "contact")'),
                       (f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")')]
+    if "Plane" in names and (resources / "Toyz/Plane.toy").is_file():
+        plane_sounds = petz_propeller_plane_sounds(PeFile(resources / "Toyz/Plane.toy"))
+        if plane_sounds is not None:
+            sounds["propellerPlane"] = plane_sounds
+            calls += [("plane-fly", 'playFoley(toySounds.propellerPlane, "fly")'),
+                      ("plane-fly5", 'playFoley(toySounds.propellerPlane, "fly5")'),
+                      ("plane-bank", 'playFoley(toySounds.propellerPlane, "bank")'),
+                      ("plane-uturn", 'playFoley(toySounds.propellerPlane, "uturn")'),
+                      ("plane-land", 'playFoley(toySounds.propellerPlane, "stop")')]
     if "Firetruck" in names:
         truck = PeFile(resources / "Toyz/Firetruck.toy")
         sounds["firetruck"] = sound_bank(truck, truck, language, "SOUNDS_TRUK_F1", FIRETRUCK_SOUNDS)
@@ -2239,7 +2264,7 @@ svg[width="0"][height="0"] {{ position:absolute; width:0; height:0; overflow:hid
 .scene input[type=checkbox], .scene button {{ position:absolute; appearance:none; cursor:pointer; background:transparent; padding:0; border:0; margin:0 }}
 .scene :focus-visible {{ outline:3px solid #235adb; outline-offset:-3px; z-index:1 }}
 .scene :focus:not(:focus-visible) {{ outline:none }}
-.scene img[hidden] {{ display:none }}
+.scene img[hidden], .scene canvas[hidden] {{ display:none }}
 .scene canvas {{ position:absolute; pointer-events:none; image-rendering:pixelated }}
 .scene #babyz-chest, .scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .movable-toy image, .movable-toy [data-toy-frame] rect {{ pointer-events:all; cursor:grab }}

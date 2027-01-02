@@ -45,7 +45,7 @@ export function createDesktopAssetTrial(context){
 // Change the current Area and its resources at the game's normal task
 // boundary. Wait for fresh frames only after the update timer has resumed.
 export function createBrowserAssetTrial(context){
- const {world,snapshot,trialOverrides,atRest,canStart,openPet,mount}=context;
+ const {world,snapshot,trialOverrides,atRest,canStart,openPet,mount,whenIdle=operation=>operation()}=context;
  // The room belongs to the editor. Draft actors and file overrides belong to
  // one run and are gone before the next draft can enter that same room.
  let pen=null,session=null;
@@ -53,13 +53,15 @@ export function createBrowserAssetTrial(context){
   if(pen)throw Error('The Test Pen is already open.');
   const fill=background==='transparent'?'transparent':caseTextRgb(background);
   if(!fill)throw Error('Expected "transparent" or a six-digit Test Pen background color.');
-  if(!canStart())throw Error('Return to a running room before opening the Test Pen.');
   const p=pen={};
   try{
-   p.opening=atRest(async()=>{
-    p.scene=openTrialScene(context);
-    try{paintBackground(context,fill);}
-    catch(error){await p.scene.close();throw error;}
+   p.opening=whenIdle(()=>{
+    if(!canStart())throw Error('Return to a running room before opening the Test Pen.');
+    return atRest(async()=>{
+     p.scene=openTrialScene(context);
+     try{paintBackground(context,fill);}
+     catch(error){await p.scene.close();throw error;}
+    });
    });
    await p.opening;
   }catch(error){pen=null;throw error;}
@@ -87,8 +89,8 @@ export function createBrowserAssetTrial(context){
    await p.creating?.catch(()=>{});
    try{await stop();}
    finally{
-    try{await atRest(()=>p.scene.close());}
-    finally{pen=null;}
+    try{if(p.scene)await atRest(()=>p.scene.close());}
+    finally{if(pen===p)pen=null;}
    }
   })();
  }

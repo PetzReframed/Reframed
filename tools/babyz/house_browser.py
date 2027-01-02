@@ -117,7 +117,7 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 #babyz-house[data-toolbar-hidden] { --bar-height:0px }
 #babyz-house[data-toolbar-hidden] #house-toolbar { display:none !important }
 #babyz-house .room-viewport { max-width:var(--room-width); margin-inline:auto }
-#babyz-house .scene[data-toy-hand], #babyz-house .scene[data-toy-hand] * { cursor:var(--toy-hand) !important }
+#babyz-house .scene canvas#yard-rabbit, #babyz-house .scene canvas[data-yard-rabbit] { image-rendering:auto; pointer-events:none }
 #babyz-house > p:has(#babyz-chest-choice) { display:none }
 :where([role=menubar]) button { cursor:pointer; border-radius:8px }
 :where([role=menubar]) button:disabled { opacity:.5; cursor:wait }

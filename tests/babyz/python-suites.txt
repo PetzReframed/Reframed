@@ -57,3 +57,4 @@ tests.babyz.test_installed_toy_car
 tests.babyz.test_installed_toy_used
 tests.babyz.test_installed_toys
 tests.babyz.test_installed_travel
+tests.babyz.test_petz_shared_toys

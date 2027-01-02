@@ -15,6 +15,11 @@ Family Room's pets coming along.
 disables idle drip animation and sound in both room sets when checked. It starts
 unchecked, allowing leaks, and keeps the player's choice between visits. Manually
 opening the taps still runs the water.
+[Scene > Disable Refrigerator Hum](../interface/scene-menu.md#disable-refrigerator-hum)
+stops an active compressor hum loop immediately and prevents periodic refrigerator
+hum cycles in both room sets while checked. In the Petz 4 room set, where open
+Kitchen windows play outdoor ambience, [Scene > Disable Outdoor Noises](../interface/scene-menu.md#disable-outdoor-noises)
+is also offered and silences those window sounds per room.
 
 **Bundle and catalog.** The bundle carries `Area/Kitchen.env` in its files
 and its data resources in packet `kitchen` (`native_kitchen_resource_packet`,

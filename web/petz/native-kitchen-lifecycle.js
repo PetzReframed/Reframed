@@ -71,6 +71,15 @@ export function createNativeKitchenLifecycle(world){
  function* runUpdateTask(area,updateScenePhase){
   const shell=()=>call('getShlGlobals'),h=nativeRuntimeMemoryFor(area);if(!world.restoredRoomSet?.Kitchen)h.bytes(shell(),1,1)[0]=1;
   if(world.runNativeKitchenBaseAreaUpdateTask!==undefined)yield*resolveNativeTaskResultTask(call('runNativeKitchenBaseAreaUpdateTask',area));else yield*createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);
+  if(world.nativeGameplay?.disableRefrigeratorHum===true){
+   area.flagc94=0;area.fieldc98=-1;
+   if(area.flagca8&255){
+    const phases=createNativeFamilyRoomBackgroundPhases(world),actor=soundActor(area),hum=createNativeHeapRecordViews(h,h.owner(area)).record(0xca0,20);
+    if(Number(phases.valid(actor,hum))&255)phases.stop(actor,hum);
+    area.flagca8=0;
+   }
+   return;
+  }
   if((shell().field368%20)!==0)return;
   frame(area,20,(h,raw,v)=>{const out=v.record(0,20);
    if(area.flagc94&255){const r=(call('nextRandom')>>2)%100;area.flagc94=Number(r<95||shell().field368<((area.fieldc9c+200)|0));

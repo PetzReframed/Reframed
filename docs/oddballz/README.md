@@ -33,6 +33,7 @@ For test coverage, see the [testing overview](testing/README.md), [tests](testin
 
 | Bug | Summary |
 | --- | --- |
+| [Hardware mouse hand cursors could fall back to the system arrow](bugs/port/cursor-png-and-focus-recovery.md) | Encode monochrome `.cur` hand cursors as RGBA PNGs across the Oddballz stage and restore the resting hand after off-stage release or window refocus. |
 | [A returning Honker's calendar response stopped the game](bugs/port/returning-honkers-calendar-response-stopped-the-game.md) | Response 238 to calendar event 169 stopped the game. |
 | [Loose eyes headed for the Shelf](bugs/port/loose-eye-shelf-target.md) | A popped-out eye could head for the Shelf when it chose its Oddball. |
 | [A hatchling could overlook a loose Grub](bugs/port/hatchling-overlooked-loose-grub.md) | A previous visitor's food reaction could suppress the incoming creature's first loose-Grub check. |

@@ -437,17 +437,27 @@ class RebuiltChestTests(unittest.TestCase):
 
     def test_each_prepared_storage_picture_has_a_small_away_frame(self):
         from tools.babyz.house_browser import NURSERY_MODULE, indexed_bitmap
+        from tools.babyz.petz_shared_toys import PETZ_TOYS_DIR
+        petz_shared = (PETZ_TOYS_DIR / "Towel/sprites/TOWL_T1_AWAY.spr").is_file()
         colors = indexed_bitmap(PeFile(self.game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
         pictures = chest_pictures(self.game, colors)
         self.assertEqual(pictures.count("<image "), len(CHEST_TOYS))
         for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68),
-                                    ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
+                                    ("stuffed-man", 33, 31),
+                                    ("towel", 52 if petz_shared else 54, 17),
+                                    ("cuckoo-clock", 36, 42 if petz_shared else 43),
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
-                                    ("rose-seeds", 37, 35), ("bubble-machine", 43, 35), ("flowers", 21, 39),
-                                    ("tulip-seed", 29, 32), ("daisy-seed", 22, 32), ("rose-seed", 20, 28),
-                                    ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21),
+                                    ("rose-seeds", 32, 29) if petz_shared else ("rose-seeds", 37, 35),
+                                    ("bubble-machine", 43, 35), ("flowers", 21, 39),
+                                    ("tulip-seed", 29, 32),
+                                    ("daisy-seed", 22, 31 if petz_shared else 32),
+                                    ("rose-seed", 20, 27 if petz_shared else 28),
+                                    ("rag", 43, 17),
+                                    ("sponge", 44, 29) if petz_shared else ("sponge", 23, 31),
+                                    ("spoon", 48, 21),
                                     ("medicine-bottle", 23, 47), ("block-bucket", 46, 54),
-                                    ("cracker-box", 67, 41), ("cookie-jar", 56, 49), ("milk-bottle", 17, 42),
+                                    ("cracker-box", 67, 41), ("cookie-jar", 56, 49),
+                                    ("milk-bottle", 15, 33) if petz_shared else ("milk-bottle", 17, 42),
                                     ("banana-food-jar", 25, 25), ("carrot-food-jar", 25, 25),
                                     ("peas-food-jar", 25, 26), ("veggies-food-bowl", 41, 19),
                                     ("oatmeal-food-bowl", 41, 19), ("bowl-of-meat-with-gravy", 41, 19)):

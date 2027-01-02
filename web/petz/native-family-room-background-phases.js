@@ -147,7 +147,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   const s=actor.execution,out=createNativeHeapRecordViews(heap,raw).record(0,20);
   use('runNativeFamilyRoomBaseUpdate',a=>runNativeAlpoUpdate(a,world,updateScenePhase),actor);
   if(s.flag3c60&&(call('getShlGlobals').field368|0)%20===0){
-   if(s.flag3c61){if(Number(child(actor,0x2b8,30))&255){const table=s.field0,index=(random()>>2)%13;virtual(actor,table,0x2a4,out,index,0,100,50,0);}s.flag3c61=Number(child(actor,0x2b8,90))&255;}
+   if(s.flag3c61){if(Number(child(actor,0x2b8,30))&255){const table=s.field0,index=(random()>>2)%13,area=s.field3b64??world.global66a820;if(world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)!==true){virtual(actor,table,0x2a4,out,index,0,100,50,0);world.nativeSceneOptions?.noteOutdoorSound?.(area,out,actor);}}s.flag3c61=Number(child(actor,0x2b8,90))&255;}
    else s.flag3c61=Number(child(actor,0x2b8,3))&255;
   }
   return child(actor,0x1f8);

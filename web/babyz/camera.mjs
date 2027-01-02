@@ -185,6 +185,12 @@ function photoShot(doc, scene, size, {background, kind, last}) {
   for (const node of scene.querySelectorAll("svg[data-record-layer]")) {
     if (visible(node) && drawn(node.firstElementChild)) sprites.push({node, rect: node.babyzRecordRect()});
   }
+  const rabbit = scene.querySelector("[data-yard-rabbit]");
+  if (rabbit && !rabbit.hidden && visible(rabbit) && rabbit.dataset.hitRect) {
+    const [l, t, r, b] = rabbit.dataset.hitRect.split(",").map(Number);
+    const clamped = [Math.max(0, l), Math.max(0, t), Math.min(size[0], r), Math.min(size[1], b)];
+    if (clamped[2] > clamped[0] && clamped[3] > clamped[1]) sprites.push({node: rabbit, rect: clamped});
+  }
   // A door can stop a stain drawing (+0x4510) without clearing its photo flag (+0x3dde). The frame's
   // room coordinates remain available while the open door hides the image (0x659309, 0x628b72).
   for (const node of scene.querySelectorAll("svg.food-stains > image[data-food-stain]")) {
@@ -196,8 +202,8 @@ function photoShot(doc, scene, size, {background, kind, last}) {
   if (crib && drawn(crib)) sprites.push({node: crib, rect: bounds(crib)});
   const {rect, joined} = photoRect(chosen.babies.map(bounds), sprites, held);
   const keep = background ? null : [...chosen.babies, ...parts, ...joined.map(sprite => sprite.node)];
-  const layers = photoLayers(scene, visible).filter(node => !keep || (node.localName === "svg" &&
-    keep.some(kept => node.contains(kept))));
+  const layers = photoLayers(scene, visible).filter(node => !keep || keep.includes(node) ||
+    (node.localName === "svg" && keep.some(kept => node.contains(kept))));
   const resolve = usedBy(doc), place = keepPlace(keep), shown = displayedIn(view);
   const toPhoto = matrix => photoMatrix(matrix, box, size, rect);
   const steps = layers.flatMap(node => node.localName !== "svg" ? [{source: node, rect: snapped(toRoom(node))}] :

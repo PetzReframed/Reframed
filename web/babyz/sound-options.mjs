@@ -96,8 +96,25 @@ export function createBabyzSoundController(doc, storage = null) {
     }
   }
 
+  const rabbitMuted = () => state.muted || state.volume <= 0 ||
+    (state.petsVolume <= 0 && state.effectsVolume <= 0) ||
+    (backgroundMute && isBackground());
+  const soundDetail = () => ({
+    on: !state.muted && state.volume > 0,
+    area: state.ambienceVolume > 0,
+    front: backgroundMute,
+    focused,
+    hidden: Boolean(doc?.hidden),
+    muted: rabbitMuted(),
+  });
+  doc?.addEventListener?.("babyz-sound-query", event => {
+    if (event?.detail) Object.assign(event.detail, soundDetail());
+  });
+
   function refresh() {
     for (const [audio, group] of active) applyToAudio(audio, group);
+    const EventCtor = doc?.defaultView?.CustomEvent ?? CustomEvent;
+    doc?.dispatchEvent?.(new EventCtor("babyz-sound-state", {detail: soundDetail()}));
   }
 
   doc?.addEventListener?.("babyz-audio", ({detail}) => {
@@ -214,8 +231,14 @@ export function bindSoundOptions(doc, storage) {
     audio.addEventListener("ended", forget);
     audio.addEventListener("error", forget);
   });
+  const rabbitMuted = () => !on || (frontOnly && (!focused || Boolean(doc.hidden)));
+  const soundDetail = () => ({on, area: ambient, front: frontOnly, focused, hidden: Boolean(doc.hidden), muted: rabbitMuted()});
+  doc.addEventListener("babyz-sound-query", event => {
+    if (event.detail) Object.assign(event.detail, soundDetail());
+  });
   function refresh() {
     for (const [audio, group] of active) apply(audio, group);
+    doc.dispatchEvent(new CustomEvent("babyz-sound-state", {detail: soundDetail()}));
   }
   function save() {
     on = master.checked;

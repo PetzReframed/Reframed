@@ -116,6 +116,7 @@ tests/babyz/toy-car.test.mjs
 tests/babyz/bubbles.test.mjs
 tests/babyz/butterflies.test.mjs
 tests/babyz/bunny.test.mjs
+tests/babyz/petz-shared-toys.test.mjs
 tests/babyz/block-bucket.test.mjs
 tests/babyz/blocks.test.mjs
 tests/babyz/cuckoo-clock.test.mjs
@@ -264,6 +265,7 @@ tests/petz/native-world-controller-destruction.test.mjs
 tests/petz/native-world-frame-actor-drawing.test.mjs
 tests/petz/native-world-frame-publication.test.mjs
 tests/petz/restored-room-weather.test.mjs
+tests/petz/babyz-rabbit-world.test.mjs
 tests/oddballz/oddballz-cat-sliders.test.mjs
 tests/oddballz/oddballz-cursor-sprite.test.mjs
 tests/oddballz/oddballz-look-tracking.test.mjs

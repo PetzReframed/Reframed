@@ -1,0 +1,28 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Babyz Reframed's Back Yard now welcomes an interactive rabbit powered by Petz Reframed instead of the silent untouchable toy bunny. It hops into the yard from outside with full fur textures and coat patterns (even when all Babyz are visiting Grandma's House), can lean and hop partially off the edges of the screen like in Petz Reframed, carries balls and toys in its mouth with Petz Reframed's mouth-interleaved rendering, layers cleanly behind the Petz Carrying Case without snagging on it, respects the yard wall, Dinosaur Slide, tree and room furniture, and can hop onto or be placed on the stone wall and tree limbs while you pet it, pick it up, roll balls, offer snacks or a milk bottle, photograph it, and call it by voice."
+    },
+    {
+      "type": "add",
+      "message": "Upgraded 21 shared Babyz Reframed toys with higher-color and 24-bit anti-aliased Petz Reframed sprite frames and behaviors, including eight-direction Beach Ball rolling, Watering Can plant growth rush on sprouted Tulip, Daisy and Rose seeds, regrowing six-stage Flowers that attract outdoor butterflies in the Back Yard, and the aerobatic Propeller Plane with flight maneuvers, screen-edge passes and propeller sounds."
+    },
+    {
+      "type": "add",
+      "message": "Added Petz-style ledges across all seven Babyz Reframed rooms (including the Back Yard stone wall and tree limbs, Nursery windowsill and bookcase top, Playroom windowsills, Kitchen stove top, windowsills and counters, Family Room sofa arm, and Attic boxes and TV top) so non-baby items and the visiting rabbit can land and rest on visible ledges."
+    },
+    {
+      "type": "add",
+      "message": "Upgraded Options > Debug Options... > Show Room Boundaries And Hitboxes across Babyz Reframed and Petz Reframed with a shared labeled canvas overlay featuring non-overlapping leader labels, stepped floor surface horizons, merged outer region polygons, closet, refrigerator, cabinet and Carrying Case shelf cells and toolbar buttons, clickable windows, switches, sinks and doors, draw bounds for non-grabbable creatures and live plants, and live spherical pickup hit-balls on Babyz."
+    },
+    {
+      "type": "fix",
+      "message": "Restored the always-visible hand mouse cursor across Babyz Reframed rooms (including Petz scruff-pickup grip animations when lifting the rabbit, plus toy grip and petting hand animations on hosted pages) and fixed Oddballz Reframed's hardware hand cursor so it renders reliably across browsers and recovers after releasing outside the playpen."
+    },
+    {
+      "type": "add",
+      "message": "Added Disable Refrigerator Hum to Petz Reframed's Scene menu in the Kitchen for both the Petz 4 and Petz 5 room sets, and added per-room Disable Outdoor Noises across outdoor scenes, rooms whose openable windows play outdoor sounds, and custom playscenes with ambient background audio."
+    }
+  ]
+}

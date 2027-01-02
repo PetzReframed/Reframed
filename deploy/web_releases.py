@@ -30,6 +30,7 @@ CONTENT_TYPES = {
 ODDBALLZ_ENTRIES = {'oddballzApp': '.js', 'oddballzStyle': '.css'}
 ODDBALLZ_PREFIX = 'oddballz-'
 ODDBALLZ_INDEX = 'oddballz.html'
+BABYZ_RABBIT_ENTRIES = {'babyzRabbit': '.js'}
 
 
 def _plain(path: Path, root: Path):
@@ -97,6 +98,8 @@ def load_release(directory: Path, identifier: str) -> WebRelease:
     required = {'app': '.js', 'worker': '.js', 'voiceWorker': '.js', 'voiceWorklet': '.js', 'style': '.css'}
     if set(entries) & set(ODDBALLZ_ENTRIES):
         required |= ODDBALLZ_ENTRIES
+    if set(entries) & set(BABYZ_RABBIT_ENTRIES):
+        required |= BABYZ_RABBIT_ENTRIES
     if set(entries) != set(required):
         raise ValueError('Incomplete release entrypoints')
     files = {}

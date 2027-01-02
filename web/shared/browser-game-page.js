@@ -35,7 +35,7 @@ export function createBrowserGameStatus({status,viewport}){
  function hide(){revision++;if(timer!==null)view.clearTimeout?.(timer);timer=null;status.hidden=true;}
  function show(text,role='status',{duration=0}={}){
   hide();status.textContent=text;status.setAttribute('role',role);status.setAttribute('aria-live',role==='alert'?'assertive':'polite');status.hidden=false;position();
-  if(role!=='alert'&&duration>0&&typeof view.setTimeout==='function'){const current=revision;timer=view.setTimeout(()=>{if(current===revision)hide();},duration);}
+  if(duration>0&&typeof view.setTimeout==='function'){const current=revision;timer=view.setTimeout(()=>{if(current===revision)hide();},duration);}
  }
  view.addEventListener?.('resize',position);view.addEventListener?.('scroll',position,true);viewport.addEventListener?.('scroll',position);view.visualViewport?.addEventListener('resize',position);view.visualViewport?.addEventListener('scroll',position);
  return Object.freeze({show,hide,position});

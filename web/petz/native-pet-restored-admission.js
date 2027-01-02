@@ -32,6 +32,12 @@ export function createNativePetRestoredAdmission(world){
   output.field0=x;output.field4=y;return output;
  }
  function floor(area,table,point){
+  if(isNativePlaypenAreaTable(table)&&area?.babyzSurfaceMap){
+   const map=area.babyzSurfaceMap,first=shell(),left=scalar(first,0x2ac),right=scalar(first,0x2b4);
+   let x=point.field0;if(x<=left)x=left;if(x>=right)x=right>left?(right-1)|0:right;
+   const h=nativeRuntimeMemoryFor(map);if(!h)fail('shared SurfaceMap');const values=h.readPointer(map,0x18),column=divide(x,scalar(map,0x14));
+   return scalar(values,Math.imul(surfaceMapIndex(column,h.bytes(values).byteLength/4),4));
+  }
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||(table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.transitory)||isNativePlaypenAreaTable(table))return 0;
   if(table!==NATIVE_DOWNLOAD_AREA_TABLES.root&&!isNativeAdoptionAreaTable(table)&&!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))||isNativeEditorAreaTable(table)))return call('invokeUnknownNativeRestoredAreaVirtual',area,table,0xbc,point);
   const map=area.fieldc28;let x=point.field0;const y=point.field4;void y;

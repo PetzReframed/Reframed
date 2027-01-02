@@ -155,6 +155,25 @@ SHORT_LEDGES = {
     "Kitchen": ((712, 54, 832, 74), (641, 164, 704, 184), (295, 170, 437, 190)),
 }
 
+# Port addition: Petz-style room ledges mapped across the seven playable rooms for movable non-baby items
+# and the Back Yard's visiting Petz rabbit, leaving Babyz strictly on their own furniture seats.
+PORT_LEDGES = {
+    "Attic": ((0, 228, 52, 248), (52, 184, 136, 204), (418, 198, 584, 218), (714, 168, 782, 188),
+              (860, 174, 952, 194)),
+    "Back Yard": ((12, 86, 120, 106), (348, 134, 500, 154), (505, 152, 785, 172), (915, 150, 1016, 170),
+                  (825, 122, 895, 142), (925, 76, 985, 96)),
+    "Family Room": ((248, 236, 312, 256),),
+    "Kitchen": ((0, 192, 56, 212), (340, 124, 668, 144), (826, 164, 888, 184), (928, 136, 1024, 156)),
+    "Nursery": ((180, 178, 505, 198), (136, 238, 526, 258)),
+    "Playroom": ((0, 185, 86, 205), (132, 190, 240, 210), (885, 198, 1024, 218)),
+}
+
+ROOM_LEDGES = {
+    room: (*SHORT_LEDGES.get(room, ()), *PORT_LEDGES.get(room, ()))
+    for room in ("Attic", "Back Yard", "Clothes Closet", "Family Room", "Kitchen", "Nursery", "Playroom")
+    if SHORT_LEDGES.get(room) or PORT_LEDGES.get(room)
+}
+
 
 def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int, adopted_count: int,
                          *, room_pose: bool = False, play_nursery: bool = False, room_name: str = "Nursery") -> str:
@@ -186,7 +205,7 @@ def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int
         floors = ",".join(str(horizon_at(x)) for x in columns)
         room_floors = ",".join(str(horizon_at(x)) for x in range(0, width, cell))
         materials = ",".join(surface["materials"])
-        ledges = ";".join(",".join(map(str, ledge)) for ledge in SHORT_LEDGES.get(room_name, ()))
+        ledges = ";".join(",".join(map(str, ledge)) for ledge in ROOM_LEDGES.get(room_name, ()))
         placement = (f'data-first-x="{columns.start}" data-entry-floors="{floors}" '
                      f'data-floor-cell="{cell}" data-room-floors="{room_floors}" data-room-materials="{materials}" '
                      + (f'data-room-ledges="{ledges}" ' if ledges else ""))

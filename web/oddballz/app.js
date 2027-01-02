@@ -47,7 +47,7 @@ import {createBrowserNameTagLayer} from '../shared/browser-name-tags.js';
 import {oddballzEggLeftHit,oddballzOnCrate} from './egg.js';
 import {oddballzUnitEgg,oddballzUnits,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT} from './units.js';
 import {oddballzToysOutText} from './toy-copies.js';
-import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
+import {ODDBALLZ_CURSOR_RESOURCE,oddballzCursorIdle} from './cursor.js';
 import {loadOddballzShelfWaves,bindOddballzShelfWaves,createOddballzPlaypenWaveOutput,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
 import {bindOddballzCameraNotice,bindOddballzPhotoPreview,oddballzPhotoOptions,oddballzPhotoPictures} from './photo-page.js';
 import {bindOddballzPopBoxJukebox} from './pop-box-jukebox.js';
@@ -748,10 +748,72 @@ export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,
  }
  return retire;
 }
-// A cursor resource as the page's cursor: the .cur file itself, at the hotspot it records.
+// Decode a stock 32x32 1-bpp Windows .cur resource into an 8-bit RGBA PNG so browsers
+// without .cur CSS cursor support (such as WebKit) still display the original hand cursor.
+let cursorCrcTable=null;
+function cursorPngCrc(buf,start,len){
+ if(!cursorCrcTable){
+  cursorCrcTable=new Uint32Array(256);
+  for(let i=0;i<256;i++){
+   let c=i;
+   for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);
+   cursorCrcTable[i]=c>>>0;
+  }
+ }
+ let c=0xffffffff;
+ for(let i=start,end=start+len;i<end;i++)c=cursorCrcTable[(c^buf[i])&255]^(c>>>8);
+ return (c^0xffffffff)>>>0;
+}
+export function encodeOddballzCursorPng(bytes){
+ if(bytes?.length!==326||bytes[0]!==0||bytes[1]!==0||bytes[2]!==2||bytes[3]!==0||bytes[4]!==1||bytes[5]!==0||
+    bytes[6]!==32||bytes[7]!==32||bytes[22]!==40||bytes[34]!==1||bytes[36]!==1)return null;
+ const rawLen=32*129,zlibLen=2+5+rawLen+4,total=8+(12+13)+(12+zlibLen)+12;
+ const out=new Uint8Array(total),view=new DataView(out.buffer);
+ out.set([137,80,78,71,13,10,26,10],0);
+ // IHDR (width=32, height=32, 8-bit RGBA)
+ view.setUint32(8,13);out.set([73,72,68,82],12);
+ view.setUint32(16,32);view.setUint32(20,32);out.set([8,6,0,0,0],24);
+ view.setUint32(29,cursorPngCrc(out,12,17));
+ // IDAT (single stored DEFLATE block)
+ const idat=33;
+ view.setUint32(idat,zlibLen);out.set([73,68,65,84,0x78,0x01,0x01],idat+4);
+ view.setUint16(idat+11,rawLen,true);view.setUint16(idat+13,(~rawLen)&0xffff,true);
+ let at=idat+15,s1=1,s2=0;
+ for(let y=0;y<32;y++){
+  out[at++]=0;s2=(s2+s1)%65521;
+  const rowBase=70+(31-y)*4;
+  for(let x=0;x<32;x++){
+   const b=rowBase+(x>>3),bit=128>>(x&7);
+   const xorBit=(bytes[b]&bit)!==0,andBit=(bytes[b+128]&bit)!==0;
+   if(andBit&&xorBit)return null;
+   const c=andBit?0:xorBit?255:0,a=andBit?0:255;
+   out[at++]=c;s1=(s1+c)%65521;s2=(s2+s1)%65521;
+   out[at++]=c;s1=(s1+c)%65521;s2=(s2+s1)%65521;
+   out[at++]=c;s1=(s1+c)%65521;s2=(s2+s1)%65521;
+   out[at++]=a;s1=(s1+a)%65521;s2=(s2+s1)%65521;
+  }
+ }
+ view.setUint32(at,((s2<<16)|s1)>>>0);at+=4;
+ view.setUint32(at,cursorPngCrc(out,idat+4,4+zlibLen));at+=4;
+ // IEND
+ view.setUint32(at,0);out.set([73,69,78,68],at+4);
+ view.setUint32(at+8,cursorPngCrc(out,at+4,4));
+ return out;
+}
+// A cursor resource as the page's cursor: decoded to RGBA PNG at the hotspot it records.
+export function oddballzDisplayedCursorId(playpen){
+ const hand=playpen?.world?.hand;
+ if(playpen?.world?.shell?.active&&hand&&hand.classCursor!==null&&hand.classCursor!==-99&&
+    oddballzCursorIdle(hand)&&hand.aim>=0&&hand.shown===hand.aim){
+  return ODDBALLZ_CURSOR_RESOURCE+hand.shown;
+ }
+ return playpen.cursor;
+}
 function createStageCursor(bytes,URL){
  const hx=bytes[10]|bytes[11]<<8,hy=bytes[12]|bytes[13]<<8;
- const url=URL.createObjectURL(new Blob([bytes],{type:'image/x-icon'}));
+ const png=encodeOddballzCursorPng(bytes);
+ const blob=png?new Blob([png],{type:'image/png'}):new Blob([bytes],{type:'image/x-icon'});
+ const url=URL.createObjectURL(blob);
  return {url,style:`url("${url}") ${hx} ${hy}, default`};
 }
 // A browser cannot warp its system pointer. During a mouse swat, apply the stock
@@ -1857,6 +1919,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    stopNameTags();tagLayer?.remove();
    hand.clear(false);
    canvas.style.cursor='';
+   if(box?.style)box.style.cursor='';
    for(const {url} of styles.values())URL?.revokeObjectURL?.(url);
    styles.clear();
   },{once:true});
@@ -1891,11 +1954,14 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   function displayCursor(id){
    canvas.dataset.cursor=String(id);
    // 1038:0fbf maps the native cursor -99 to the Windows wait cursor.
-   if(id===ODDBALLZ_CURSOR_RESOURCE-99)canvas.style.cursor='wait';
+   let next='';
+   if(id===ODDBALLZ_CURSOR_RESOURCE-99)next='wait';
    else if(cursors.has(id)&&URL?.createObjectURL){
     if(!styles.has(id))styles.set(id,createStageCursor(cursors.get(id),URL));
-    canvas.style.cursor=styles.get(id).style;
-   }else canvas.style.cursor='';
+    next=styles.get(id).style;
+   }
+   canvas.style.cursor=next;
+   if(box?.style)box.style.cursor=next;
   }
   const paint=({surface,shelf})=>{
    const {width,height,pixels}=surface;presented++;
@@ -1932,7 +1998,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    publishStageValue('toys',oddballzToysOutText(w));
    publishStageValue('toySlots',w.shelf.contents?.offer?Array.from(w.shelf.contents.offer).join(''):'');
    publishStageValue('popBox',popBoxPanel?.box()?String(popBoxPanel.box().copy??0):'');
-   const id=playpen.cursor,displaced=mouseDisplaced?.()&&cursors.has(id);
+   const id=oddballzDisplayedCursorId(playpen),displaced=mouseDisplaced?.()&&cursors.has(id);
    if(id!==null&&canvas.dataset.cursor!==String(id))displayCursor(id);
    if(displaced&&styles.has(id))hand.draw(image,cursors.get(id),playpen.pointer,styles.get(id).style);
    if(nameTags.enabled)showNameTags();

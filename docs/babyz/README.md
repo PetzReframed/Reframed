@@ -113,6 +113,8 @@ Planned work and open investigations live on the [Reframed roadmap](https://gith
 
 | Bug | Summary |
 | --- | --- |
+| [The room showed the system arrow instead of the Babyz hand](bugs/port/room-mouse-hand-cursor.md) | Keep the open Babyz hand cursor active across the room scene at rest and drive grip, petting and support hand frames through constructed stylesheets under hosted CSP. |
+| [Rooms stopped advancing when all babies visited Grandma](bugs/port/empty-house-room-clock.md) | Keep the shared 30 ms room clock running when no baby is present so outdoor Back Yard visitors still arrive in an empty house. |
 | [Carrying Case item previews overflowed cells, Go To used plain text rows and the menu bar button did not hide the bar](bugs/port/petz-carrying-case-thumbnails-goto-and-menubar.md) | Fit oversized Babyz item thumbnails proportionally inside each `ToyzA` shelf cell, draw owner-drawn Go To rows with `25 × 25` room thumbnails, and hide `#house-toolbar` cleanly when toggling the menu bar button. |
 | [Record cabinet discs drew over the right frame and scroll arrows](bugs/port/record-cabinet-mask-layer.md) | Draw `RECORD_CLOSET_MASK` above the cabinet's stored discs and below the scroll button highlights, and ignore slot clicks through the mask and buttons. |
 | [Camera and storage alert notices stayed on screen](bugs/port/camera-alert-banner-remained-on-screen.md) | Expire house alert banners after eight seconds and dismiss them when household status clears, when changing rooms or on Escape. |

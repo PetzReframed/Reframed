@@ -43,8 +43,9 @@ export function createNativeWildWestAreaLifecycle(world){
  }catch(e){if(Number.isInteger(e?.nativeCode))f.release();throw e;}}
  function ambient(area){const f=automatic(area,188);try{
   if((call('getShlGlobals').field368|0)%20!==0){f.release();return;}
+  const quiet=world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)===true;
   const pan=()=>use('randomNativeWildWestPan',(lo,hi)=>{const width=(hi-lo+1)|0;return ((rand()%width)+lo)|0;},-100,100);
-  const sound=(offset,id,p)=>invoke(area,area.field0,0x130,f.v.record(offset,20),id,0,100,p,0);
+  const sound=(offset,id,p)=>{if(quiet)return;const out=f.v.record(offset,20);invoke(area,area.field0,0x130,out,id,0,100,p,0);world.nativeSceneOptions?.noteOutdoorSound?.(area,out);};
   if(area.flagc85){if(rand()%100<30){const n=rand();sound(168,n%8+0xf5,pan());}else if(rand()%100<30){const n=rand();sound(148,n%3+0xfd,pan());}area.flagc85=Number(rand()%100<50);}else area.flagc85=Number(rand()%100<2);
   if(area.flagc86){if(rand()%100<30){const n=rand();sound(128,n%2+0xf0,pan());}area.flagc86=Number(rand()%100<10);}else area.flagc86=Number(rand()%100<1);
   if(rand()%100<20){if(rand()%100<2)sound(108,rand()%3+0x101,0);

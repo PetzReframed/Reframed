@@ -112,7 +112,8 @@ export function createNativeBeachLifecycle(world){
  // (+c90 = 600 + r%600); then Area::RealGoToArea 4aefd0.
  function goTo(area){const a=rand();area.fieldc84=(tick()+Math.imul(5+a%10,20))|0;area.flagc88=Number(rand()%2===1);area.fieldc8c=(200+rand()%200)|0;area.fieldc90=(600+rand()%600)|0;
   return createNativeFamilyRoomLifecycle(world).enter(area);}
- const sound=(area,out,id,pan)=>createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,0,100,pan,0); //PlaySoundIndexMaybe +130
+ const quiet=area=>world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)===true;
+ const sound=(area,out,id,pan,{wave=false}={})=>{if(!wave&&quiet(area))return out;const res=createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,0,100,pan,0);if(!wave)world.nativeSceneOptions?.noteOutdoorSound?.(area,out);return res;}; //PlaySoundIndexMaybe +130
  // RunUpdate 10002810 after Area::RunUpdate: a cloud starts when +c8c runs out (then 200..399
  // ticks), the plane when +c90 runs out (1980..3959 ticks, and a 25% draw; a slow plane plays
  // 0x105). On every twentieth tick: the wave starts when +c84 has passed (sound 0x106+r%5, next in
@@ -125,7 +126,7 @@ export function createNativeBeachLifecycle(world){
   if(area.fieldc90!==0)area.fieldc90=Math.max((area.fieldc90-1)|0,0);
   else{area.fieldc90=(1980+rand()%1980)|0;if(rand()%100<25){const fast=Number(rand()%100<50),right=world.restoredRoomSet?.Beach?Number(!(area.flagc88&255)):Number(rand()%100<50);prop(area.fieldc9c,0x2dc,fast,right);if(!fast){rand();sound(area,out,0x105,rand2(-100,100));}}}
   if(tick()%20!==0)return;
-  if(tick()>(area.fieldc84|0)){if(!world.nativeSceneOptions?.wavesDisabled(area)){prop(area.fieldca0,0x2dc,1);sound(area,out,0x106+rand()%5,0);}const long=rand()%100<25,r=rand();area.fieldc84=(tick()+Math.imul((long?10:20)+r%20,20))|0;}
+  if(tick()>(area.fieldc84|0)){if(!world.nativeSceneOptions?.wavesDisabled?.(area)){prop(area.fieldca0,0x2dc,1);sound(area,out,0x106+rand()%5,0,{wave:true});}const long=rand()%100<25,r=rand();area.fieldc84=(tick()+Math.imul((long?10:20)+r%20,20))|0;}
   if(tick()>(area.fieldc80|0)){const n=rand()%6;sound(area,out,0xf0+n,0);area.fieldc80=(tick()+GULL_WAIT[n])|0;}
   if(area.flagc7c&255){if(rand()%100<40){const n=rand()%14;sound(area,out,0xf6+n,rand2(-100,100));}area.flagc7c=Number(rand()%100<90);}else area.flagc7c=Number(rand()%100<5);
   if(rand()%100<10&&rand()%100<5){rand();sound(area,out,0x104,rand2(-100,100));}});}

@@ -312,6 +312,37 @@ test('the Test Pen rejects invalid colors and unavailable games before switching
  assert.equal(trial.active,false);
 });
 
+test('opening the Test Pen waits for in-flight idle tasks before checking room readiness',async()=>{
+ const {context,events,area}=fixture();
+ let saving=true,ready=true;
+ const settled=Promise.withResolvers();
+ context.canStart=()=>!saving&&ready;
+ context.whenIdle=operation=>settled.promise.then(operation);
+ const trial=createBrowserAssetTrial(context);
+ const opening=trial.open('#314B63');
+ await assert.rejects(trial.open('#314B63'),/already open/);
+ saving=false;
+ settled.resolve();
+ await opening;
+ assert.equal(trial.active,true);
+ assert.notEqual(context.world.global66a820,area);
+ await trial.close();
+ assert.equal(trial.active,false);
+ assert.equal(context.world.global66a820,area);
+ assert.deepEqual(events,['resize','restore']);
+
+ const failedIdle=Promise.withResolvers();
+ saving=true;
+ ready=false;
+ context.whenIdle=operation=>failedIdle.promise.then(operation);
+ const rejected=trial.open('#314B63');
+ saving=false;
+ failedIdle.resolve();
+ await assert.rejects(rejected,/running room/);
+ assert.equal(trial.active,false);
+ assert.deepEqual(events,['resize','restore']);
+});
+
 test('opening the editor borrows the window once and keeps the empty Test Pen between drafts',async()=>{
  const {context,configuration,shell,events,area}=fixture();
  const {heap,trialOverrides,world}=context;

@@ -86,10 +86,12 @@ export function browserPetEditorState(policy){
 // - ants, Disable Ants (61221): in the room the ants visit.
 // - cockroaches, Disable Cockroaches (61222): in the room that has cockroaches.
 // - leaking-faucet, Disable Leaking Faucet (61223): in either Kitchen. Keep its text key stable for deployment rules.
+// - refrigerator-hum, Disable Refrigerator Hum (61231): in either Kitchen.
 // - mosquito, Disable Mosquito (61224): in the South Seas, the room that can have the Mosquito.
 // - ship, Disable Ship (61225): in the South Seas, the room the pirate ship sails into.
+// - outdoor-noises, Disable Outdoor Noises (61232): in outdoor rooms and rooms with outdoor window ambience.
 export const BROWSER_SCENE_MENU='menu.scene';
-export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'},{kind:'leaking-faucet',id:61223,text:'Leaking Faucet',caption:'menu.scene.leakingFaucet'},{kind:'mosquito',id:61224,text:'Disable Mosquito',caption:'menu.scene.disableMosquito'},{kind:'ship',id:61225,text:'Disable Ship',caption:'menu.scene.disableShip'},{kind:'waves',id:61226,text:'Disable Waves',caption:'menu.scene.disableWaves'},
+export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'},{kind:'leaking-faucet',id:61223,text:'Leaking Faucet',caption:'menu.scene.leakingFaucet'},{kind:'refrigerator-hum',id:61231,text:'Disable Refrigerator Hum',caption:'menu.scene.disableRefrigeratorHum'},{kind:'mosquito',id:61224,text:'Disable Mosquito',caption:'menu.scene.disableMosquito'},{kind:'ship',id:61225,text:'Disable Ship',caption:'menu.scene.disableShip'},{kind:'waves',id:61226,text:'Disable Waves',caption:'menu.scene.disableWaves'},{kind:'outdoor-noises',id:61232,text:'Disable Outdoor Noises',caption:'menu.scene.disableOutdoorNoises'},
  {kind:'weather',id:61227,text:'Weather Effects',caption:'menu.scene.weather',choices:Object.freeze(['default','enabled','disabled'])},
  {kind:'lighting',id:61228,text:'Day-Night Effects',caption:'menu.scene.lighting',choices:Object.freeze(['default','compressed','real-time','night','day'])},
  {kind:'room-items',id:61229,text:'Room Items',caption:'menu.scene.roomItems'}].map(Object.freeze));

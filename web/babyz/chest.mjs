@@ -235,8 +235,10 @@ export function bindToyChest(doc, clock = globalThis) {
     const grip = !open && button && left + inset <= u && u < right - inset && v < top + (touch ? Math.max(30, 24 * sy) : 30);
     return {a, b, button, grip, threshold: touch ? Math.max(3, 5 * sx) : 3};
   }
+  const houseHandSheet = () => Boolean(doc.getElementById?.("babyz-house")?.hasAttribute?.("data-house-hand") &&
+    Array.isArray(doc.adoptedStyleSheets));
   function hover(event) {
-    if (drag || event.pointerType === "touch") return;
+    if (drag || event.pointerType === "touch" || houseHandSheet()) return;
     const {grip, button} = controls(event);
     chest.style.cursor = grip ? "grab" : button ? "pointer" : "default";
   }
@@ -267,7 +269,7 @@ export function bindToyChest(doc, clock = globalThis) {
     chest.setPointerCapture(event.pointerId);
     if (grip) {
       drag.scene.dataset.heldToy = view.id;
-      chest.style.cursor = "grabbing";
+      if (!houseHandSheet()) chest.style.cursor = "grabbing";
     }
   }
   function slide(event) {
@@ -325,7 +327,7 @@ export function bindToyChest(doc, clock = globalThis) {
       if (before.button) toggle();
       motion?.resume();
     }
-    chest.style.cursor = "default";
+    if (!houseHandSheet()) chest.style.cursor = "default";
     if (event.type === "pointerup") hover(event);
   }
   for (const node of chests.values()) {

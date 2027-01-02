@@ -802,9 +802,11 @@ class RebuiltKitchenTests(KitchenInputs):
                              ["Stuck", "RestingA", "GrabbedA"] + ["DroppedA"] * 8)
         magnet_bank = json.loads(re.search(r'id="magnet-audio">(.*?)</script>', html)[1])
         self.assertEqual([len(magnet_bank[action]) for action in ("pickup", "drop")], [3, 3])
-        # The room's floor names the short ledges that Area_Kitchen::RealInitArea appends (test_installed_rooms).
-        self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
-                         "712,54,832,74;641,164,704,184;295,170,437,190")
+        # The room's floor names the short ledges that Area_Kitchen::RealInitArea appends followed by the mapped Kitchen ledges.
+        self.assertEqual(
+            re.search(r'data-room-ledges="([^"]+)"', html)[1],
+            "712,54,832,74;641,164,704,184;295,170,437,190;0,192,56,212;340,124,668,144;826,164,888,184;928,136,1024,156",
+        )
         self.assertEqual(html.count("<image data-chair-frame="), 12)
         self.assertEqual(html.count("<template data-food-portion="), 7)
         self.assertIn('data-food-portion="treat"', html)
@@ -926,13 +928,15 @@ class RebuiltKitchenTests(KitchenInputs):
                           len(toy_sounds["cookieJar"]["clips"])), (list(range(8)), [8, 9, 10, 11], 12))
         self.assertIn("Press the top of the jar to open or shut its lid", html)
         # The Sponge can scrub a stain and play any of its six wipes (babyz/toys.md#the-sponge).
+        from tools.babyz.petz_shared_toys import PETZ_TOYS_DIR
         sponge = re.search(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-sponge" '
                            r'data-toy-kind="sponge" [^>]*data-room="Kitchen" data-toy-size="100" [^>]*>(.*?)</g></svg>',
                            html)[1]
         frames = re.findall(r'data-toy-frame="(\w+)"', sponge)
+        petz_sponge = (PETZ_TOYS_DIR / "Sponge/sprites/SPON_S1.spr").is_file()
         self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")],
-                         [1, 8, 21, 15])
-        self.assertEqual(len(frames), 45)
+                         [1, 1, 6, 6] if petz_sponge else [1, 8, 21, 15])
+        self.assertEqual(len(frames), 14 if petz_sponge else 45)
         sounds = json.loads(re.search(r'id="kitchen-toy-audio">(.*?)</script>', html)[1])
         self.assertEqual((sounds["sponge"]["own"], sounds["sponge"]["wipe"], len(sounds["sponge"]["clips"]),
                           sounds["plastic"]["contact"]), ([0, 1, 2, 3, 4], [5, 6, 7, 8, 9, 10], 11, [0, 1, 2]))

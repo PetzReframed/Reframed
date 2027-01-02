@@ -505,6 +505,34 @@ export function bindMilkBottle(doc, clock = doc?.babyzSimClock ?? globalThis) {
       body.motion?.stop();
       putAway(bottle);
     });
+    let rabbitCarries = false;
+    bottle.addEventListener("babyz-rabbit-ball-carry", ({detail}) => {
+      if ((toy === bottle && pointer !== null) || bottle.dataset.babyHolder ||
+          bottle.dataset.chairSlot !== undefined || bottle.dataset.cribX !== undefined ||
+          bottle.dataset.tubSlot !== undefined || bottle.dataset.chestSlot !== undefined) {
+        rabbitCarries = false;
+        return;
+      }
+      if (detail?.holding && Number.isFinite(detail.x) && Number.isFinite(detail.y)) {
+        body.motion?.stop();
+        endTurn(bottle);
+        delete bottle.dataset.fall;
+        rabbitCarries = true;
+        const [left, top, right, bottom] = variantOf(bottle).rect;
+        bottle.setAttribute("transform", `translate(${Math.round(detail.x - (left + right) / 2)} ${Math.round(detail.y - (top + bottom) / 2)})`);
+      } else if (rabbitCarries) {
+        rabbitCarries = false;
+        fall(bottle, 0, 0);
+      }
+    });
+    bottle.addEventListener("babyz-ball-impulse", ({detail}) => {
+      const wasCarried = rabbitCarries;
+      rabbitCarries = false;
+      if ((toy === bottle && pointer !== null) || bottle.dataset.babyHolder) return;
+      const vx = Number(detail?.vx) || 0, vy = Number(detail?.vy) || 0;
+      if (wasCarried && !vx && !vy) fall(bottle, 0, 0);
+      else pushed(bottle, vx, vy);
+    });
     hit.addEventListener("pointerdown", event => {
       const {scene} = body;
       if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||

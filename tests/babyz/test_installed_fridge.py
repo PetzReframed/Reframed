@@ -23,6 +23,7 @@ from tools.babyz.kitchen_fridge import (CABINET, COLUMNS, DOOR, DOOR_SOUNDS, FIL
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, kitchen_layers
 from tools.babyz.nursery_browser import filmstrip_group, room_grounds
 from tools.babyz.nursery_preview import named_frame
+from tools.babyz.petz_shared_toys import PETZ_TOYS_DIR
 from tools.babyz.record_player import COLORS
 from tools.babyz.room_inventory import saved_keys, sound_paths
 
@@ -322,7 +323,9 @@ FALLS = {"Milk Bottle": (0x25f0, DROPPED_3D, {0x11b1: BOTTLE_FRICTION, 0x1221: B
          **{toy: (0x35c0, DROPPED_FOOD, {0x119a: FOOD_FRICTION, 0x120d: FOOD_BOUNCE} if "Bowl" in toy else
                   {0x119b: FOOD_FRICTION, 0x120e: FOOD_BOUNCE}) for toy in FOODS}}
 # The first contents as the cabinet draws them on the shelves of the open refrigerator.
-STORED = {"Milk Bottle": (1, (98, 136, 115, 177)), "Veggies Food Bowl": (1, (217, 156, 258, 175)),
+_PETZ_MILK_AWAY = (PETZ_TOYS_DIR / "Milk Bottle/sprites/MILK_X1_AWAY.spr").is_file()
+STORED = {"Milk Bottle": (1, (99, 144, 114, 177) if _PETZ_MILK_AWAY else (98, 136, 115, 177)),
+          "Veggies Food Bowl": (1, (217, 156, 258, 175)),
           "Banana Food Jar": (2, (162, 239, 186, 266)), "Carrot Food Jar": (2, (228, 237, 252, 264))}
 
 
@@ -635,7 +638,8 @@ class RebuiltFridgeTests(unittest.TestCase):
         places = dict(re.findall(r'<g data-stored="([\w-]+)" data-slot="\d" (?:data-food="[\w-]+" )?'
                                  r'data-places="[^"]+" transform="([^"]+)"',
                                  parts["images"]))
-        self.assertEqual(places, {"milk-bottle": "translate(-191 -134)", "veggies-food-bowl": "translate(108 59)",
+        milk_place = "translate(99 144)" if _PETZ_MILK_AWAY else "translate(-191 -134)"
+        self.assertEqual(places, {"milk-bottle": milk_place, "veggies-food-bowl": "translate(108 59)",
                                   "banana-food-jar": "translate(45 87)", "carrot-food-jar": "translate(111 85)"})
         self.assertEqual(re.findall(r'<g id="([\w-]+)" role="img" aria-label="[^"]+" data-hold-magic="300,300" '
                                     r'data-flavor="(\d)"', parts["foods"]),

@@ -943,8 +943,11 @@ and close with zero tracked native owners.
 
 The component checks in
 [browser-debug-geometry.test.mjs](../../../tests/petz/browser-debug-geometry.test.mjs)
-exercise live region, ledge, shelf-cell and interaction bounds, the widescreen
-coordinate offset, the floor horizon, and the toggle's read-only lifecycle.
+exercise live region, ledge, shelf-cell and interaction bounds, Kitchen cabinet
+doors and shelf cells, enabled Toy Case toolbar buttons and scroll knob,
+clickable windows, fireplace switches, sinks, doors, and draw bounds for mice,
+the widescreen coordinate offset, the floor horizon, and the toggle's read-only
+lifecycle.
 They also cover capturing the displayed surface origin across immediate
 toggles and ignoring unrelated bitmap writes.
 [browser-debug-geometry-surface.test.mjs](../../../tests/petz/browser-debug-geometry-surface.test.mjs)
@@ -952,8 +955,9 @@ compares overlay bounds with pixels written through the actual surface fill,
 screen blit and display hook, including Classic, widescreen and partial copies.
 This covers the [offscreen-margin defect](../interface/bugs/port/debug-room-geometry-offset.md).
 [browser-debug-geometry-frames.test.mjs](../../../tests/petz/browser-debug-geometry-frames.test.mjs)
-checks the separate canvas, frame snapshots, scaling, stale clearing records and
-worker serialization. Its [label-overlap regressions](../interface/bugs/port/debug-room-labels-overlap.md)
+checks the separate canvas, frame snapshots, scaling, stale clearing records,
+visible-viewport label anchoring for partially off-screen regions, spherical
+hit-ball circles and worker serialization. Its [label-overlap regressions](../interface/bugs/port/debug-room-labels-overlap.md)
 check that nearby rectangle and polygon labels remain separated, avoid the
 legend and viewport edges, and retain connector lines to unchanged geometry.
 They also cover stable placement, scaled text, long-label ellipses and hidden

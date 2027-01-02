@@ -133,24 +133,12 @@ class BackYardTests(unittest.TestCase):
         bunny = re.search(r'from "\./([0-9a-f]{64}\.mjs)"', module.read_text(encoding="utf-8"))[1]
         self.assertIn("export function bindBunny(", (site / "assets" / bunny).read_text(encoding="utf-8"))
 
-    def test_bunny_model_in_a_room_and_in_the_house_even_without_the_recordings(self):
+    def test_yard_rabbit_canvas_in_a_room_and_in_the_house_even_without_the_recordings(self):
         self.write_room(sounds=False)
-        # Two frames in the second group of a four-ball skeleton. Only the second is used.
-        header, group = doll_skeleton(((0, 0, 0, 0, 0),) * 4, ((0, 0, -4, 0, 0),) * 4)
-        appearance = (b"[Num Ballz]\n4\n[Species]\n0\n[Default Scales]\n75\n75\n"
-                      b"[Key Balls]\n0\n1\n2\n-1\n-1\n-1\n-1\n-1\n-1\n3\n-1\n-1\n0\n"
-                      b"[Ballz Info]\n" + b"10 244 -1 0 -1 0 0 -1\n" * 4 +
-                      b"[Linez]\n0 1 1 -1 -1 -1 90 90\n1 2 1 -1 244 244 90 90\n")
-        entries = {("LNZ", "BUNNY"): appearance, ("BHD", "BUNNY"): header, ("BDT", "BUNNY1"): group,
-                   ("SCP", "BUNNY"): bytes(fixture([[START, 2, END]]))}
-        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(entries)[0])
-        (self.root / "Babyz.exe").write_bytes(descriptors())
         (self.root / "Resource/Toyz/Bunny.toy").write_bytes(resource_pe({("TXT", "AUTHORED"): b"toy"})[0])
-        actions = {"start": 79, "actions": {2: [60, 60]}, "transitions": [], "scripts": {"2": [[2]]}}
         output, rooms = self.root / "visits.html", []
-        with patch("tools.babyz.bunny.bunny_actions", return_value=actions):
-            self.page(output)
-            self.page(None, house=rooms, pose_view=POSE)
+        self.page(output)
+        self.page(None, house=rooms, pose_view=POSE)
         html = output.read_text(encoding="utf-8")
         self.assertIn(bare_name(BUNNY_MODULE), html)
         self.assertIn(BUNNY_MODULE, HOUSE_MODULES)
@@ -160,24 +148,30 @@ class BackYardTests(unittest.TestCase):
         self.assertIn(BUNNY_INSTRUCTIONS, parts.instructions)
         for page in (html, parts.scene + parts.data + parts.scripts):
             self.assertNotIn("unlockYardAudio", page)
-            self.assertEqual(page.count('id="yard-bunny"'), 1)
-            self.assertEqual(page.count('id="yard-bunny-model"'), 1)
+            self.assertEqual(page.count('id="yard-rabbit"'), 1)
+            self.assertIn("data-yard-rabbit", page)
+            self.assertNotIn('id="yard-bunny"', page)
+            self.assertNotIn('id="yard-bunny-model"', page)
             self.assertEqual(page.count("export function bindBackYard("), 1)
-            form = json.loads(re.search(r'id="yard-bunny-model">(.*?)</script>', page)[1])
-            self.assertEqual((form["glue"], form["belly"]), (1, 3))
-            self.assertEqual(form["eyes"], [])
-            self.assertNotIn("lidColors", form)
-            self.assertEqual([line["outline"] for line in form["lines"]], [-1, 0])
-            self.assertTrue(form["outline"] and form["drawLinesBeforeBalls"])
-            self.assertEqual(list(form["frames"]), ["2"])
-            self.assertEqual(unpack_frame(form["frames"]["2"]["frame"], 4)[0][:3], [0, 0, -4])
 
-        # The same skeleton with both eye pairs gets its upper and lower lids from the room palette.
-        entries["LNZ", "BUNNY"] += b"[Eyes]\n0,1\n2,3\n[256 Eyelid Color]\n62\n"
+        # The original bunny skeleton inspector remains available for installation comparison tests.
+        header, group = doll_skeleton(((0, 0, 0, 0, 0),) * 4, ((0, 0, -4, 0, 0),) * 4)
+        appearance = (b"[Num Ballz]\n4\n[Species]\n0\n[Default Scales]\n75\n75\n"
+                      b"[Key Balls]\n0\n1\n2\n-1\n-1\n-1\n-1\n-1\n-1\n3\n-1\n-1\n0\n"
+                      b"[Ballz Info]\n" + b"10 244 -1 0 -1 0 0 -1\n" * 4 +
+                      b"[Linez]\n0 1 1 -1 -1 -1 90 90\n1 2 1 -1 244 244 90 90\n"
+                      b"[Eyes]\n0,1\n2,3\n[256 Eyelid Color]\n62\n")
+        entries = {("LNZ", "BUNNY"): appearance, ("BHD", "BUNNY"): header, ("BDT", "BUNNY1"): group,
+                   ("SCP", "BUNNY"): bytes(fixture([[START, 2, END]]))}
         module = self.root / "Resource/BabyzRez.dll"
         module.write_bytes(resource_pe(entries)[0])
         colors = [f"#{i:06x}" for i in range(256)]
+        actions = {"start": 79, "actions": {2: [60, 60]}, "transitions": [], "scripts": {"2": [[2]]}}
         form = bunny_form(PeFile(module), colors, actions)
+        self.assertEqual((form["glue"], form["belly"]), (1, 3))
+        self.assertEqual([line["outline"] for line in form["lines"]], [-1, 0])
+        self.assertTrue(form["outline"] and form["drawLinesBeforeBalls"])
+        self.assertEqual(unpack_frame(form["frames"]["2"]["frame"], 4)[0][:3], [0, 0, -4])
         self.assertEqual(form["lidColors"], {"upper": colors[62], "skin": colors[10], "left": 1})
 
     def test_a_back_yard_without_its_sound_list_carries_no_recordings(self):

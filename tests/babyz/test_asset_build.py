@@ -33,7 +33,8 @@ class AssetBuildTests(unittest.TestCase):
             strings = bytes(11 * 2) + pack("<H", len(pledge)) + pledge.encode("utf-16-le") + bytes(4 * 2)
             resources = {(2, 227): image[14:], (2, 511): image[14:], (6, 492): strings}
             petting_ids = (1000, 1002, 1006, *range(1120, 1124), *range(1140, 1147), 1200, 1204)
-            grips = (1004, 1005, *range(1040, 1045), *range(1060, 1063), *range(1080, 1083))
+            grips = (1001, 1004, 1005, *range(1040, 1045), *range(1060, 1063), *range(1080, 1083),
+                     *range(1160, 1163), *range(1180, 1183))
             numbers = (*range(1240, 1244), *petting_ids, *grips)
             hotspots = {n: (i % 16, i // 16 + 3) for i, n in enumerate(numbers)}
             for index, number in enumerate(numbers):
@@ -89,6 +90,8 @@ class AssetBuildTests(unittest.TestCase):
                 self.assertEqual(hands["normalRelease"], [1082, 1081, 1080, 1000])
                 self.assertEqual(hands["special"], [1040, 1041, 1042, 1043, 1044, 1005])
                 self.assertEqual(hands["specialRelease"], [1060, 1061, 1062, 1000])
+                self.assertEqual(hands["pet"], [1160, 1160, 1161, 1161, 1162, 1162, 1001])
+                self.assertEqual(hands["petRelease"], [1180, 1181, 1182, 1000])
                 self.assertEqual(set(map(int, hands["frames"])), {1000, *grips})
                 self.assertEqual(hands["frames"]["1000"], petting["1000"])
                 for number, frame in {**petting, **hands["frames"]}.items():

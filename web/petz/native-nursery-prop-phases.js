@@ -30,7 +30,7 @@ export function createNativeNurseryPropPhases(world,updateScenePhase){
    if(kind==='window'){
     const initiallyOpen=s.flag3c60!==0;
     if(initiallyOpen&&((call('getShlGlobals').field368|0)%20)===0){
-     if(s.flag3c61!==0){if((Number(child(actor,0x2b8,30))&255)!==0){const table=s.field0,index=((call('nextRandom')|0)>>2)%13;virtual(actor,table,0x2a4,v.record(0,20),index,0,100,0,0);}s.flag3c61=Number(child(actor,0x2b8,90))&255;}
+     if(s.flag3c61!==0){if((Number(child(actor,0x2b8,30))&255)!==0){const table=s.field0,index=((call('nextRandom')|0)>>2)%13,area=s.field3b64??world.global66a820;if(world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)!==true){const out=v.record(0,20);virtual(actor,table,0x2a4,out,index,0,100,0,0);world.nativeSceneOptions?.noteOutdoorSound?.(area,out,actor);}}s.flag3c61=Number(child(actor,0x2b8,90))&255;}
      else s.flag3c61=Number(child(actor,0x2b8,3))&255;
     }
     const name=initiallyOpen&&s.flag3c60!==0?'OpenA':'ClosedA',index=frames.find(s.field3c24,name),selected=s.field3c24;selected.field112=index;const table=s.field0,result=frames.namedRectangle(s.field3c24,v.record(0,16),name);virtual(actor,table,0x2c,result);child(actor,0x1f8);

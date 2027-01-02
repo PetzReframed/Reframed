@@ -990,11 +990,19 @@ export function bindPetzCase(doc, {
   function syncScenePlacement(layout) {
     const scene = currentScene();
     if (!scene) return;
+    const clearCaseDebug = () => {
+      delete chestSvg.dataset.petzCaseActive;
+      delete chestSvg.dataset.petzCaseGrid;
+      delete chestSvg.dataset.petzCaseCells;
+      delete chestSvg.dataset.petzCaseButtons;
+      delete chestSvg.dataset.petzCaseDoor;
+      delete chestSvg.dataset.petzCaseSlider;
+    };
     if (!enabled) {
       canvas.remove();
       searchWrap.remove();
       hitPath.remove();
-      delete chestSvg.dataset.petzCaseActive;
+      clearCaseDebug();
       return;
     }
     chestSvg.dataset.petzCaseActive = "true";
@@ -1004,8 +1012,30 @@ export function bindPetzCase(doc, {
     if (canvas.parentNode !== scene) scene.append(canvas);
     if (searchWrap.parentNode !== scene) scene.append(searchWrap);
 
-    const {bounds, surface, gridRect} = layout;
-    chestSvg.dataset.drawRect = [bounds.left, bounds.top, bounds.right, bounds.bottom].join(",");
+    const {
+      bounds, surface, gridRect, cells, buttons, arrowUp, arrowDown,
+      doorRect, lockRect, sliderRect, searchBtnRect, menuBtnRect, handleRect,
+    } = layout;
+    const fmt = r => r ? `${r.left},${r.top},${r.right},${r.bottom}` : "";
+    chestSvg.dataset.drawRect = fmt(bounds);
+    if (size === 1 && gridRect) {
+      chestSvg.dataset.petzCaseGrid = fmt(gridRect);
+      chestSvg.dataset.petzCaseCells = (cells ?? []).map(fmt).filter(Boolean).join(";");
+      if (sliderRect) chestSvg.dataset.petzCaseSlider = fmt(sliderRect);
+      else delete chestSvg.dataset.petzCaseSlider;
+    } else {
+      delete chestSvg.dataset.petzCaseGrid;
+      delete chestSvg.dataset.petzCaseCells;
+      delete chestSvg.dataset.petzCaseSlider;
+    }
+    const btnRects = [...(buttons ?? []).filter(Boolean), arrowUp, arrowDown, searchBtnRect, menuBtnRect, handleRect]
+      .map(fmt)
+      .filter(Boolean);
+    if (btnRects.length) chestSvg.dataset.petzCaseButtons = btnRects.join(";");
+    else delete chestSvg.dataset.petzCaseButtons;
+    const doorRects = [doorRect, lockRect].map(fmt).filter(Boolean);
+    if (doorRects.length) chestSvg.dataset.petzCaseDoor = doorRects.join(";");
+    else delete chestSvg.dataset.petzCaseDoor;
     hitPath.setAttribute("x", String(surface.left));
     hitPath.setAttribute("y", String(surface.top));
     hitPath.setAttribute("width", String(surface.width));

@@ -93,23 +93,87 @@ function bindToyHands(doc, clock, scenes) {
   const data = doc.getElementById("babyz-toy-hands");
   if (!data) return;
   const hands = JSON.parse(data.textContent);
-  let mouse = null, area = null, release = null, timer = null;
+  const validHandSrc = src => typeof src === "string" &&
+    /^(?:data:image\/png;base64,[A-Za-z0-9+/]+={0,2}|\.\/assets\/[A-Za-z0-9._-]+)$/.test(src);
+  const handCursorCss = (frame, fallback) => {
+    if (!frame || !Number.isInteger(frame.x) || !Number.isInteger(frame.y) || !validHandSrc(frame.src)) return null;
+    const url = frame.src.startsWith("data:") || !doc.baseURI ? frame.src : new URL(frame.src, doc.baseURI).href;
+    return `url("${url}") ${frame.x} ${frame.y}, ${fallback}`;
+  };
+  const StyleSheet = doc.defaultView?.CSSStyleSheet ?? globalThis.CSSStyleSheet;
+  const useHandSheet = Boolean(typeof StyleSheet === "function" && Array.isArray(doc.adoptedStyleSheets));
+  const houseRoot = doc.getElementById("babyz-house");
+  const baseCss = handCursorCss(hands.frames?.[1000], "auto");
+  if (houseRoot && baseCss) {
+    if (houseRoot.dataset) houseRoot.dataset.houseHand = "";
+    houseRoot.setAttribute?.("data-house-hand", "");
+    if (!useHandSheet) houseRoot.style?.setProperty?.("--house-hand", baseCss);
+  }
+  if (useHandSheet) {
+    const rules = [
+      "#babyz-house .scene canvas#yard-rabbit, #babyz-house .scene canvas[data-yard-rabbit] { image-rendering:auto; pointer-events:none }",
+    ];
+    if (houseRoot && baseCss) {
+      rules.push(
+        `#babyz-house[data-house-hand]:not([data-panning]) .scene { cursor:${baseCss} }`,
+        "#babyz-house[data-house-hand]:not([data-panning]) .scene:has([data-pickup-hand]) { cursor:none }",
+        "#babyz-house[data-house-hand]:not([data-panning]) .scene:where(:not([data-toy-hand-frame], [data-pet-hand], [data-support-hand])) * { cursor:inherit !important }",
+      );
+    }
+    for (const [frameId, frame] of Object.entries(hands.frames ?? {})) {
+      if (!/^\d+$/.test(frameId)) continue;
+      const css = handCursorCss(frame, "grabbing");
+      if (css) {
+        rules.push(`#babyz-house .scene[data-toy-hand-frame="${frameId}"], #babyz-house .scene[data-toy-hand-frame="${frameId}"] * { cursor:${css} !important }`);
+      }
+    }
+    const petRaw = doc.getElementById("babyz-petting-hand")?.textContent;
+    if (petRaw) {
+      for (const [frameId, frame] of Object.entries(JSON.parse(petRaw))) {
+        if (!/^\d+$/.test(frameId)) continue;
+        const css = handCursorCss(frame, "auto");
+        if (css) {
+          rules.push(`#babyz-house .scene:not([data-toy-hand-frame])[data-pet-hand="${frameId}"], #babyz-house .scene:not([data-toy-hand-frame])[data-pet-hand="${frameId}"] * { cursor:${css} !important }`);
+        }
+      }
+    }
+    const supportRaw = doc.getElementById("babyz-support-hand")?.textContent;
+    if (supportRaw) {
+      JSON.parse(supportRaw).forEach((frame, index) => {
+        const css = handCursorCss(frame, "grabbing");
+        if (css) {
+          rules.push(`#babyz-house .scene:not([data-toy-hand-frame])[data-support-hand="${index}"], #babyz-house .scene:not([data-toy-hand-frame])[data-support-hand="${index}"] * { cursor:${css} !important }`);
+        }
+      });
+    }
+    const sheet = new StyleSheet();
+    sheet.replaceSync(rules.join("\n"));
+    doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+  }
+  let mouse = null, area = null, heldId = null, release = null, timer = null;
   const queue = [];
   function clear() {
     if (!area) return;
     clock.clearTimeout(timer);
-    timer = release = null;
+    timer = release = heldId = null;
     queue.length = 0;
-    area.style.removeProperty("--toy-hand");
+    if (!useHandSheet) area.style?.removeProperty?.("--toy-hand");
+    delete area.dataset.toyHandFrame;
     delete area.dataset.toyHand;
     area = null;
   }
   function step() {
     timer = null;
     if (!queue.length) return clear();
-    const {src, x, y} = hands.frames[queue.shift()];
-    const url = new URL(src, doc.baseURI).href;
-    area.style.setProperty("--toy-hand", `url("${url}") ${x} ${y}, grabbing`);
+    const frameId = queue.shift();
+    const frame = hands.frames?.[frameId];
+    if (frame) {
+      area.dataset.toyHandFrame = String(frameId);
+      if (!useHandSheet) {
+        const css = handCursorCss(frame, "grabbing");
+        if (css) area.style?.setProperty?.("--toy-hand", css);
+      }
+    }
     if (queue.length || !release) timer = clock.setTimeout(step, 30);
   }
   function reset() {
@@ -119,7 +183,7 @@ function bindToyHands(doc, clock, scenes) {
   doc.addEventListener("pointerdown", event => {
     if (!event.isPrimary) return;
     reset();
-    if (event.pointerType === "mouse" && event.button === 0) mouse = event.pointerId;
+    if (event.pointerType === "mouse" && (event.button === 0 || event.button === 2)) mouse = event.pointerId;
   }, true);
   doc.addEventListener("pointerup", event => {
     if (event.pointerId === mouse) mouse = null;
@@ -136,16 +200,20 @@ function bindToyHands(doc, clock, scenes) {
     for (const {target} of records) {
       const id = target.dataset.heldToy;
       if (mouse !== null && id) {
+        if (area === target && heldId === id) continue;
         clear();
         const toy = doc.getElementById(id);
-        const special = toy?.babyzSpecialHand || toy?.dataset.mouthBall || toy?.dataset.nippleBall || toy?.dataset.foodKind;
+        const pet = Boolean(hands.pet && (toy?.dataset?.yardRabbit !== undefined || toy?.dataset?.petGrip !== undefined));
+        const special = !pet && Boolean(toy?.babyzSpecialHand || toy?.dataset.mouthBall || toy?.dataset.nippleBall || toy?.dataset.foodKind);
         area = target;
-        area.dataset.toyHand = special ? "5" : "4";
+        heldId = id;
+        area.dataset.toyHand = pet ? "1" : special ? "5" : "4";
         // RunClicks starts at the open hand. XCursor::Push appends even a quick release.
-        release = special ? hands.specialRelease : hands.normalRelease;
-        queue.push(1000, ...(special ? hands.special : hands.normal));
+        release = pet ? (hands.petRelease ?? hands.normalRelease) : special ? hands.specialRelease : hands.normalRelease;
+        queue.push(1000, ...(pet ? hands.pet : special ? hands.special : hands.normal));
         step();
       } else if (area === target && !id && release) {
+        heldId = null;
         queue.push(...release);
         release = null;
         if (timer === null) timer = clock.setTimeout(step, 30);
