@@ -4,6 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js';
 import { createNativePetConstruction } from '../../web/petz/native-pet-construction.js';
@@ -26,20 +29,35 @@ import {
 } from '../../web/petz/native-horse-coats.js';
 
 const SPECIES_ROOT = new URL('../../resources/petz/species/horsez/', import.meta.url);
-const HORSEZ_ROOT = new URL('../../web/petz/horsez/', import.meta.url);
+const MUSTANG_ROOT = new URL('../../resources/petz/breeds/horsez/Mustang/', import.meta.url);
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const HAS_HORSE_RESOURCES = fs.existsSync(new URL('breed.json', MUSTANG_ROOT))
+  && fs.existsSync(new URL('animations/HORSE.bhd', SPECIES_ROOT))
+  && fs.existsSync(new URL('scripts/HORSE.scp', SPECIES_ROOT));
 
+let cachedMustang = null;
 function loadMustangEntries() {
-  const zipBytes = new Uint8Array(fs.readFileSync(new URL('Mustang.horse.zip', HORSEZ_ROOT)));
+  if (cachedMustang) return cachedMustang;
+  const python = process.env.PETZ_TEST_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const rawJson = execFileSync(
+    python,
+    ['-c', 'import sys; from server.petz.horsez_assets import build_horsez_breeds_bytes; sys.stdout.buffer.write(build_horsez_breeds_bytes())'],
+    { cwd: REPO_ROOT, maxBuffer: 8 * 1024 * 1024 },
+  );
+  const packet = JSON.parse(rawJson.toString('utf8'));
+  const zipRow = packet.files.find(f => f.fileName === 'Mustang.horse.zip');
+  const zipBytes = new Uint8Array(Buffer.from(zipRow.encoded, 'base64'));
   const entries = readReframedZip(zipBytes, {
     maxArchiveBytes: 4e6,
     maxTotalBytes: 16e6,
     maxEntryBytes: 4e6,
     maxEntries: 768,
   });
-  return { zipBytes, entries };
+  cachedMustang = { zipBytes, entries };
+  return cachedMustang;
 }
 
-test('HORSE.bhd loads cleanly through createNativeBallzHeader with 0xc66 header', () => {
+test('HORSE.bhd loads cleanly through createNativeBallzHeader with 0xc66 header', { skip: !HAS_HORSE_RESOURCES && 'requires committed resources/petz/species/horsez/' }, () => {
   const bhdBytes = new Uint8Array(fs.readFileSync(new URL('animations/HORSE.bhd', SPECIES_ROOT)));
   assert.equal(bhdBytes.length, 0xc66 + 240 * 4);
   const errorState = { code: 0, parameter: '' };
@@ -71,7 +89,7 @@ test('HORSE.bhd loads cleanly through createNativeBallzHeader with 0xc66 header'
   assert.equal(node.field15c, 27);
 });
 
-test('HORSE.scp loads cleanly through createNativePetScriptLoading with 27 actions', () => {
+test('HORSE.scp loads cleanly through createNativePetScriptLoading with 27 actions', { skip: !HAS_HORSE_RESOURCES && 'requires committed resources/petz/species/horsez/' }, () => {
   const scpBytes = new Uint8Array(fs.readFileSync(new URL('scripts/HORSE.scp', SPECIES_ROOT)));
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
   const error = { parameter: '', code: 0 };
@@ -94,7 +112,7 @@ test('HORSE.scp loads cleanly through createNativePetScriptLoading with 27 actio
   assert.equal(actor.execution.field3016, 16);
 });
 
-test('Mustang.horse.zip passes inspectCustomBreedFile as ID 1033 in Horsez/', () => {
+test('Mustang.horse.zip passes inspectCustomBreedFile as ID 1033 in Horsez/', { skip: !HAS_HORSE_RESOURCES && 'requires committed resources/petz/breeds/horsez/Mustang/' }, () => {
   const { zipBytes } = loadMustangEntries();
   const info = inspectCustomBreedFile('Mustang.horse.zip', zipBytes);
   assert.equal(info.id, 1033);
@@ -109,7 +127,7 @@ test('Mustang.horse.zip passes inspectCustomBreedFile as ID 1033 in Horsez/', ()
   assert.equal(info.replaces, null);
 });
 
-test('Mustang.horse assembles across adult/foal and clips 0, 2, 4, 10, 15 with preserved forelock fan', () => {
+test('Mustang.horse assembles across adult/foal and clips 0, 2, 4, 10, 15 with preserved forelock fan', { skip: !HAS_HORSE_RESOURCES && 'requires committed resources/petz/breeds/horsez/Mustang/' }, () => {
   const { entries } = loadMustangEntries();
   const adult = lnzSections(entries.get('lnz/TB.lnz'));
   const juvenile = lnzSections(entries.get('lnz/TBBABY.lnz'));
@@ -232,6 +250,7 @@ test('horse coat codes round-trip deterministically and preserve white blaze on 
   const c2 = horseAdoptionChoice(77);
   assert.deepEqual(c1, c2);
 
+  if (!HAS_HORSE_RESOURCES) return;
   const { entries } = loadMustangEntries();
   const baseLnz = Buffer.from(entries.get('lnz/TB.lnz')).toString('latin1');
   const buckskin = applyHorseCoatToLnz(baseLnz, { coat: HORSE_COAT_PRESETS.find(c => c.id === 'buckskin'), marking: 'star_and_socks' });

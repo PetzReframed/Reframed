@@ -62,6 +62,9 @@ jobs:
             /resources/petz/voice/dictionary/
             /resources/petz/voice/vosk/engine/
             /resources/petz/voice/vosk/model/LICENSE.txt
+            /resources/petz/breeds/horsez/
+            /resources/petz/species/horsez/
+            /resources/petz/sounds/horsez/
       - name: Validate updater signing configuration
         if: inputs.publish_release == true
         env:
@@ -120,6 +123,11 @@ jobs:
             --web-release /app/web-release --assets /app/assets --out /out/game-payloads
       - name: Add desktop tools to the Petz payload
         run: node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/desktop-export/game-payloads/petz"
+      - name: Add Horsez breeds packet when missing from the base image
+        if: ${{ !inputs.publish_release }}
+        run: |
+          python3 -m server.petz.horsez_assets --if-missing "$RUNNER_TEMP/desktop-export/game-payloads/petz/api/petz/horsez/breeds.json"
+          python3 -m server.petz.horsez_assets --if-missing "$RUNNER_TEMP/desktop-export/game-payloads/image-maker/api/petz/horsez/breeds.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-game-data-petz

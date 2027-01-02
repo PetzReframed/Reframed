@@ -329,7 +329,7 @@ jobs:
           if [[ -d "$READY_WORK/context/http-compression/backyard-ants" ]]; then
             cp -a "$READY_WORK/context/http-compression/backyard-ants" "$cache_root/backyard-ants"
           fi
-          for section in help oddballz babyz-bundle; do
+          for section in help horsez oddballz babyz-bundle; do
             if [[ -d "$READY_WORK/context/http-compression/$section" ]]; then
               rm -rf "$cache_root/$section"
               cp -a "$READY_WORK/context/http-compression/$section" "$cache_root/$section"

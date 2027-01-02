@@ -4,8 +4,8 @@ Reads Mustang-Sun.zip, Mustang-Oak.zip, and Mustang-Classic.zip from --input-dir
 (or the PETZ_MUSTANG_EXPORT_DIR environment variable). Never embeds machine paths.
 
 Outputs:
-- web/petz/horsez/Mustang.horse.zip (reframed-breed-v1, ID 1033, parent Tabby.cat)
-- web/petz/horsez/MBaySun.bmp and web/petz/horsez/MBayOak.bmp (optional palettes)
+- resources/petz/breeds/horsez/Mustang/breed.json
+- resources/petz/breeds/horsez/Mustang/adult.lnz and juvenile.lnz
 - resources/petz/breeds/horsez/Mustang/*.jxl + pictures.json (when PETZ_JXL_TOOLS is set)
 
 Run from repository root:
@@ -28,7 +28,6 @@ from server.petz.assets import lnz_sections
 ROOT = Path(__file__).resolve().parents[2]
 SPECIES_DIR = ROOT / "resources" / "petz" / "species" / "horsez"
 SOUNDS_DIR = ROOT / "resources" / "petz" / "sounds" / "horsez"
-OUT_WEB_DIR = ROOT / "web" / "petz" / "horsez"
 OUT_RES_DIR = ROOT / "resources" / "petz" / "breeds" / "horsez" / "Mustang"
 
 MUSTANG_BREED_ID = 1033
@@ -346,10 +345,7 @@ def build_mustang_package(input_dir: Path) -> Path:
     adult_lnz = _convert_lnz(raw_adult, is_juvenile=False, cat0_pts=cat0_pts, horse0_pts=horse0_pts, palette_name="MBaySun")
     juv_lnz = _convert_lnz(raw_juv, is_juvenile=True, cat0_pts=cat0_pts, horse0_pts=horse0_pts, palette_name="MBaySun")
 
-    OUT_WEB_DIR.mkdir(parents=True, exist_ok=True)
-    (OUT_WEB_DIR / "MBaySun.bmp").write_bytes(sun_pal)
-    (OUT_WEB_DIR / "MBayOak.bmp").write_bytes(oak_pal)
-
+    OUT_RES_DIR.mkdir(parents=True, exist_ok=True)
     manifest = {
         "format": "reframed-breed-v1",
         "species": "cat",
@@ -361,27 +357,13 @@ def build_mustang_package(input_dir: Path) -> Path:
         "listedName": "Mustang",
         "removed": ["SCP:TB"],
     }
-
-    out_zip = OUT_WEB_DIR / "Mustang.horse.zip"
-    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        def add(path: str, data: bytes) -> None:
-            info = zipfile.ZipInfo(path, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            zf.writestr(info, data)
-
-        add("breed.json", (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
-        add("lnz/TB.lnz", adult_lnz.encode("latin1"))
-        add("lnz/TBBABY.lnz", juv_lnz.encode("latin1"))
-        add("lnz/HORSEMASTER.lnz", horse_master)
-        add("bitmaps/MBAYSLEEK.bmp", sleek_bmp)
-        add("bitmaps/MBAYMANE.bmp", mane_bmp)
-        add("headers/HORSE.bhd", horse_bhd)
-        for bdt in sorted((SPECIES_DIR / "animations").glob("HORSE*.bdt")):
-            add(f"animations/{bdt.name}", bdt.read_bytes())
-        add("scripts/HORSE.scp", horse_scp)
-        add("texts/HORSESND.txt", horse_snd_txt)
-        for wav in sorted(SOUNDS_DIR.glob("HS_*.wav")):
-            add(f"sounds/{wav.name}", wav.read_bytes())
+    (OUT_RES_DIR / "breed.json").write_text(
+        json.dumps(manifest, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (OUT_RES_DIR / "adult.lnz").write_text(adult_lnz.replace("\r\n", "\n"), encoding="latin1", newline="\n")
+    (OUT_RES_DIR / "juvenile.lnz").write_text(juv_lnz.replace("\r\n", "\n"), encoding="latin1", newline="\n")
 
     _pack_jxl_assets({
         "MBaySleek.bmp": sleek_bmp,
@@ -390,8 +372,8 @@ def build_mustang_package(input_dir: Path) -> Path:
         "MBayOak.bmp": oak_pal,
     })
 
-    print(f"Wrote {out_zip} ({out_zip.stat().st_size} bytes)")
-    return out_zip
+    print(f"Wrote Mustang breed sources to {OUT_RES_DIR}")
+    return OUT_RES_DIR
 
 
 def main(argv: list[str] | None = None) -> int:

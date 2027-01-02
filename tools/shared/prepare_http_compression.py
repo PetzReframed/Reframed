@@ -271,12 +271,16 @@ def prepare(root, out, kind, brotli=None, cache=None):
         from server.petz.runtime_assets import read_backyard_ant_model
         raw = read_backyard_ant_model(checked_path(root, 'model.json'))
         inventory, manifest_hash = {'model.json': (len(raw), digest(raw))}, None
+    elif kind == 'horsez':
+        from server.petz.horsez_assets import read_horsez_breeds_bytes
+        raw = read_horsez_breeds_bytes(checked_path(root, 'breeds.json'))
+        inventory, manifest_hash = {'breeds.json': (len(raw), digest(raw))}, None
     elif kind == 'voice':
         inventory, manifest_hash = voice_inventory(root), None
     elif kind == 'babyz':
         inventory, manifest_hash = babyz_inventory(root), None
     else:
-        raise ValueError('Compression kind must be engine, bundle, oddballz, babyz-bundle, help, voice, ant-model or babyz')
+        raise ValueError('Compression kind must be engine, bundle, oddballz, babyz-bundle, help, voice, ant-model, horsez or babyz')
     out.mkdir(parents=True, exist_ok=True)
     caches = [(directory, earlier(directory)) for directory in ([out] if cache is None else [out, Path(cache).resolve()])]
     entries, observed, representations = [], {}, {}
@@ -357,12 +361,16 @@ def prepare(root, out, kind, brotli=None, cache=None):
         ant_brotli = brotli if brotli in (None, 'node') else Path(brotli) / 'backyard-ants'
         prepare(root.parent / 'backyard-ants', out / 'backyard-ants', 'ant-model', brotli=ant_brotli,
                 cache=None if cache is None else Path(cache) / 'backyard-ants')
+    if kind == 'bundle' and (root.parent / 'horsez/breeds.json').is_file():
+        horsez_brotli = brotli if brotli in (None, 'node') else Path(brotli) / 'horsez'
+        prepare(root.parent / 'horsez', out / 'horsez', 'horsez', brotli=horsez_brotli,
+                cache=None if cache is None else Path(cache) / 'horsez')
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'babyz-bundle', 'help', 'voice', 'ant-model', 'babyz'), required=True)
+    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'babyz-bundle', 'help', 'voice', 'ant-model', 'horsez', 'babyz'), required=True)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--brotli', default='auto', help='node, none, a directory prepared by tools/shared/http_brotli.mjs, or auto (Node when installed)')

@@ -1,0 +1,13 @@
+{
+  "format": "reframed-breed-v1",
+  "species": "cat",
+  "animal": "horse",
+  "parent": "Tabby.cat",
+  "id": 1033,
+  "breedName": "Mustang",
+  "petName": "Mustang",
+  "listedName": "Mustang",
+  "removed": [
+    "SCP:TB"
+  ]
+}

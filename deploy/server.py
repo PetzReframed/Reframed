@@ -39,7 +39,8 @@ from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 # that sends its reports here from elsewhere asks for (the desktop game, a page of another origin).
 GAME_APIS = frozenset(('/api/health', '/api/version', '/api/runtime-config', '/api/native-help',
                        '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                       '/api/crash-reports', '/api/restored-family-room-art', '/api/petz/backyard-ants/model.json'))
+                       '/api/crash-reports', '/api/restored-family-room-art', '/api/petz/backyard-ants/model.json',
+                       '/api/petz/horsez/breeds.json'))
 
 
 def allowed_get(path):
@@ -323,6 +324,11 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
         def send_backyard_ant_model(self, path, body):
             return self.send_prepared_file(path, body, 'application/json')
 
+        def send_horsez_breeds(self, path, body):
+            if path is None:
+                return self.send_data(200, body, 'application/json')
+            return self.send_prepared_file(path, body, 'application/json')
+
         def negotiate(self, path):
             index = next((index for index in compression if index.codings(path)), None)
             codings = index.codings(path) if index is not None else ()
@@ -416,7 +422,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             # The help packet changes only with the assets: kept by the browser, revalidated by its hash.
             if not parsed.query and (parsed.path in ('/api/native-help', '/api/oddballz/bundle/manifest.json',
                                                     '/api/babyz/bundle/manifest.json',
-                                                    '/api/petz/backyard-ants/model.json') or parsed.path in REVALIDATED):
+                                                    '/api/petz/backyard-ants/model.json',
+                                                    '/api/petz/horsez/breeds.json') or parsed.path in REVALIDATED):
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
@@ -640,6 +647,9 @@ def main():
             ant_sidecars = args.asset_compression_dir / 'backyard-ants'
             if (ant_sidecars / 'http-compression.json').is_file():
                 compression.append(CompressionIndex(args.assets_dir / 'backyard-ants', ant_sidecars, 'ant-model'))
+            horsez_sidecars = args.asset_compression_dir / 'horsez'
+            if (horsez_sidecars / 'http-compression.json').is_file():
+                compression.append(CompressionIndex(args.assets_dir / 'horsez', horsez_sidecars, 'horsez'))
             oddballz_sidecars = args.asset_compression_dir / 'oddballz'
             if oddballz_sidecars.exists() and load_game_chooser():
                 compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))

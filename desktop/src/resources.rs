@@ -13,8 +13,8 @@ use tauri::{AppHandle,Manager};
 const PETZ:&[(&str,&str,&str)]=&[
  ("petz","Adopted Petz","pet"),("returned","Returned Petz","pet"),("runaway","RunAway Petz","pet"),
  ("invalid","Invalid Petz II Petz","pet"),("missing-breedz","Petz Missing Breedz","pet"),("area","Area","env"),
- ("skinz","Skinz","bmp"),("splash","Splash","bmp"),("songz","Songz","wav"),("sounds","Sounds","pzsound"),("catz","Catz","cat"),("dogz","Dogz","dog"),
- ("palettes","palettes","bmp"),("textures","Textures","bmp"),("pigz","Pigz","pig"),("bunnyz","Bunnyz","bunny"),
+ ("skinz","Skinz","bmp"),("splash","Splash","bmp"),("songz","Songz","wav"),("sounds","Sounds","pzsound"),("catz","Catz","cat|zip|json"),("dogz","Dogz","dog|zip|json"),
+ ("palettes","palettes","bmp|json"),("textures","Textures","bmp"),("pigz","Pigz","pig|zip|json"),("bunnyz","Bunnyz","bunny|zip|json"),("horsez","Horsez","horse|zip|json"),
  ("clothes","Clothes","clo"),("toyz","Toyz","toy")];
 const ODD:&[(&str,&str,&str)]=&[("songs","Songs","wav"),("profiles","Profiles","json|ini"),
  ("eggs","Eggz","egg|ini|json"),("colours","Palettes","bmp"),("shelf","Skinz","bmp"),("toys","Toyz","bmp"),("splash","Splash","bmp")];

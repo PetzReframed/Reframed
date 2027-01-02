@@ -66,6 +66,10 @@ def write_petz_payload(root, assets):
         ant_model = root / 'api/petz/backyard-ants/model.json'
         ant_model.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(assets.backyard_ant_model, ant_model)
+    if assets.horsez_breeds is not None:
+        horsez_packet = root / 'api/petz/horsez/breeds.json'
+        horsez_packet.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(assets.horsez_breeds, horsez_packet)
     write_json(root / 'api/voice-vocabulary', {'resources': assets.voice_vocabulary})
     write_json(root / 'api/voice-engine', write_desktop_voice(root))
     if (assets.root / 'notices').is_dir():

@@ -10,8 +10,10 @@ import { NATIVE_HORSE_YOUNG_PITCH } from '../../web/petz/native-pig-bunny-sounds
 
 const SPECIES_ROOT = new URL('../../resources/petz/species/horsez/', import.meta.url);
 const SOUNDS_ROOT = new URL('../../resources/petz/sounds/horsez/', import.meta.url);
+const HAS_SPECIES = fs.existsSync(new URL('animations/HORSE.bhd', SPECIES_ROOT));
+const HAS_SOUNDS = fs.existsSync(new URL('HORSESND.txt', SOUNDS_ROOT));
 
-test('HORSE.bhd and HORSE*.bdt decode cleanly as version-15 67-ball equine clips', () => {
+test('HORSE.bhd and HORSE*.bdt decode cleanly as version-15 67-ball equine clips', { skip: !HAS_SPECIES && 'requires committed resources/petz/species/horsez/' }, () => {
   const bhd = new Uint8Array(fs.readFileSync(new URL('animations/HORSE.bhd', SPECIES_ROOT)));
   const dir = decodeRawFrameDirectory(bhd);
   assert.equal(dir.version, 15);
@@ -38,7 +40,7 @@ test('HORSE.bhd and HORSE*.bdt decode cleanly as version-15 67-ball equine clips
   }
 });
 
-test('HORSEMASTER.lnz and HORSE.json satisfy species 3 and reframed-scp-v1 schema', () => {
+test('HORSEMASTER.lnz and HORSE.json satisfy species 3 and reframed-scp-v1 schema', { skip: !HAS_SPECIES && 'requires committed resources/petz/species/horsez/' }, () => {
   const master = fs.readFileSync(new URL('lnz/HORSEMASTER.lnz', SPECIES_ROOT), 'utf8');
   assert.match(master, /\[Species\]\n3/);
   assert.match(master, /\[Num Ballz\]\n67/);
@@ -72,7 +74,7 @@ test('Horse UAction table, gait thresholds, and foal pitch scaling are well-form
   assert.equal(NATIVE_HORSE_YOUNG_PITCH, 1.28);
 });
 
-test('Horse sounds are 16-bit mono 22,050 Hz PCM WAV files with HORSESND.txt and CC0 LICENSE.md', () => {
+test('Horse sounds are 16-bit mono 22,050 Hz PCM WAV files with HORSESND.txt and CC0 LICENSE.md', { skip: !HAS_SOUNDS && 'requires committed resources/petz/sounds/horsez/' }, () => {
   const list = fs.readFileSync(new URL('HORSESND.txt', SOUNDS_ROOT), 'utf8').trim().split('\n');
   assert.ok(list.length >= 6);
   const license = fs.readFileSync(new URL('LICENSE.md', SOUNDS_ROOT), 'utf8');

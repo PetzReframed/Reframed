@@ -74,8 +74,7 @@ PET_SAMPLES = {"dog": "Dog.pet", "cat": "Cat.pet"}
 CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
                  ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
                  ".wasm": "application/wasm", ".png": "image/png", ".jxl": "image/jxl",
-                 ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8",
-                 ".zip": "application/zip", ".bmp": "image/bmp"}
+                 ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
 HTML, JAVASCRIPT, JSON_TEXT = "text/html; charset=utf-8", CONTENT_TYPES[".js"], CONTENT_TYPES[".json"]
 PETZ_PLAYER_PAGE = '/tools/petz-player/'
 IMAGE_MAKER_PAGE = '/tools/image-maker/'
@@ -357,12 +356,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (server/petz/voice_engine.py); without one it is
     # PETZ_VOICE_ENGINE_DIR, else voice_root, and none at all for a prepared runtime, which does not contain them.
+    from server.petz.horsez_assets import (build_horsez_breeds_bytes, horsez_sources_available,
+                                          read_horsez_breeds_bytes)
     from server.petz.runtime_assets import (RuntimeAssets, OPTIONAL_WIDESCREEN_FILES, WIDESCREEN_FILES, WIDESCREEN_SOURCE,
                                           BACKYARD_ANT_SOURCE, read_backyard_ant_model)
     if (store is None) == (prepared_runtime is None):
         raise ValueError('Supply either imported source assets or a prepared runtime')
     widescreen_art = WIDESCREEN_SOURCE
     ant_model = BACKYARD_ANT_SOURCE
+    horsez_breeds = None
     if prepared_runtime is not None:
         if not isinstance(prepared_runtime, RuntimeAssets):
             raise TypeError('Expected validated RuntimeAssets')
@@ -370,6 +372,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             raise ValueError('Prepared runtime owns its application bundle path')
         widescreen_art = prepared_runtime.root / 'widescreen'
         ant_model = prepared_runtime.backyard_ant_model
+        horsez_breeds = prepared_runtime.horsez_breeds
         application_bundle_root = prepared_runtime.application_bundle_root
         help_packet = prepared_runtime.help_packet
         voice_root = prepared_runtime.voice_root
@@ -543,6 +546,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in PUBLIC_PAGES else body, content_type)
 
         def send_backyard_ant_model(self, path: Path, body: bytes) -> None:
+            self.send_data(200, body, 'application/json')
+
+        def send_horsez_breeds(self, path: Path | None, body: bytes) -> None:
             self.send_data(200, body, 'application/json')
 
         def send_page_redirect(self, status: int, target: str) -> None:
@@ -935,7 +941,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 # handlers that require an imported source AssetStore.
                 public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/version', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
                     '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports', '/api/restored-family-room-art',
-                    '/api/petz/backyard-ants/model.json'} or re.fullmatch(
+                    '/api/petz/backyard-ants/model.json', '/api/petz/horsez/breeds.json'} or re.fullmatch(
                     r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin'
                     r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
@@ -968,6 +974,27 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     except ValueError as error:
                         raise AssetError('Back Yard ant model packet is invalid') from error
                     self.send_backyard_ant_model(ant_model, body)
+                elif parsed.path == '/api/petz/horsez/breeds.json':
+                    if parsed.query:
+                        raise RequestError('Horsez breeds packet does not accept query parameters')
+                    if prepared_runtime is not None:
+                        if horsez_breeds is None or not horsez_breeds.is_file():
+                            self.send_json(404, {'error': 'Horsez breeds packet is missing'})
+                            return
+                        try:
+                            body = read_horsez_breeds_bytes(horsez_breeds)
+                        except ValueError as error:
+                            raise AssetError('Horsez breeds packet is invalid') from error
+                        self.send_horsez_breeds(horsez_breeds, body)
+                    else:
+                        if not horsez_sources_available():
+                            self.send_json(404, {'error': 'Horsez breeds packet is missing'})
+                            return
+                        try:
+                            body = build_horsez_breeds_bytes()
+                        except ValueError as error:
+                            raise AssetError('Horsez breeds packet is invalid') from error
+                        self.send_horsez_breeds(None, body)
                 elif parsed.path == PETZ_PAGE and retired_petz_mode(parsed.query):
                     # The game page has no prototype or workbench mode.
                     self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
