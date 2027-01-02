@@ -49,7 +49,7 @@ export async function trialConfiguration(pet,toy,templates,support=[],items=[],h
    }
   }else{
    const folder=folders[kind],key=folder+'/'+name.toLowerCase();
-   if(!['cat','dog','pig','bunny','palette','texture','sound'].includes(kind)||names.has(key))throw Error('Use distinct breeds, textures, palettes, voices or appearances as trial support files.');
+   if(!['cat','dog','pig','bunny','horse','palette','texture','sound'].includes(kind)||names.has(key))throw Error('Use distinct breeds, textures, palettes, voices or appearances as trial support files.');
    if((kind==='palette'||kind==='sound')&&files.some(file=>file.folder===folder))throw Error('Choose one palette and one voice per trial.');
    names.add(key);
    files.push({folder,name,bytes:bytes.slice(),...(asset.transparentIndex===253?{transparentIndex:253}:{})});

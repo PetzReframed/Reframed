@@ -531,7 +531,9 @@ export function decompilePeBreedToReframed(fileName,peBytes,parentPeBytes,{zip=n
  const strings=identityStrings(peBytes.subarray(childOwn.get('6:63').offset,childOwn.get('6:63').offset+childOwn.get('6:63').size));
  const rec=childOwn.get('10:1003');
  const id=new DataView(peBytes.buffer,peBytes.byteOffset+rec.offset,rec.size).getInt32(68,true);
- const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3),animal=hosted?.animal??species;
+ const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3);
+ const isHorse=/\.horse$/i.test(stripModernBreedExtension(fileName));
+ const animal=isHorse?'horse':(hosted?.animal??species);
  const breedName=strings.get(1001)??stripModernBreedExtension(fileName).replace(/\.(cat|dog|pig|bunny|horse)$/i,'');
  const petName=strings.get(1000)??breedName;
  const listedName=strings.get(1004)??breedName;

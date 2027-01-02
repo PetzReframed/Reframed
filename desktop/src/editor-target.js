@@ -8,11 +8,11 @@ import {createBackupArchiveWriter} from '../../web/shared/browser-file-backup.js
 
 export const targets=BROWSER_EXPORT_TARGETS;
 export const targetNames={reframed:'Reframed',petz5:'Petz 5',petz4:'Petz 4'};
-const modules=['cat','dog','pig','bunny','toy','clothes'];
+const modules=['cat','dog','pig','bunny','horse','toy','clothes'];
 const formats={
  pet:'Adopted Petz (.pet)',texture:'Indexed texture (.bmp)',palette:'256-color palette (.bmp)',
  sound:'Custom voice (.pzsound)',music:'Songz (.wav)',skin:'Case skin (.bmp)',playscene:'Playscene (.env)',
- cat:'Catz (.cat)',dog:'Dogz (.dog)',pig:'Pigz (.pig)',bunny:'Bunnyz (.bunny)',toy:'Toyz (.toy)',clothes:'Clothes (.clo)'
+ cat:'Catz (.cat)',dog:'Dogz (.dog)',pig:'Pigz (.pig)',bunny:'Bunnyz (.bunny)',horse:'Horsez (.horse)',toy:'Toyz (.toy)',clothes:'Clothes (.clo)'
 };
 
 // A format can carry a palette name or an indexed BMP even when the target
@@ -64,6 +64,7 @@ export function profile(target){
   'Use validate_asset to check linked files and export_bundle to include them. Only the player can approve installation.',
  ];
  if(target!=='reframed'){
+  delete files.horse;
   files.sound='ZIP containing the sound list and WAV files. Extract into the game folder.';
   files.palette='Palette BMP for a compatible palette utility';
   notes.push('Custom palettes need a compatible utility. Transparent index 253 requires compatible texture settings or a patch.');

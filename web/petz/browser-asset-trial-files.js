@@ -30,7 +30,7 @@ function copyTrialFiles(files=[],petPalette){
  let total=0;
  for(const file of files){
   const {folder,name,bytes}=file??{};
-  if(!['catz','dogz','pigz','bunnyz','palettes','textures','sounds','clothes'].includes(folder)||typeof name!=='string'||
+  if(!['catz','dogz','pigz','bunnyz','horsez','palettes','textures','sounds','clothes'].includes(folder)||typeof name!=='string'||
      !(bytes instanceof Uint8Array)||(total+=bytes.length)>32*1024*1024)throw Error('Invalid Playpen support file.');
   const key=localFileKey(folder,name);
   if(seen.has(key))throw Error('Duplicate Playpen file: '+name);
@@ -105,7 +105,7 @@ async function prepareTrialFiles(files,prepareItem){
 // and a palette, using the same conflict checks and rollback as a live trial.
 export function prepareDraftBreed(draftFiles){
  const copies=copyTrialFiles(draftFiles);
- const breed=file=>['catz','dogz','pigz','bunnyz'].includes(file.folder);
+ const breed=file=>['catz','dogz','pigz','bunnyz','horsez'].includes(file.folder);
  if(copies.filter(breed).length!==1||copies.some(file=>file.folder==='sounds'||file.folder==='clothes'))
   throw Error('Choose one breed with optional textures and palette.');
  return async()=>{
@@ -149,7 +149,7 @@ async function mountFiles(files,pet,{world,fs,registry,trialOverrides,prepareLoc
   }
   // Install palettes before the breeds that refer to them. A null file undoes
   // an addition or brings back the shipped provider for a replacement breed.
-  for(const folder of ['palettes','catz','dogz','pigz','bunnyz'])for(const file of files){
+  for(const folder of ['palettes','catz','dogz','pigz','bunnyz','horsez'])for(const file of files){
    if(file.folder!==folder)continue;
    const {name,bytes,info}=file;
    if(folder==='palettes'){
@@ -311,7 +311,7 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  // Only the pet palette needs a name in the breed registry. With no
  // explicit choice a lone palette keeps its original pet-wide meaning.
  const mounted=petPalette===undefined?files:files.filter(file=>file.folder!=='palettes'||file.info.palette===petPalette);
- const breedPaths=mounted.filter(file=>['catz','dogz','pigz','bunnyz'].includes(file.folder))
+ const breedPaths=mounted.filter(file=>['catz','dogz','pigz','bunnyz','horsez'].includes(file.folder))
   .map(({info})=>('\\Resource\\'+info.container.replace('/','\\')).toLowerCase());
  return {pet:pet&&{name,bytes},toy,background,assetOverrides,breedPaths,mount:context=>mountFiles(mounted,bytes,context,items,hexOptions)};
 }

@@ -396,7 +396,7 @@ test('candidate filter dispatch preserves argument arity across 12-argument fast
   const candidateFilterSource = readFileSync(new URL('../../web/petz/native-goal-candidate-filters.js', import.meta.url), 'utf8');
   assert.match(
     candidateFilterSource,
-    /if\(!low\(v\(0x14\)\)&&!low\(v\(0x18\)\)&&nativePigBunnyBreed\(world,pet\)===null\)return finish\(0\);/,
+    /if\(!low\(v\(0x14\)\)&&!low\(v\(0x18\)\)&&nativePigBunnyBreed\(world,pet\)===null&&!\(world\.nativeHorses!==false&&isNativeHorseBreedTable\(pet\.execution\.field0\)\)\)return finish\(0\);/,
   );
   const mateDescriptor = { field0: { address: 0x5be63c }, field20: 9, flag19: 1, flag1a: 1, flag1b: 1 };
   const basePet = makeLinkableTarget(heap, 0x5b7e28);

@@ -195,7 +195,7 @@ export function createNativeGoalCandidateFilters(world){
     const hasSire=(m,f)=>pregnancyHasNativeUnbornSire(world,m.execution.field4b64,f);
     if(cursor.execution.field3cbc>12000||(pregnant&&!(rules!==null&&hasPeer&&nativeAffinityMultiFatherCandidate(rules,pet,partner,hasSire)))||pet.execution.field4900!==-1||low(child(pet,pet.execution.field0,0x930))){heap.releaseStackStorage(raw);return 0;}
     const v=slot=>child(pet,pet.execution.field0,slot),finish=result=>{heap.releaseStackStorage(raw);return result;};
-    if(!low(v(0x14))&&!low(v(0x18))&&nativePigBunnyBreed(world,pet)===null&&!isNativeHorseBreedTable(pet.execution.field0))return finish(0); //port switch: a pig, bunny or horse may seek a mate (native-pigs-bunnies.js)
+    if(!low(v(0x14))&&!low(v(0x18))&&nativePigBunnyBreed(world,pet)===null&&!(world.nativeHorses!==false&&isNativeHorseBreedTable(pet.execution.field0)))return finish(0); //port switches: a pig, bunny or horse may seek a mate (native-pigs-bunnies.js, native-behavior-options.js)
     //Port addition (Affinity Goals, native-affinity-rules.js): two pets of one sex, or of two kinds that court only through a rule, never choose Mate unless their scene's rule is on; a male courting a pregnant partner chooses Mate only when Multi-Father Litters can add to her litter.
     if(hasPeer&&nativeAffinityMateSceneRefused(rules,pet,partner))return finish(0);
     if(rules!==null&&hasPeer&&partner.execution.field4b64?.field5bb90!==null&&partner.execution.field4b64?.field5bb90!==0&&partner.execution.field4b64?.field5bb90!==undefined&&!nativeAffinityMultiFatherCandidate(rules,partner,pet,hasSire))return finish(0);

@@ -37,15 +37,15 @@ function fixture({uiConfiguration={},without=[],help=null,fish=false}={}){
  return{...f,api,values,settings,services,behavior,applied,overlay,dialog,every,button,goal,flip,switchBox:name=>every().find(e=>e.dataset.behaviorSwitch===name),tab:key=>every().find(e=>e.dataset.behaviorTab===key),panel:key=>every().find(e=>e.dataset.behaviorPanel===key)};
 }
 
-test('four tabs with the shared tab row, Dogz first; one list of Goals a tab with a box for each goal of that kind',async()=>{
+test('five tabs with the shared tab row, Dogz first; one list of Goals a tab with a box for each goal of that kind',async()=>{
  const f=fixture();await f.api.open('behavior');
  assert.equal(f.overlay().dataset.browserOptions,'behavior');assert.equal(f.dialog().getAttribute('aria-label'),'Behavior Options');
  const tabs=f.every().filter(e=>e.getAttribute('role')==='tab');
- assert.deepEqual(tabs.map(t=>[t.textContent,t.dataset.behaviorTab,t.id,t.getAttribute('aria-controls'),t.className]),[['Dogz','dogz','behavior-tab-dogz','behavior-panel-dogz','nd-push'],['Catz','catz','behavior-tab-catz','behavior-panel-catz','nd-push'],['Pigz','pigz','behavior-tab-pigz','behavior-panel-pigz','nd-push'],['Bunnyz','bunnyz','behavior-tab-bunnyz','behavior-panel-bunnyz','nd-push']]);
+ assert.deepEqual(tabs.map(t=>[t.textContent,t.dataset.behaviorTab,t.id,t.getAttribute('aria-controls'),t.className]),[['Dogz','dogz','behavior-tab-dogz','behavior-panel-dogz','nd-push'],['Catz','catz','behavior-tab-catz','behavior-panel-catz','nd-push'],['Pigz','pigz','behavior-tab-pigz','behavior-panel-pigz','nd-push'],['Bunnyz','bunnyz','behavior-tab-bunnyz','behavior-panel-bunnyz','nd-push'],['Horsez','horsez','behavior-tab-horsez','behavior-panel-horsez','nd-push']]);
  assert.equal(tabs[0].parentElement.getAttribute('role'),'tablist');
- assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(key=>[f.panel(key).hidden,f.tab(key).getAttribute('aria-selected')]),[[false,'true'],[true,'false'],[true,'false'],[true,'false']]);
- f.tab('catz').fire('click');assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(key=>f.panel(key).hidden),[true,false,true,true]);
- f.tab('catz').fire('keydown',{key:'ArrowRight'});assert.equal(f.panel('pigz').hidden,false);f.tab('pigz').fire('keydown',{key:'End'});assert.equal(f.panel('bunnyz').hidden,false);f.tab('bunnyz').fire('keydown',{key:'ArrowRight'});assert.equal(f.panel('dogz').hidden,false);
+ assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(key=>[f.panel(key).hidden,f.tab(key).getAttribute('aria-selected')]),[[false,'true'],[true,'false'],[true,'false'],[true,'false'],[true,'false']]);
+ f.tab('catz').fire('click');assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(key=>f.panel(key).hidden),[true,false,true,true,true]);
+ f.tab('catz').fire('keydown',{key:'ArrowRight'});assert.equal(f.panel('pigz').hidden,false);f.tab('pigz').fire('keydown',{key:'End'});assert.equal(f.panel('horsez').hidden,false);f.tab('horsez').fire('keydown',{key:'ArrowRight'});assert.equal(f.panel('dogz').hidden,false);
  for(const species of NATIVE_BEHAVIOR_SPECIES){
   const lists=f.every().filter(e=>e.dataset.behaviorList===species);assert.equal(lists.length,1,'one scrolling list a tab');assert.equal(lists[0].style.overflowY,'auto');
   assert.equal(lists[0].parentElement.tag,'fieldset');assert.equal(lists[0].parentElement.children[0].textContent,'Goals');
@@ -58,7 +58,7 @@ test('four tabs with the shared tab row, Dogz first; one list of Goals a tab wit
  // nor as text (they are in docs/petz/pets/goals.md).
  const chase=f.goal('dogz',20015);assert.equal(chase.parentElement.children[1].textContent,'Chase Sprite');assert.equal(chase.parentElement.title,'GoalChaseSprite');
  assert.ok(!f.every().some(e=>/^Plans: /.test(e.textContent)),'no Plans line, in a list or in a "?" box');
- assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,84+83+87+75);assert.equal(f.every().filter(e=>e.tag==='input').length,84+83+87+75+4,'the goal boxes and the four Reframed switches are the only boxes');
+ assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,84+83+87+75+76);assert.equal(f.every().filter(e=>e.tag==='input').length,84+83+87+75+76+4,'the goal boxes and the four Reframed switches are the only boxes');
  f.api.dispose();
 });
 // The goals of toys and rooms and the reactions the game starts are listed too.
@@ -79,7 +79,7 @@ test('each list goes on, under a heading of their own, with the goals of toys an
  assert.ok(f.goal('dogz',20113)&&f.goal('pigz',20113));assert.equal(f.goal('catz',20113),undefined);assert.equal(f.goal('bunnyz',20113),undefined);
  // Cleared like any goal: applied at once, kept when the window closes, and each tab its own.
  f.flip(f.goal('catz',20114),false);f.flip(f.goal('dogz',20069),false);f.flip(f.goal('bunnyz',20047),false);await settle();
- assert.deepEqual(f.settings.snapshot().off,{dogz:[20069],catz:[20114],pigz:[],bunnyz:[20047]});assert.deepEqual([...nativeBehaviorVeto(f.settings.snapshot().off).dogz],[20069]);
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[20069],catz:[20114],pigz:[],bunnyz:[20047],horsez:[]});assert.deepEqual([...nativeBehaviorVeto(f.settings.snapshot().off).dogz],[20069]);
  f.overlay().fire('keydown',{key:'Escape'});await settle();await f.api.open('behavior');
  assert.deepEqual([f.goal('catz',20114).checked,f.goal('dogz',20069).checked,f.goal('bunnyz',20047).checked,f.goal('dogz',20114).checked,f.goal('catz',20069).checked],[false,false,false,true,true]);f.api.dispose();
 });
@@ -100,10 +100,10 @@ test('locked goals are ticked, greyed, one line each with the reason in their "?
 test('a cleared box applies at once and is the game\'s veto; Escape keeps it and the window opens with it again',async()=>{
  const f=fixture();await f.api.open('behavior');
  f.flip(f.goal('catz',20015),false);await settle();
- assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[20015],pigz:[],bunnyz:[]},'while the window is open');assert.deepEqual([...nativeBehaviorVeto(f.settings.snapshot().off).catz],[20015]);
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[20015],pigz:[],bunnyz:[],horsez:[]},'while the window is open');assert.deepEqual([...nativeBehaviorVeto(f.settings.snapshot().off).catz],[20015]);
  assert.equal(f.goal('dogz',20015).checked,true,'the same goal on another tab is its own box');
  f.flip(f.goal('pigz',20110),false);await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);
- assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[20015],pigz:[20110],bunnyz:[]});
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[20015],pigz:[20110],bunnyz:[],horsez:[]});
  await f.api.open('behavior');assert.equal(f.goal('catz',20015).checked,false);assert.equal(f.goal('pigz',20110).checked,false);assert.equal(f.goal('catz',20081).checked,true);
  f.flip(f.goal('catz',20015),true);await settle();assert.deepEqual(f.settings.snapshot().off.catz,[],'ticked again: on again at once');f.api.dispose();
 });
@@ -113,7 +113,7 @@ test('Cancel restores opening settings while the caption X, Escape and another w
  f.flip(f.goal('dogz',20081),true);f.flip(f.goal('dogz',20015),false);f.flip(f.switchBox('neglectOffline'),false);f.flip(f.switchBox('catsEatMice'),true);await settle();
  assert.deepEqual(f.settings.snapshot().off.dogz,[20015]);assert.equal(f.services.neglectOffline.enabled,false);assert.equal(f.services.catsEatMice.enabled,true);
  f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);
- assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:[],pigz:[],bunnyz:[]});assert.equal(f.services.neglectOffline.enabled,true);assert.equal(f.services.catsEatMice.enabled,false);
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:[],pigz:[],bunnyz:[],horsez:[]});assert.equal(f.services.neglectOffline.enabled,true);assert.equal(f.services.catsEatMice.enabled,false);
  await f.api.open('behavior');f.flip(f.goal('bunnyz',20013),false);await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off.bunnyz,[20013],'Escape keeps');
  await f.api.open('behavior');f.flip(f.goal('bunnyz',20098),false);f.flip(f.switchBox('growWhileAway'),true);await settle();f.every().find(e=>e.className==='nd-close').fire('click');await settle();assert.equal(f.overlay(),undefined);
  assert.deepEqual(f.settings.snapshot().off.bunnyz,[20013,20098],'the caption X keeps');assert.equal(f.services.growWhileAway.enabled,true);
@@ -160,30 +160,30 @@ test('Enable all and Disable all are on every tab; Disable all unticks that tab\
   const row=on.parentElement,group=row.parentElement;assert.equal(off.parentElement,row);assert.equal(row.tag,'div');assert.equal(group.tag,'fieldset');assert.equal(group.children[0].textContent,'Goals');
   assert.ok(group.children.indexOf(row)<group.children.indexOf(group.children.find(c=>c.dataset.behaviorList===key)));
  }
- assert.equal(f.every().filter(e=>e.tag==='fieldset').length,5,'four Goals boxes and Extra Options: the buttons added none');
+ assert.equal(f.every().filter(e=>e.tag==='fieldset').length,6,'five Goals boxes and Extra Options: the buttons added none');
  const before=f.applied.length;inside('catz','Disable All').fire('click');await settle();
  assert.equal(f.applied.length,before+1,'one change, not one a box');
- assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:clearable('catz'),pigz:[],bunnyz:[]});assert.equal(clearable('catz').length,75,'the toy, room and game-started rows are in the list, so the pair sets them too');
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:clearable('catz'),pigz:[],bunnyz:[],horsez:[]});assert.equal(clearable('catz').length,75,'the toy, room and game-started rows are in the list, so the pair sets them too');
  for(const [goal,box] of boxes('catz'))assert.equal(box.checked,goal.locked,goal.name);
  for(const [goal,box] of boxes('catz'))if(goal.locked)assert.equal(box.disabled,true);
- for(const key of ['pigz','bunnyz'])assert.ok(boxes(key).every(([,box])=>box.checked===true),key);assert.equal(f.goal('dogz',20081).checked,false);assert.equal(f.goal('dogz',20015).checked,true);
+ for(const key of ['pigz','bunnyz','horsez'])assert.ok(boxes(key).every(([,box])=>box.checked===true),key);assert.equal(f.goal('dogz',20081).checked,false);assert.equal(f.goal('dogz',20015).checked,true);
  assert.equal(f.services.neglectOffline.enabled,true);assert.equal(f.services.catsEatMice.enabled,false);assert.equal(f.switchBox('neglectOffline').checked,true);assert.equal(f.switchBox('catsEatMice').checked,false);
  assert.deepEqual(f.applied.at(-1).switches,{catsEatMice:false,neglectPutAway:true,neglectOffline:true,growWhileAway:false});
  // A single box still works after it, and Enable all restores the tab in one change.
  f.flip(f.goal('catz',20015),true);await settle();assert.equal(f.settings.snapshot().off.catz.includes(20015),false);
  const mid=f.applied.length;inside('catz','Enable All').fire('click');await settle();assert.equal(f.applied.length,mid+1);
- assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:[],pigz:[],bunnyz:[]});assert.ok(boxes('catz').every(([,box])=>box.checked===true));
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[20081],catz:[],pigz:[],bunnyz:[],horsez:[]});assert.ok(boxes('catz').every(([,box])=>box.checked===true));
  // Enable all on a tab with a cleared goal ticks it; the other tabs stay.
  inside('pigz','Disable All').fire('click');inside('dogz','Enable All').fire('click');await settle();
- assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:clearable('pigz'),bunnyz:[]});assert.equal(clearable('pigz').length,79);
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:clearable('pigz'),bunnyz:[],horsez:[]});assert.equal(clearable('pigz').length,79);
  // X and Escape keep: nothing is put back.
- f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:clearable('pigz'),bunnyz:[]});assert.equal(f.services.neglectOffline.enabled,true);
+ f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:clearable('pigz'),bunnyz:[],horsez:[]});assert.equal(f.services.neglectOffline.enabled,true);
  await f.api.open('behavior');inside('bunnyz','Disable All').fire('click');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot().off.bunnyz,clearable('bunnyz'));
  await f.api.open('behavior');assert.ok(boxes('bunnyz').every(([goal,box])=>box.checked===goal.locked));inside('bunnyz','Enable All').fire('click');await settle();f.every().find(e=>e.className==='nd-close').fire('click');await settle();assert.deepEqual(f.settings.snapshot().off.bunnyz,[]);
  // Before the choices have arrived the buttons do nothing.
  const g=dom(),pending=createBrowserOptionsPanels({container:g.container,behavior:{snapshot:()=>new Promise(()=>{}),apply:async()=>assert.fail('no write before the read'),control:()=>({hidden:false,allowed:true})},onError:()=>{}});
  void pending.open('behavior');await settle();const all=[];const visit=n=>{for(const c of n.children){all.push(c);visit(c);}};visit(g.container);
- const early=all.filter(e=>e.dataset.behaviorAll);assert.equal(early.length,8);assert.ok(early.every(b=>b.disabled===true));early[1].fire('click');await settle();assert.ok(all.filter(e=>e.dataset.behaviorGoal).every(box=>box.checked===true));
+ const early=all.filter(e=>e.dataset.behaviorAll);assert.equal(early.length,10);assert.ok(early.every(b=>b.disabled===true));early[1].fire('click');await settle();assert.ok(all.filter(e=>e.dataset.behaviorGoal).every(box=>box.checked===true));
 });
 // The port's own rule for one kind, Cats hunt and eat mice, is a line of the Catz tab's Goals list, where its label
 // falls among the goals a pet chooses; the group below the tabs is "Extra Options" and has no buttons.
@@ -202,7 +202,7 @@ test('Cats hunt and eat mice is a line of the Catz Goals list, in alphabetical o
  assert.ok(cmp(label(lines[at-1]),'Cats Hunt And Eat Mice')<0&&cmp(label(lines[at+1]),'Cats Hunt And Eat Mice')>0,[label(lines[at-1]),label(lines[at+1])].join(' / '));
  assert.ok(list.children.indexOf(row)<list.children.indexOf(list.children.find(e=>e.dataset.behaviorGroup==='toyz')),'before the goals of toys and rooms');
  assert.equal(list.children[list.children.indexOf(row)+1].id,row.children.at(-1).getAttribute('aria-controls'),'its "?" box follows it in the list');
- for(const key of ['dogz','pigz','bunnyz'])assert.equal(under(f.panel(key)).some(e=>e.dataset?.behaviorSwitch),false,key+': no switch line');
+ for(const key of ['dogz','pigz','bunnyz','horsez'])assert.equal(under(f.panel(key)).some(e=>e.dataset?.behaviorSwitch),false,key+': no switch line');
  // The pair says what it leaves alone, in its description.
  const enable=under(goalsBox('catz')).find(e=>e.dataset.behaviorAll==='on'),disable=under(goalsBox('catz')).find(e=>e.dataset.behaviorAll==='off');
  assert.deepEqual([enable.title,disable.title],['Ticks every goal on this tab that can be turned off. Lines marked (Reframed) keep their tick.','Unticks every goal on this tab that can be turned off. Lines marked (Reframed) keep their tick.']);
@@ -222,7 +222,7 @@ test('Cats hunt and eat mice is a line of the Catz Goals list, in alphabetical o
  assert.equal(locked.switchBox('catsEatMice').disabled,true);under(locked.every().find(e=>e.dataset.behaviorList==='catz').parentElement).find(e=>e.tag==='button'&&e.textContent==='Enable All').fire('click');await settle();
  assert.equal(locked.services.catsEatMice.enabled,false);assert.equal(locked.switchBox('catsEatMice').checked,false);locked.api.dispose();
  const hidden=fixture({uiConfiguration:{hidden:[BROWSER_CATS_EAT_MICE_CONTROL]}});await hidden.api.open('behavior');
- assert.equal(hidden.switchBox('catsEatMice'),undefined);assert.deepEqual(hidden.every().filter(e=>e.dataset.behaviorAll).length,8,'the four Goals pairs only');
+ assert.equal(hidden.switchBox('catsEatMice'),undefined);assert.deepEqual(hidden.every().filter(e=>e.dataset.behaviorAll).length,10,'the five Goals pairs only');
  assert.equal(hidden.every().find(e=>e.dataset.behaviorReframed==='all').children[0].textContent,'Extra Options');hidden.api.dispose();
 });
 // The "(Reframed)" mark (dialog.reframed, classicReframedMark): on every line only this port has, decided by the rows'
@@ -251,7 +251,7 @@ test('Reframed: Cats hunt and eat mice in the Catz list, the three rules for eve
  assert.equal(f.switchBox('catsEatMice').parentElement.parentElement,f.every().find(e=>e.dataset.behaviorList==='catz'));
  assert.deepEqual(labels(all),[['neglectPutAway','Prevent Neglect While Put Away'],['neglectOffline','Prevent Neglect While Game Is Closed'],['growWhileAway','Petz Grow Up While Game Is Closed']]);
  // Below the tabs: not inside a tab's panel, after the last one and before the buttons.
- const body=all.parentElement.parentElement;assert.ok(NATIVE_BEHAVIOR_SPECIES.every(key=>f.panel(key).parentElement===body));assert.ok(body.children.indexOf(all.parentElement)>body.children.indexOf(f.panel('bunnyz')));assert.ok(body.children.indexOf(all.parentElement)<body.children.indexOf(f.button('Cancel').parentElement));
+ const body=all.parentElement.parentElement;assert.ok(NATIVE_BEHAVIOR_SPECIES.every(key=>f.panel(key).parentElement===body));assert.ok(body.children.indexOf(all.parentElement)>body.children.indexOf(f.panel('horsez')));assert.ok(body.children.indexOf(all.parentElement)<body.children.indexOf(f.button('Cancel').parentElement));
  for(const [name,initial] of Object.entries({catsEatMice:false,neglectPutAway:true,neglectOffline:true,growWhileAway:false})){
   const box=f.switchBox(name);assert.equal(box.checked,initial,name);assert.equal(box.disabled,false,name);
   f.flip(box,!initial);await settle();assert.equal(f.services[name].enabled,!initial,name);
@@ -259,7 +259,7 @@ test('Reframed: Cats hunt and eat mice in the Catz list, the three rules for eve
  }
  assert.equal(f.values.get(BROWSER_CATS_EAT_MICE_KEY),'true','the stored key is the one it always had');
  f.flip(f.switchBox('catsEatMice'),false);await settle();assert.equal(f.services.catsEatMice.enabled,false);assert.equal(f.services.neglectPutAway.enabled,true);
- assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:[],bunnyz:[]},'a switch does not touch the goals');f.api.dispose();
+ assert.deepEqual(f.settings.snapshot().off,{dogz:[],catz:[],pigz:[],bunnyz:[],horsez:[]},'a switch does not touch the goals');f.api.dispose();
 });
 test('fish eating is a separate Catz goal with help, immediate persistence, Cancel restoration and no bulk toggle',async()=>{
  const f=fixture({fish:true});await f.api.open('behavior');
@@ -289,7 +289,7 @@ test('a deployment hides or disables each moved switch by its key; a hidden one 
  assert.equal(hidden.switchBox('catsEatMice'),undefined);assert.equal(hidden.switchBox('neglectOffline'),undefined);assert.ok(hidden.switchBox('neglectPutAway'));
  assert.deepEqual(hidden.every().filter(e=>e.dataset.behaviorReframed).map(g=>g.dataset.behaviorReframed),['all'],'Extra Options only');assert.equal(hidden.every().some(e=>e.dataset.reframed==='true'&&e.parentElement?.children[0]?.dataset?.behaviorSwitch==='catsEatMice'),false,'and no mark left for the hidden line');hidden.api.dispose();
  const none=fixture({uiConfiguration:{hidden:[BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL]}});none.services.catsEatMice.set(true);await none.api.open('behavior');
- assert.equal(none.every().filter(e=>e.dataset.behaviorReframed).length,0);assert.equal(none.every().filter(e=>e.tag==='fieldset').length,4,'the four Goals boxes only');
+ assert.equal(none.every().filter(e=>e.dataset.behaviorReframed).length,0);assert.equal(none.every().filter(e=>e.tag==='fieldset').length,5,'the five Goals boxes only');
  // A hidden switch keeps its value through a change and Escape.
  none.flip(none.goal('catz',20015),false);await settle();assert.equal(none.services.catsEatMice.enabled,true);none.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(none.services.catsEatMice.enabled,true);assert.deepEqual(none.settings.snapshot().off.catz,[20015]);none.api.dispose();
  const disabled=fixture({uiConfiguration:{disabled:[BROWSER_GROW_WHILE_AWAY_CONTROL]}});await disabled.api.open('behavior');
@@ -366,7 +366,7 @@ test('every line of every tab ends in a "?" with a name of its own; it shows and
 test('a goal\'s "?" box says its kinds of pet and what is established of it; a rule\'s says what it does',async()=>{
  const f=fixture();await f.api.open('behavior');
  const lines=(species,id)=>{const button=f.goal(species,id).parentElement.children.at(-1);return f.every().find(e=>e.id===button.getAttribute('aria-controls')).children.map(e=>e.textContent);};
- const all='This goal is for Dogz, Catz, Pigz and Bunnyz.';
+ const all='This goal is for Dogz, Catz, Pigz, Bunnyz and Horsez.';
  assert.deepEqual(lines('catz',20013),['This goal is for Catz and Bunnyz.',catalog['behavior.info.catNap']]);
  assert.deepEqual(lines('dogz',20015),[all],'only its kinds: nothing more is established');
  assert.deepEqual(lines('dogz',20099),['This goal is for Dogz and Pigz.',catalog['behavior.info.dogPartner']]);
@@ -377,7 +377,7 @@ test('a goal\'s "?" box says its kinds of pet and what is established of it; a r
  assert.deepEqual(lines('catz',20019),[all,say('behavior.info.clothed','catz')]);
  assert.deepEqual(lines('dogz',20025),[all,catalog['behavior.info.eat']]);
  // A text in the words of its tab: the pets and their young of that kind.
- assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>lines(species,20065).at(-1)),['puppies','kittens','piglets','baby bunnies'].map(young=>`This is part of how ${young} are looked after, so it can't be turned off.`));
+ assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>lines(species,20065).at(-1)),['puppies','kittens','piglets','baby bunnies','foals'].map(young=>`This is part of how ${young} are looked after, so it can't be turned off.`));
  for(const name of ['catsEatMice','neglectPutAway','neglectOffline','growWhileAway']){
   const row=f.switchBox(name).parentElement,button=row.children.at(-1),shown=row.parentElement.children.find(e=>e.id===button.getAttribute('aria-controls'));
   assert.deepEqual([button.textContent,button.getAttribute('aria-label')],['?','About '+row.children[1].textContent],name);assert.deepEqual(shown.children.map(e=>e.textContent),[catalog['behavior.info.'+name]],name);

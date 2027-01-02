@@ -168,7 +168,7 @@ test('Petz keeps a personal Returned folder separate from returned pets and edit
  panel.close();
 });
 
-test('Breeds opens the four species and preserves the category under Editor and Back',async()=>{
+test('Breeds opens the five species and preserves the category under Editor and Back',async()=>{
  const cat={...draft,id:'draft-2',kind:'cat',name:'Spotted.cat'},dog={...installed,kind:'dog',name:'Spotted.dog',key:'dogz\\spotted.dog'};
  const pig={...installed,id:'appearance:Dogz/Pig.dog',kind:'pig',name:'Pig.pig'};
  const opened=[];
@@ -188,7 +188,7 @@ test('Breeds opens the four species and preserves the category under Editor and 
  assert.equal(view.one('[data-file-shortcut=dogz]'),null);
  view.one('[data-file-shortcut=breeds]').click();
  counts();
- assert.deepEqual(view.names(),['Catz','Dogz','Pigz','Bunnyz']);
+ assert.deepEqual(view.names(),['Catz','Dogz','Pigz','Bunnyz','Horsez']);
  assert.equal(view.one('[data-file-nav=newFolder]').disabled,true);
  view.row('Catz').click();
  assert.equal(view.button('Delete').disabled,true);

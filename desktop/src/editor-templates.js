@@ -2,6 +2,8 @@
 // opens the player's mounted filesystem or turns a template ID into a URL.
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {readPaletteFile} from '../../web/shared/browser-palette-file.js';
+import {loadShippedHorseBreedFiles} from '../../web/petz/native-horse-breeds.js';
+import {compileReframedBreedToPe,inspectReframedBreed} from '../../web/petz/reframed-breed-format.js';
 
 const root='/api/native-application/';
 const digest=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
@@ -42,7 +44,21 @@ export async function createEditorTemplates({fetchImpl=globalThis.fetch,pictureK
 
  // Small garments and toys share a byte file. Retain only the last verified
  // file and hand out independent copies of the individual module ranges.
- let last,colors;
+ let last,colors,horsesPromise=null,horseCatalog=null;
+ async function ensureHorses(){
+  const next=new Map();
+  let entries=[];
+  try{entries=await loadShippedHorseBreedFiles(url=>fetchImpl(url,{mode:'same-origin',redirect:'error'}));}
+  catch{entries=[];}
+  for(const entry of entries){
+   try{
+    const info=inspectReframedBreed(entry.fileName,entry.bytes);
+    next.set(info.container,{name:info.fileName,parent:info.parent,rawBytes:entry.bytes,compiled:null});
+   }catch{}
+  }
+  horseCatalog=next;
+  return next;
+ }
  async function range(ref,hash){
   if(!Array.isArray(ref))throw Error('Missing installed asset range.');
   const [name,offset,size]=ref,file=files.get(name);
@@ -56,11 +72,22 @@ export async function createEditorTemplates({fetchImpl=globalThis.fetch,pictureK
   return verify(last.bytes.slice(offset,offset+size),size,hash);
  }
  function templates(kind){
+  if(kind==='horse'){
+   if(!horseCatalog)return (horsesPromise??=ensureHorses()).then(()=>templates('horse'));
+   return [...horseCatalog.entries()].map(([id,item])=>({id,name:item.name})).sort((a,b)=>a.name.localeCompare(b.name));
+  }
   const list=[];
   for(const [id,item] of catalog)if(item.kind===kind)list.push({id,name:item.name});
   return list.sort((a,b)=>a.name.localeCompare(b.name));
  }
  async function template(kind,id){
+  if(kind==='horse'){
+   await (horsesPromise??=ensureHorses());
+   const item=horseCatalog.get(id);
+   if(!item)throw Error('Unknown installed template for this kind.');
+   item.compiled??=compileReframedBreedToPe(item.rawBytes,await template('cat','Catz/'+item.parent),{target:'petz5',fileName:item.name});
+   return item.compiled.slice();
+  }
   const item=catalog.get(id);
   if(!item||item.kind!==kind||!Array.isArray(item.ref)||item.ref.length!==4)throw Error('Unknown installed template for this kind.');
   return range(item.ref,item.ref[3]);

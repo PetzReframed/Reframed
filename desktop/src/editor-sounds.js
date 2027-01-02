@@ -52,7 +52,7 @@ const layout={
  name:'inspect_voice_template',
  description:'Find the action order for a breed. Choose kind and either templateId from list_asset_templates or assetId of a breed draft. Returns zero-based rows and original sound names. Use search to filter by part of a name such as greet. Start at nextRow to continue. No recordings are copied.',
  inputSchema:{type:'object',additionalProperties:false,required:['kind'],properties:{
-  kind:{type:'string',enum:['cat','dog','pig','bunny']},templateId:{type:'string'},assetId:{type:'string'},
+  kind:{type:'string',enum:['cat','dog','pig','bunny','horse']},templateId:{type:'string'},assetId:{type:'string'},
   search:{type:'string',maxLength:80},start:{type:'integer',minimum:0,maximum:1023}
  }}
 };

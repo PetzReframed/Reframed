@@ -57,6 +57,8 @@ test('a selected game changes the MCP contract and the exported bytes without re
   assert.ok(JSON.stringify(workspace.tools).length<1024*1024);
   const output=await workspace.exportFile(assetId);
   assert.equal(readSavedPetSections(output.bytes).version,target==='petz4'?0x0acb0002:0x0acb0003);
+  assert.equal('horse' in selected.files,target==='reframed');
+  assert.equal(modules.properties.kind.enum.includes('horse'),target==='reframed');
   const checked=await call('validate_asset',{assetId});
   const reply=await call('export_asset',{assetId});
   assert.equal(reply.sha256,checked.sha256);

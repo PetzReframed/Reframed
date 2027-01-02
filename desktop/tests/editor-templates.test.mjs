@@ -99,3 +99,22 @@ test('palette uses the verified PALETTE bitmap range and returns a fresh BGR0 co
  assert.deepEqual(await palette(),bmp.slice(54,1078));
  assert.deepEqual(requests,['manifest.json',entry.file,bytes.file]);
 });
+
+test('horse templates load lazily from shipped Horsez breeds and stay silent on startup',async()=>{
+ const {options,manifest}=installed();
+ const horseRequests=[];
+ const baseFetch=options.fetchImpl;
+ options.fetchImpl=async(path,init)=>{
+  if(path==='/api/petz/horsez/breeds.json'){
+   horseRequests.push(path);
+   return Response.json({format:'reframed-horsez-breeds-v1',files:[]});
+  }
+  return baseFetch(path,init);
+ };
+ const {templates,template}=await createEditorTemplates(options);
+ assert.deepEqual(horseRequests,[]);
+ assert.deepEqual(await templates('horse'),[]);
+ assert.deepEqual(horseRequests,['/api/petz/horsez/breeds.json']);
+ await assert.rejects(template('horse','Horsez/Missing.horse'),/Unknown installed template/);
+ assert.equal(manifest.format,'petz-native-application-v2');
+});
