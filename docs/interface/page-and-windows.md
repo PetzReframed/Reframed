@@ -381,8 +381,8 @@ mark, and **Babyz Reframed** has the rattle from `Babyz.exe`.
 - The Petz Reframed tile leads to `/petz/` and carries the chooser's query.
   `/games/?runtime=main` leads to `/petz/?runtime=main`.
 
-Below the game cards, **Tools** links to [Petz Player](../petz/interface/petz-player.md) and [Image Maker](../petz/interface/petz-image.md), along with **Download** links to Image Maker's Windows x64, universal macOS and Linux x64 desktop installers on GitHub Releases.
-Both tools are also available directly at `/tools/petz-player/` and `/tools/image-maker/` when the chooser is disabled.
+Below the game cards, **Tools** links to [Petz Player](../petz/interface/petz-player.md), [Image Maker](../petz/interface/petz-image.md) and [Breed Converter](../petz/interface/breed-converter.md), along with **Download** links to Image Maker's Windows x64, universal macOS and Linux x64 desktop installers on GitHub Releases.
+All three tools are also available directly at `/tools/petz-player/`, `/tools/image-maker/` and `/tools/breed-converter/` when the chooser is disabled.
 
 Petz Reframed links to the chooser in one place: the **Games** button of its
 [Welcome page](../petz/interface/intro-pages.md), which exists only with the setting on. The

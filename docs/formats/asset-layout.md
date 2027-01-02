@@ -42,6 +42,7 @@ day-to-day use.
 | `species/catz/`, `species/dogz/` | What every cat or dog breed shares: animations, behaviour scripts, base looks | `Resource/Catz 5 Rez.dll`, `Resource/Dogz 5 Rez.dll` |
 | `breeds/catz/<breed>/`, `breeds/dogz/<breed>/` | One folder per breed | `Resource/Catz/*.cat`, `Resource/Dogz/*.dog` |
 | `breeds/pigz/Pig/`, `breeds/bunnyz/Bunny/` | The pig and the bunny: original modules of the Dogz and Catz engines that the port makes adoptable | `Resource/Dogz/Pig.dog`, `Resource/Catz/Bunny.cat` |
+| `species/horsez/`, `sounds/horsez/`, `breeds/horsez/Mustang/` | Port-added Horsez (`.horse`) animations, binary script, master definition, CC0 equine sounds and lossless JXL textures/palettes for `Mustang.horse` (see [Horses](../petz/pets/horses.md)) | port addition |
 | `sounds/common/`, `sounds/catz/`, `sounds/dogz/` | The three sound libraries | `Resource/Petz 5 Snd.dll`, `Resource/Catz 5 Snd.dll`, `Resource/Dogz 5 Snd.dll` |
 | `sounds/editor/` | The Playscene Editor's loose sounds | `Resource/Playscene Editor/*.wav` |
 | `sounds/bunnyz/` | The bunny's own sounds: the project's CC0 rabbit clips and their `LICENSE.md` | port addition |

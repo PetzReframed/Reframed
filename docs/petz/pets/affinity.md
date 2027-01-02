@@ -3,7 +3,8 @@
 [Documentation](../../README.md) | [Pets](README.md)
 
 Options > Behavior Options > Affinity Goals is a port addition about how two pets get on. It adds a goal for two buddies
-of each kind (dogs play chase, cats groom each other, pigs root side by side, bunnies nap together), and twenty-nine
+of each kind (dogs play chase, cats groom each other, pigs root side by side, bunnies nap together, horses groom each
+other's withers), and twenty-nine
 rules that lift what the original game always enforces about courtship,
 the Mate scene, litters and the relationship two pets draw when they first meet, one of which gives a litter of two
 kinds the looks of both parents. This page describes the original
@@ -78,9 +79,9 @@ no male is ever pregnant.
 
 The group is a fieldset, **Affinity Goals**, on every tab of
 [Behavior Options](../interface/options-windows.md#behavior-options): right after Goals, in a scrolling list of its
-own. The tab's goal comes first: Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz and Nap
-With Buddy on Bunnyz. Then come the rules under four headings: Same-sex pairs, Different kinds, Parents, and
-Relationships over time. Each tab has 21 rule lines. Different kinds lists the tab's three pairs of two kinds, each as
+own. The tab's goal comes first: Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz, Nap
+With Buddy on Bunnyz and Groom Withers With Buddy (`0x7105`, [horses.md](horses.md)) on Horsez. Then come the rules under four headings: Same-sex pairs, Different kinds, Parents, and
+Relationships over time. The Dogz, Catz, Pigz and Bunnyz tabs each have 21 rule lines, and Horsez has 13 (its own rules plus Mixed looks). Different kinds lists the tab's pairs of two kinds, each as
 its courtship, mating and litter lines where it has them, and then Mixed looks, one line for every pair:
 
 | Tab | Different kinds |
