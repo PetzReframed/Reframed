@@ -192,6 +192,249 @@ export function serializeAnimationSetupBytes(payload) {
   return bytes;
 }
 
+const STEP_POSE_KEYS = Object.freeze([
+  "view",
+  "motion",
+  "customAngles",
+  "customTilt",
+  "customHead",
+  "actorRotation",
+  "headRotation",
+  "expression",
+  "eyelids",
+  "gazeMode",
+  "gazeX",
+  "gazeY",
+  "blink",
+]);
+
+const STEP_PLACEMENT_KEYS = Object.freeze([
+  "useStepPlacement",
+  "glidePlacement",
+  "stepPlacement",
+]);
+
+const SECTION_TOP_KEYS = Object.freeze({
+  animation: Object.freeze(["animation", "frame", "globalFrame", "animationPreset", "chain", "connectedToy"]),
+  pose: Object.freeze(["pose", "actorRotation", "headRotation", "gaze", "eyelids", "blink", "angleUnits"]),
+  placement: Object.freeze(["placement"]),
+  timing: Object.freeze(["timing"]),
+  body: Object.freeze(["body"]),
+  paint: Object.freeze(["bodyPaint", "coatPalette", "itemPalette"]),
+  clothes: Object.freeze(["clothes", "clothPalettes", "clothesSlug", "hexFlags"]),
+});
+
+export function detectAnimationSetupSections(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return {
+      animation: false,
+      pose: false,
+      placement: false,
+      timing: false,
+      body: false,
+      paint: false,
+      clothes: false,
+    };
+  }
+  const hasTop = keys => keys.some(k => parsed[k] !== undefined);
+  const steps = Array.isArray(parsed.chain?.steps) ? parsed.chain.steps : [];
+  const preset = parsed.animationPreset && typeof parsed.animationPreset === "object"
+    ? parsed.animationPreset
+    : null;
+  const hasStepPose =
+    (preset && STEP_POSE_KEYS.some(k => preset[k] !== undefined)) ||
+    steps.some(st => st && typeof st === "object" && STEP_POSE_KEYS.some(k => st[k] !== undefined));
+  const hasStepPlacement = steps.some(
+    st => st && typeof st === "object" && (Boolean(st.useStepPlacement) || Boolean(st.stepPlacement)),
+  );
+  return {
+    animation: hasTop(SECTION_TOP_KEYS.animation),
+    pose: hasTop(SECTION_TOP_KEYS.pose) || hasStepPose,
+    placement: hasTop(SECTION_TOP_KEYS.placement) || hasStepPlacement,
+    timing: hasTop(SECTION_TOP_KEYS.timing),
+    body: hasTop(SECTION_TOP_KEYS.body),
+    paint: hasTop(SECTION_TOP_KEYS.paint),
+    clothes: hasTop(SECTION_TOP_KEYS.clothes),
+  };
+}
+
+export function filterAnimationSetupSections(parsed, sections = {}, fallbackSource = null) {
+  if (!isAnimationSetupObject(parsed)) {
+    throw new LocalFileError("setup-invalid");
+  }
+  const out = structuredClone(parsed);
+  const fallback =
+    fallbackSource && typeof fallbackSource === "object" && !Array.isArray(fallbackSource)
+      ? fallbackSource
+      : null;
+
+  for (const [sec, keys] of Object.entries(SECTION_TOP_KEYS)) {
+    const wanted = sections[sec] !== false;
+    if (wanted && fallback) {
+      for (const k of keys) {
+        if (out[k] === undefined && fallback[k] !== undefined) {
+          out[k] = structuredClone(fallback[k]);
+        }
+      }
+    } else if (!wanted) {
+      for (const k of keys) {
+        delete out[k];
+      }
+    }
+  }
+
+  const keepPose = sections.pose !== false;
+  const keepPlacement = sections.placement !== false;
+
+  if (out.animationPreset && typeof out.animationPreset === "object") {
+    if (!keepPose) {
+      for (const k of STEP_POSE_KEYS) delete out.animationPreset[k];
+    } else if (fallback?.animationPreset && typeof fallback.animationPreset === "object") {
+      for (const k of STEP_POSE_KEYS) {
+        if (out.animationPreset[k] === undefined && fallback.animationPreset[k] !== undefined) {
+          out.animationPreset[k] = structuredClone(fallback.animationPreset[k]);
+        }
+      }
+    }
+  }
+
+  if (Array.isArray(out.chain?.steps)) {
+    const fbSteps = Array.isArray(fallback?.chain?.steps) ? fallback.chain.steps : [];
+    out.chain.steps = out.chain.steps.map((step, idx) => {
+      if (!step || typeof step !== "object") return step;
+      const copy = { ...step };
+      const fbStep = fbSteps[idx] && typeof fbSteps[idx] === "object" ? fbSteps[idx] : null;
+      if (!keepPose) {
+        for (const k of STEP_POSE_KEYS) delete copy[k];
+      } else if (fbStep) {
+        for (const k of STEP_POSE_KEYS) {
+          if (copy[k] === undefined && fbStep[k] !== undefined) {
+            copy[k] = structuredClone(fbStep[k]);
+          }
+        }
+      }
+      if (!keepPlacement) {
+        for (const k of STEP_PLACEMENT_KEYS) delete copy[k];
+      } else if (fbStep) {
+        for (const k of STEP_PLACEMENT_KEYS) {
+          if (copy[k] === undefined && fbStep[k] !== undefined) {
+            copy[k] = structuredClone(fbStep[k]);
+          }
+        }
+      }
+      return copy;
+    });
+  }
+
+  if (typeof out.schema !== "string" || !out.schema.startsWith("reframed.image-maker.pose")) {
+    out.schema = "reframed.image-maker.pose.v1";
+  }
+  return out;
+}
+
+export function filterAnimationSetupForBatch(
+  parsed,
+  { applyBody = false, applyPaint = false, applyClothes = false } = {},
+) {
+  if (!isAnimationSetupObject(parsed)) {
+    throw new LocalFileError("setup-invalid");
+  }
+  const out = structuredClone(parsed);
+  if (!applyBody) {
+    for (const k of SECTION_TOP_KEYS.body) delete out[k];
+  }
+  if (!applyPaint) {
+    for (const k of SECTION_TOP_KEYS.paint) delete out[k];
+  }
+  if (!applyClothes) {
+    delete out.clothes;
+    delete out.clothPalettes;
+    delete out.clothesSlug;
+  }
+  return out;
+}
+
+export function nextDuplicateAnimationSetupName(existingNames, sourceName) {
+  const cleanSource = normalizeAnimationSetupFilename(sourceName);
+  const rawStem = cleanSource.replace(/\.json$/i, "");
+  const baseStem = rawStem.replace(/\s+\(copy(?:\s+\d+)?\)$/i, "").trim() || rawStem;
+  const taken = new Set(
+    [...(existingNames ?? [])]
+      .filter(n => typeof n === "string")
+      .map(n => n.trim().normalize("NFC").toLowerCase()),
+  );
+  for (let n = 1; n <= IMAGE_MAKER_SETUPS_LIMITS.files + 10; n++) {
+    const suffix = n === 1 ? " (copy)" : ` (copy ${n})`;
+    const maxBase = Math.max(1, IMAGE_MAKER_SETUPS_LIMITS.nameLength - 5 - suffix.length);
+    let trimmedBase = baseStem.slice(0, maxBase).replace(/[.\s]+$/g, "");
+    if (!trimmedBase || RESERVED_DEVICE.test(trimmedBase.split(".")[0] ?? "")) {
+      trimmedBase = "Setup";
+    }
+    const candidate = normalizeAnimationSetupFilename(`${trimmedBase}${suffix}`);
+    if (!taken.has(candidate.toLowerCase())) {
+      return candidate;
+    }
+  }
+  throw new LocalFileError("store-count", String(IMAGE_MAKER_SETUPS_LIMITS.files));
+}
+
+export async function duplicateAnimationSetup({ store, tree = null, key }) {
+  const file = await store.read(key);
+  if (!file) throw new LocalFileError("missing");
+  const rows = await store.list();
+  const existing = rows
+    .filter(r => r.folder === IMAGE_MAKER_SETUPS_FOLDER)
+    .map(r => r.name);
+  const duplicateName = nextDuplicateAnimationSetupName(existing, file.name);
+  const nowSec = Math.trunc(Date.now() / 1000);
+  const record = await store.put({
+    folder: IMAGE_MAKER_SETUPS_FOLDER,
+    name: duplicateName,
+    bytes: file.bytes,
+    stat: { mtime: nowSec, ctime: nowSec },
+    replace: false,
+  });
+  const cat = tree?.category?.(IMAGE_MAKER_SETUPS_FOLDER) ?? null;
+  if (cat && tree) {
+    try {
+      const folderPath = resolveTreeFolderPaths(cat).pathForFile(file.name);
+      if (folderPath.length) {
+        tree.placeImports([
+          {
+            category: IMAGE_MAKER_SETUPS_FOLDER,
+            file: record.name,
+            parent: "",
+            path: folderPath,
+          },
+        ]);
+      }
+    } catch {
+      // Keep duplicated setup at root if folder tree placement fails.
+    }
+  }
+  return {
+    ...record,
+    stem: record.name.replace(/\.json$/i, ""),
+  };
+}
+
+export function sanitizeBatchSubfolderName(rawName) {
+  let clean = String(rawName ?? "")
+    .normalize("NFC")
+    .replace(/\.json$/i, "")
+    .replace(/[\\/:*?"<>|\x00-\x1f\x7f]+/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[.\s-]+|[.\s-]+$/g, "");
+  if (!clean) clean = "Pose";
+  if (RESERVED_DEVICE.test(clean.split(".")[0]?.trim() ?? "")) {
+    clean = `${clean}-pose`;
+  }
+  if (clean.length > 100) {
+    clean = clean.slice(0, 100).replace(/[.\s-]+$/g, "") || "Pose";
+  }
+  return clean;
+}
+
 export const IMAGE_MAKER_SETUP_KINDS = Object.freeze({
   kept: folder => folder === IMAGE_MAKER_SETUPS_FOLDER,
   check(folder, name, bytes) {

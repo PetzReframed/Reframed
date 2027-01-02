@@ -288,16 +288,21 @@ async function runImageMakerStartup({
   imageMakerFlag = true,
   gameChooser = true,
   desktopMarker = true,
+  barsHidden = true,
   backHidden = true,
+  batchVisible = true,
 } = {}) {
   let start, failure, polls = 0, readyArmed = false;
-  const clicks = [];
+  const commands = [];
   const storedResources = new Map();
   const window = {
     isSecureContext: true,
     __REFRAMED_DESKTOP__: true,
     __REFRAMED_DESKTOP_RESOURCES__: resourcesFlag,
     __REFRAMED_DESKTOP_IMAGE_MAKER__: imageMakerFlag,
+    __REFRAMED_IMAGE_MAKER_DESKTOP__: {
+      runCommand(cmd) { commands.push(cmd); },
+    },
     alert() {},
     confirm() { return true; },
     addEventListener(_, callback) { start = callback; },
@@ -308,17 +313,10 @@ async function runImageMakerStartup({
     pathname: '/tools/image-maker/',
     replace(href) { failure = new URL(href, 'http://localhost').searchParams.get('error'); },
   };
-  const button = name => ({
-    disabled: false,
-    getClientRects: () => [{}],
-    click() { clicks.push(name); },
-  });
   const byId = {
     'saved-setups': {},
     'open-setups-manager': {},
-    'image-maker-desktop-online': button('Online'),
-    'image-maker-desktop-updates': button('Updates'),
-    'image-maker-desktop-exit': button('Exit'),
+    'open-batch-pose': {hidden: !batchVisible},
   };
   const document = {
     documentElement: {dataset: desktopMarker ? {reframedDesktop: 'true'} : {}},
@@ -327,6 +325,13 @@ async function runImageMakerStartup({
     querySelectorAll(selector) {
       if (selector === 'script[type="module"][src]') {
         return [{src: 'http://127.0.0.1:47554/petz/image/app.js'}];
+      }
+      if (selector === 'main > header, main > footer') {
+        const bar = () => ({
+          hidden: barsHidden,
+          getClientRects: () => barsHidden ? [] : [{}],
+        });
+        return [bar(), bar()];
       }
       if (selector === 'main > header > a[href="/"], main > footer > a[href="/"]') {
         return [{hidden: backHidden}, {hidden: backHidden}];
@@ -383,17 +388,18 @@ async function runImageMakerStartup({
     setTimeout(resolve) { if (++polls > 6) throw Error('Unexpected wait'); resolve(); },
   });
   await start();
-  return {failure, clicks, readyArmed, remainingResources: storedResources.size};
+  return {failure, commands, readyArmed, remainingResources: storedResources.size};
 }
 
-test('installed Image Maker smoke checks cross-game bundles, shared i18n, desktop setups resource store and Exit', async () => {
+test('installed Image Maker smoke checks cross-game bundles, hidden web chrome, batch pose control, desktop setups resource store and Exit', async () => {
   const result = await runImageMakerStartup();
-  assert.deepEqual(result, {failure: undefined, clicks: ['Exit'], readyArmed: true, remainingResources: 0});
+  assert.deepEqual(result, {failure: undefined, commands: ['exit'], readyArmed: true, remainingResources: 0});
 });
 
-test('installed Image Maker smoke rejects missing flags, desktop marker or visible Back to Reframed links', async () => {
+test('installed Image Maker smoke rejects missing flags, desktop marker, duplicated in-page bars or visible Back to Reframed links', async () => {
   assert.match((await runImageMakerStartup({resourcesFlag: false})).failure, /Image Maker desktop flags/);
   assert.match((await runImageMakerStartup({imageMakerFlag: false})).failure, /Image Maker desktop flags/);
   assert.match((await runImageMakerStartup({desktopMarker: false})).failure, /Missing Image Maker desktop document marker/);
+  assert.match((await runImageMakerStartup({barsHidden: false})).failure, /duplicated in-page header and footer/);
   assert.match((await runImageMakerStartup({backHidden: false})).failure, /Back to Reframed/);
 });

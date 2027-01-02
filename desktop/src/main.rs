@@ -1,6 +1,7 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 mod updates;
 mod asset_editor;
+mod image_maker;
 mod mcp_work_folder;
 mod dialog;
 mod update_settings;
@@ -109,8 +110,10 @@ fn server_headers(response: &mut Response, path: &str) {
     headers.insert("cross-origin-embedder-policy", HeaderValue::from_static("require-corp"));
     headers.insert("cross-origin-resource-policy", HeaderValue::from_static("same-origin"));
     headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
-    let private = path.starts_with("/__desktop_editor/") || path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin"
-        || path == "/api/crash-reports" || path == "/__desktop/reports/origin" || path == "/__desktop/dialog";
+    let private = path.starts_with("/__desktop_editor/") || path.starts_with("/__desktop/batch-pose/")
+        || path.starts_with("/__desktop/image-maker/") || path.starts_with("/api/rehoming/")
+        || path == "/__desktop/rehoming/origin" || path == "/api/crash-reports"
+        || path == "/__desktop/reports/origin" || path == "/__desktop/dialog";
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(if private { "no-store" } else { "no-cache" }));
     let content_type = match path {
         "/api/health" | "/api/runtime-config" | "/api/native-help" |
@@ -239,6 +242,12 @@ fn main() {
             let routes = asset_editor::serve(routes, &origin);
             mcp_work_folder::serve(routes, app.handle().clone(), &origin, mcp_settings_path, default_mcp_work)
         } else { routes };
+        let image_maker_menu = image_maker::MenuController::default();
+        let routes = if game == "image-maker" && !overlay_smoke && !saver_probe {
+            image_maker::serve(routes, app.handle().clone(), &origin, &authority, image_maker_menu.clone())
+        } else {
+            routes
+        };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
         // Send report goes to the server chosen in Online Options in Petz and Oddballz.
         let routes = if !smoke && !matches!(game, "babyz" | "image-maker") { reports::serve(routes, &origin) } else { routes };
@@ -300,6 +309,7 @@ fn main() {
         let mac_overlay = previous_fullscreen.clone();
         let nav_origin = origin.clone();
         let download_origin = origin.clone();
+        let menu_smoke_ready = smoke_exit_ready.clone();
         let url = if overlay_smoke { format!("{origin}/__desktop_overlay_smoke") } else { origin.clone() }.parse()?;
         let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
@@ -495,6 +505,16 @@ fn main() {
             });
         }
         let main_window = window.build()?;
+        if game == "image-maker" && !overlay_smoke && !saver_probe {
+            image_maker::install_menu(
+                app.handle(),
+                &image_maker_menu,
+                origin.clone(),
+                updates.clone(),
+                smoke,
+                menu_smoke_ready,
+            )?;
+        }
         if game == "petz" {
             let window = main_window.clone();
             main_window.on_window_event(move |event| {

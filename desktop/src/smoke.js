@@ -166,16 +166,19 @@ if (window === window.top && ['/petz/', '/oddballz/', '/babyz/', '/tools/image-m
           () => {
             const setups = document.getElementById('saved-setups');
             const manager = document.getElementById('open-setups-manager');
-            const online = document.getElementById('image-maker-desktop-online');
-            const updates = document.getElementById('image-maker-desktop-updates');
-            const exit = document.getElementById('image-maker-desktop-exit');
-            return setups && manager && online && updates && exit
-              && online.getClientRects().length && updates.getClientRects().length && exit.getClientRects().length;
+            const batch = document.getElementById('open-batch-pose');
+            const desktop = window.__REFRAMED_IMAGE_MAKER_DESKTOP__;
+            return setups && manager && batch && !batch.hidden && typeof desktop?.runCommand === 'function';
           },
           'Packaged Image Maker desktop controls did not finish loading',
         );
         if (document.documentElement?.dataset?.reframedDesktop !== 'true') {
           throw Error('Missing Image Maker desktop document marker');
+        }
+        for (const bar of document.querySelectorAll('main > header, main > footer')) {
+          if (!bar.hidden || bar.getClientRects().length > 0) {
+            throw Error('Desktop Image Maker must hide duplicated in-page header and footer bars');
+          }
         }
         for (const backLink of document.querySelectorAll('main > header > a[href="/"], main > footer > a[href="/"]')) {
           if (!backLink.hidden) throw Error('Desktop Image Maker must hide Back to Reframed links');
@@ -210,10 +213,9 @@ if (window === window.top && ['/petz/', '/oddballz/', '/babyz/', '/tools/image-m
           const removed = await fetch(setupUrl, {method: 'DELETE', headers: condition});
           if (!removed.ok) throw Error('Image Maker resource removal failed: HTTP ' + removed.status);
         }
-        const finish = document.getElementById('image-maker-desktop-exit');
         const ready = await fetch('/__desktop_smoke/ready', {method: 'POST'});
         if (!ready.ok) throw Error(await ready.text() || 'Could not arm the desktop exit check');
-        finish.click();
+        window.__REFRAMED_IMAGE_MAKER_DESKTOP__.runCommand('exit');
         return;
       }
       const script = document.querySelector('script[type="module"][src]');

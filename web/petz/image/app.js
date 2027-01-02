@@ -89,8 +89,12 @@ import {
   IMAGE_MAKER_SETUPS_FOLDER,
   IMAGE_MAKER_SETUPS_RECYCLE_SCOPE,
   createImageMakerSetupsFileManager,
+  detectAnimationSetupSections,
+  duplicateAnimationSetup,
   encodeAnimationSetupsZip,
   exportAllSetupsZip,
+  filterAnimationSetupForBatch,
+  filterAnimationSetupSections,
   imageMakerSetupRefusal,
   importSetupsIntoLibrary,
   isDesktopImageMakerResources,
@@ -99,6 +103,7 @@ import {
   openImageMakerSetupsStore,
   readStoredSetupArchiveFormat,
   resolveTreeFolderPaths,
+  sanitizeBatchSubfolderName,
   serializeAnimationSetupBytes,
   validateAnimationSetupBytes,
   writeStoredSetupArchiveFormat,
@@ -307,16 +312,60 @@ const savedSetupsCountEl = byId("saved-setups-count");
 const posePresetBar = byId("pose-preset-bar");
 const setupArchiveFormatSelect = byId("setup-archive-format");
 const openSetupsManagerBtn = byId("open-setups-manager");
+const openBatchPoseBtn = byId("open-batch-pose");
 const saveSetupNameInput = byId("save-setup-name");
 const saveSetupBtn = byId("save-setup-btn");
 const savedSetupsListEl = byId("saved-setups-list");
+const renameSetupRowEl = byId("rename-setup-row");
+const renameSetupInput = byId("rename-setup-input");
+const renameSetupSaveBtn = byId("rename-setup-save");
+const renameSetupCancelBtn = byId("rename-setup-cancel");
 const savedSetupActionsEl = byId("saved-setup-actions");
 const applySavedSetupBtn = byId("apply-saved-setup");
+const updateSavedSetupBtn = byId("update-saved-setup");
+const editSavedSetupBtn = byId("edit-saved-setup");
+const renameSavedSetupBtn = byId("rename-saved-setup");
+const duplicateSavedSetupBtn = byId("duplicate-saved-setup");
 const deleteSavedSetupBtn = byId("delete-saved-setup");
 const exportPoseJsonBtn = byId("export-pose-json");
 const importPoseLabel = byId("import-pose-label");
 const importPoseJsonInput = byId("import-pose-json");
 const poseJsonStatus = byId("pose-json-status");
+
+const editSetupDialog = byId("edit-setup-dialog");
+const editSetupCloseBtn = byId("edit-setup-close");
+const editSetupNameInput = byId("edit-setup-name");
+const editSecAnimationCheck = byId("edit-sec-animation");
+const editSecPoseCheck = byId("edit-sec-pose");
+const editSecPlacementCheck = byId("edit-sec-placement");
+const editSecTimingCheck = byId("edit-sec-timing");
+const editSecBodyCheck = byId("edit-sec-body");
+const editSecPaintCheck = byId("edit-sec-paint");
+const editSecClothesCheck = byId("edit-sec-clothes");
+const editSetupFromActiveBtn = byId("edit-setup-from-active");
+const editSetupJsonInput = byId("edit-setup-json");
+const editSetupStatus = byId("edit-setup-status");
+const editSetupSaveBtn = byId("edit-setup-save");
+const editSetupCancelBtn = byId("edit-setup-cancel");
+
+const batchPoseDialog = byId("batch-pose-dialog");
+const batchPoseCloseBtn = byId("batch-pose-close");
+const batchChooseFolderBtn = byId("batch-choose-folder");
+const batchFolderSummaryEl = byId("batch-folder-summary");
+const batchFolderPathEl = byId("batch-folder-path");
+const batchPoseSelect = byId("batch-pose-select");
+const batchSubfolderInput = byId("batch-subfolder-input");
+const batchFormatSelect = byId("batch-format-select");
+const batchApplyBodyCheck = byId("batch-apply-body");
+const batchApplyPaintCheck = byId("batch-apply-paint");
+const batchApplyClothesCheck = byId("batch-apply-clothes");
+const batchProgressWrap = byId("batch-progress-wrap");
+const batchProgressBar = byId("batch-progress-bar");
+const batchProgressCount = byId("batch-progress-count");
+const batchPoseStatusEl = byId("batch-pose-status");
+const batchOpenOutputBtn = byId("batch-open-output");
+const batchPoseStartBtn = byId("batch-pose-start");
+const batchPoseCancelBtn = byId("batch-pose-cancel");
 
 const backgroundSelect = byId("background");
 const bgColor = byId("bg-color");
@@ -3698,6 +3747,8 @@ function arrangePetsForBackground(targetMode = backgroundSelect.value) {
   }
 }
 
+const batchRequestHandlers = new Map();
+
 function ensureWorker() {
   if (worker) return worker;
   const instance = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
@@ -3706,6 +3757,12 @@ function ensureWorker() {
     if (worker !== instance) return;
     instance.terminate();
     worker = null;
+    for (const handler of batchRequestHandlers.values()) {
+      try {
+        handler({ type: "renderError", message: "Image Maker worker stopped unexpectedly." });
+      } catch {}
+    }
+    batchRequestHandlers.clear();
     pendingPortPayloads.clear();
     pendingClothPayloads.clear();
     pendingConnectedToyPayloads.clear();
@@ -3774,9 +3831,16 @@ function ensureWorker() {
       return;
     }
     if (data.type === "petStatus") {
+      if (batchRequestHandlers.has(data.id)) return;
       const entry = pets.find(item => item.id === data.petId);
       if (entry) entry.statusText = data.message;
       if (!readyPets().length && !usingFixedBackdrop()) showMessage(data.message);
+      return;
+    }
+    if (batchRequestHandlers.has(data.id)) {
+      const handler = batchRequestHandlers.get(data.id);
+      batchRequestHandlers.delete(data.id);
+      handler(data);
       return;
     }
     if (data.type === "petError") {
@@ -7655,14 +7719,14 @@ function serializeEntryPoseJson(entry) {
   };
 }
 
-function applyPoseJsonObject(entry, parsed) {
+function applyPoseJsonObject(entry, parsed, { silentUi = false } = {}) {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw Error("Expected a JSON pose preset object.");
   }
   const isPresetSchema = typeof parsed.schema === "string" && parsed.schema.startsWith("reframed.image-maker.pose");
   const useDegrees = typeof parsed.angleUnits === "string" && /deg/i.test(parsed.angleUnits);
   const toTurn = v => (useDegrees ? clampTurn256(degreesToTurn(Number(v) || 0)) : clampTurn256(v));
-  angleUnitsSelect.value = useDegrees ? "deg" : "turn256";
+  if (!silentUi) angleUnitsSelect.value = useDegrees ? "deg" : "turn256";
 
   if (entry.pairLink) {
     unlinkPetPair(entry, { switchMode: "all" });
@@ -7909,7 +7973,7 @@ function applyPoseJsonObject(entry, parsed) {
     }
   }
 
-  if (parsed.timing && typeof parsed.timing === "object") {
+  if (!silentUi && parsed.timing && typeof parsed.timing === "object") {
     const byEngine = engineDelayCsForVersion(parsed.timing.engine);
     const detected = byEngine !== null
       ? (byEngine === PETZ4_ENGINE_DELAY_CS ? "4" : "5")
@@ -8133,8 +8197,17 @@ function syncSavedSetupsControlsUi() {
   if (savedSetupActionsEl) {
     savedSetupActionsEl.hidden = !selectedRow;
   }
+  if (!selectedRow && renameSetupRowEl && !renameSetupRowEl.hidden) {
+    renameSetupRowEl.hidden = true;
+  }
   if (applySavedSetupBtn) {
     applySavedSetupBtn.disabled = !hasSession || !selectedRow;
+  }
+  if (updateSavedSetupBtn) {
+    updateSavedSetupBtn.disabled = !hasSession || !selectedRow;
+  }
+  if (openBatchPoseBtn && (isDesktopImageMakerResources() || window.__REFRAMED_DESKTOP__ === true)) {
+    openBatchPoseBtn.hidden = false;
   }
   if (exportPoseJsonBtn) {
     if (isZip) {
@@ -8207,6 +8280,9 @@ function renderSavedSetupsList() {
     btn.append(main, tag);
 
     btn.onclick = () => {
+      if (selectedSavedSetupKey !== row.key && renameSetupRowEl) {
+        renameSetupRowEl.hidden = true;
+      }
       selectedSavedSetupKey = row.key;
       renderSavedSetupsList();
     };
@@ -8221,6 +8297,11 @@ function renderSavedSetupsList() {
       if (event.key === "Enter" && activePet()?.sessionInfo && row.parsed) {
         event.preventDefault();
         applyParsedSetupToActivePet(row.parsed, row.name);
+      } else if (event.key === "F2") {
+        event.preventDefault();
+        selectedSavedSetupKey = row.key;
+        renderSavedSetupsList();
+        openInlineRenameSetup();
       } else if (event.key === "Delete") {
         event.preventDefault();
         selectedSavedSetupKey = row.key;
@@ -8260,6 +8341,9 @@ async function refreshSavedSetupsLibrary() {
     } catch {}
   }
   renderSavedSetupsList();
+  if (batchPoseDialog?.open && !batchPoseRunning) {
+    populateBatchPoseOptions();
+  }
 }
 
 function applyParsedSetupToActivePet(parsed, labelName) {
@@ -8393,6 +8477,994 @@ async function deleteSelectedSavedSetup() {
 deleteSavedSetupBtn.onclick = () => {
   void deleteSelectedSavedSetup();
 };
+
+function openInlineRenameSetup() {
+  const row = selectedSavedSetupRow();
+  if (!row || !renameSetupRowEl || !renameSetupInput) return;
+  renameSetupRowEl.hidden = false;
+  renameSetupInput.value = row.stem;
+  renameSetupInput.focus();
+  renameSetupInput.select();
+}
+
+function closeInlineRenameSetup({ focusSelected = false } = {}) {
+  if (renameSetupRowEl) renameSetupRowEl.hidden = true;
+  if (focusSelected && savedSetupsListEl) {
+    savedSetupsListEl.querySelector(".saved-setup-item.selected")?.focus();
+  }
+}
+
+async function commitInlineRenameSetup() {
+  const row = selectedSavedSetupRow();
+  if (!row || !renameSetupInput) return;
+  const typed = renameSetupInput.value.trim();
+  let store = null;
+  try {
+    const cleanName = normalizeAnimationSetupFilename(typed);
+    if (cleanName.toLowerCase() === row.name.toLowerCase() && cleanName === row.name) {
+      closeInlineRenameSetup({ focusSelected: true });
+      return;
+    }
+    store = await openImageMakerSetupsStore();
+    const updated = await store.rename({ key: row.key, name: cleanName });
+    try {
+      ensureSetupsTree()?.category?.(IMAGE_MAKER_SETUPS_FOLDER)?.renameFile(row.name, updated.name);
+    } catch {
+      // Keep renamed setup even if folder tree preference could not update.
+    }
+    selectedSavedSetupKey = updated.key;
+    closeInlineRenameSetup();
+    setPoseJsonStatus(`Renamed ${row.name} to ${updated.name}.`, false);
+  } catch (error) {
+    setPoseJsonStatus(
+      imageMakerSetupRefusal(error, setupsI18n.t) || "Couldn’t rename that animation setup.",
+      true,
+    );
+    return;
+  } finally {
+    try {
+      store?.close?.();
+    } catch {}
+  }
+  await refreshSavedSetupsLibrary();
+}
+
+if (renameSavedSetupBtn) {
+  renameSavedSetupBtn.onclick = () => openInlineRenameSetup();
+}
+if (renameSetupSaveBtn) {
+  renameSetupSaveBtn.onclick = () => {
+    void commitInlineRenameSetup();
+  };
+}
+if (renameSetupCancelBtn) {
+  renameSetupCancelBtn.onclick = () => closeInlineRenameSetup({ focusSelected: true });
+}
+if (renameSetupInput) {
+  renameSetupInput.onkeydown = event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void commitInlineRenameSetup();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeInlineRenameSetup({ focusSelected: true });
+    }
+  };
+}
+
+async function updateSelectedSavedSetupFromActive() {
+  const row = selectedSavedSetupRow();
+  const entry = activePet();
+  if (!row || !entry?.sessionInfo) return;
+  let store = null;
+  try {
+    const freshPayload = serializeEntryPoseJson(entry);
+    const bytes = serializeAnimationSetupBytes(freshPayload);
+    store = await openImageMakerSetupsStore();
+    const existing = await store.read(row.key);
+    const nowSec = Math.trunc(Date.now() / 1000);
+    const ctime = Number.isInteger(existing?.stat?.ctime) ? existing.stat.ctime : nowSec;
+    const updated = await store.put({
+      folder: IMAGE_MAKER_SETUPS_FOLDER,
+      name: row.name,
+      bytes,
+      stat: { mtime: nowSec, ctime },
+      replace: true,
+    });
+    selectedSavedSetupKey = updated.key;
+    setPoseJsonStatus(`Updated ${updated.name} with ${entry.name}’s current pose and animation.`, false);
+  } catch (error) {
+    setPoseJsonStatus(
+      imageMakerSetupRefusal(error, setupsI18n.t) || "Couldn’t update that animation setup.",
+      true,
+    );
+    return;
+  } finally {
+    try {
+      store?.close?.();
+    } catch {}
+  }
+  await refreshSavedSetupsLibrary();
+}
+
+if (updateSavedSetupBtn) {
+  updateSavedSetupBtn.onclick = () => {
+    void updateSelectedSavedSetupFromActive();
+  };
+}
+
+async function duplicateSelectedSavedSetup() {
+  const row = selectedSavedSetupRow();
+  if (!row) return;
+  let store = null;
+  try {
+    store = await openImageMakerSetupsStore();
+    const created = await duplicateAnimationSetup({
+      store,
+      tree: ensureSetupsTree(),
+      key: row.key,
+    });
+    selectedSavedSetupKey = created.key;
+    setPoseJsonStatus(`Duplicated ${row.name} as ${created.name}.`, false);
+  } catch (error) {
+    setPoseJsonStatus(
+      imageMakerSetupRefusal(error, setupsI18n.t) || "Couldn’t duplicate that animation setup.",
+      true,
+    );
+    return;
+  } finally {
+    try {
+      store?.close?.();
+    } catch {}
+  }
+  await refreshSavedSetupsLibrary();
+}
+
+if (duplicateSavedSetupBtn) {
+  duplicateSavedSetupBtn.onclick = () => {
+    void duplicateSelectedSavedSetup();
+  };
+}
+
+const EDIT_SECTION_CHECKBOXES = [
+  ["animation", editSecAnimationCheck],
+  ["pose", editSecPoseCheck],
+  ["placement", editSecPlacementCheck],
+  ["timing", editSecTimingCheck],
+  ["body", editSecBodyCheck],
+  ["paint", editSecPaintCheck],
+  ["clothes", editSecClothesCheck],
+];
+
+let editingSetupRow = null;
+let editingSetupFallback = null;
+
+function setEditSetupStatus(text, isError = false) {
+  if (!editSetupStatus) return;
+  editSetupStatus.textContent = text;
+  editSetupStatus.classList.toggle("error", isError);
+  editSetupStatus.hidden = !text;
+}
+
+function readEditSectionCheckboxes() {
+  const sections = {};
+  for (const [key, input] of EDIT_SECTION_CHECKBOXES) {
+    sections[key] = Boolean(input?.checked);
+  }
+  return sections;
+}
+
+function syncEditSectionCheckboxesFromParsed(parsed) {
+  const detected = detectAnimationSetupSections(parsed);
+  for (const [key, input] of EDIT_SECTION_CHECKBOXES) {
+    if (input) input.checked = Boolean(detected[key]);
+  }
+}
+
+function openEditSavedSetupDialog() {
+  const row = selectedSavedSetupRow();
+  if (!row || !editSetupDialog) return;
+  let initialParsed = row.parsed;
+  if (!initialParsed) {
+    try {
+      initialParsed = validateAnimationSetupBytes(row.name, row.bytes).parsed;
+    } catch (error) {
+      setPoseJsonStatus(
+        imageMakerSetupRefusal(error, setupsI18n.t) || "Couldn’t parse that animation setup.",
+        true,
+      );
+      return;
+    }
+  }
+  editingSetupRow = row;
+  editingSetupFallback = structuredClone(initialParsed);
+  editSetupNameInput.value = row.stem;
+  editSetupJsonInput.value = JSON.stringify(initialParsed, null, 2) + "\n";
+  syncEditSectionCheckboxesFromParsed(initialParsed);
+  if (editSetupFromActiveBtn) {
+    editSetupFromActiveBtn.hidden = !activePet()?.sessionInfo;
+  }
+  setEditSetupStatus("");
+  if (typeof editSetupDialog.showModal === "function") editSetupDialog.showModal();
+  else editSetupDialog.setAttribute("open", "");
+  editSetupNameInput.focus();
+}
+
+function closeEditSavedSetupDialog() {
+  editingSetupRow = null;
+  editingSetupFallback = null;
+  if (!editSetupDialog) return;
+  if (editSetupDialog.open) editSetupDialog.close();
+  else editSetupDialog.removeAttribute("open");
+}
+
+for (const [secKey, checkEl] of EDIT_SECTION_CHECKBOXES) {
+  if (!checkEl) continue;
+  checkEl.onchange = () => {
+    const sections = readEditSectionCheckboxes();
+    if (!Object.values(sections).some(Boolean)) {
+      checkEl.checked = true;
+      setEditSetupStatus("Keep at least one section enabled in the animation setup.", true);
+      return;
+    }
+    let currentParsed = null;
+    try {
+      currentParsed = JSON.parse(editSetupJsonInput.value);
+    } catch {
+      setEditSetupStatus("Fix the JSON syntax error before toggling sections.", true);
+      checkEl.checked = !checkEl.checked;
+      return;
+    }
+    try {
+      const fallback = editingSetupFallback ?? (activePet()?.sessionInfo ? serializeEntryPoseJson(activePet()) : null);
+      if (checkEl.checked && fallback && detectAnimationSetupSections(fallback)[secKey] === false && activePet()?.sessionInfo) {
+        const live = serializeEntryPoseJson(activePet());
+        editingSetupFallback = { ...live, ...fallback };
+      }
+      const nextParsed = filterAnimationSetupSections(
+        currentParsed,
+        sections,
+        editingSetupFallback,
+      );
+      editSetupJsonInput.value = JSON.stringify(nextParsed, null, 2) + "\n";
+      syncEditSectionCheckboxesFromParsed(nextParsed);
+      setEditSetupStatus("");
+    } catch {
+      setEditSetupStatus("Keep at least one pose or animation field in the setup JSON.", true);
+      checkEl.checked = !checkEl.checked;
+    }
+  };
+}
+
+if (editSetupJsonInput) {
+  editSetupJsonInput.oninput = () => {
+    try {
+      const parsed = JSON.parse(editSetupJsonInput.value);
+      syncEditSectionCheckboxesFromParsed(parsed);
+      setEditSetupStatus("");
+    } catch {
+      // Wait until Save or valid JSON before updating checkboxes.
+    }
+  };
+}
+
+if (editSetupFromActiveBtn) {
+  editSetupFromActiveBtn.onclick = () => {
+    const entry = activePet();
+    if (!entry?.sessionInfo) return;
+    const live = serializeEntryPoseJson(entry);
+    editingSetupFallback = structuredClone(live);
+    const sections = readEditSectionCheckboxes();
+    const chosenSections = Object.values(sections).some(Boolean)
+      ? sections
+      : { animation: true, pose: true, placement: true, timing: true, body: true, paint: true, clothes: true };
+    const filtered = filterAnimationSetupSections(live, chosenSections, live);
+    editSetupJsonInput.value = JSON.stringify(filtered, null, 2) + "\n";
+    syncEditSectionCheckboxesFromParsed(filtered);
+    setEditSetupStatus(`Loaded current pose and animation from ${entry.name}.`, false);
+  };
+}
+
+async function saveEditedSetupDialog() {
+  if (!editingSetupRow) return;
+  let store = null;
+  try {
+    const cleanName = normalizeAnimationSetupFilename(editSetupNameInput.value);
+    const rawBytes = new TextEncoder().encode(editSetupJsonInput.value);
+    const { parsed } = validateAnimationSetupBytes(cleanName, rawBytes);
+    const formattedBytes = serializeAnimationSetupBytes(parsed);
+
+    store = await openImageMakerSetupsStore();
+    let targetKey = editingSetupRow.key;
+    let targetName = editingSetupRow.name;
+    if (cleanName !== editingSetupRow.name) {
+      const renamed = await store.rename({ key: editingSetupRow.key, name: cleanName });
+      try {
+        ensureSetupsTree()?.category?.(IMAGE_MAKER_SETUPS_FOLDER)?.renameFile(editingSetupRow.name, renamed.name);
+      } catch {}
+      targetKey = renamed.key;
+      targetName = renamed.name;
+    }
+    const existing = await store.read(targetKey);
+    const nowSec = Math.trunc(Date.now() / 1000);
+    const ctime = Number.isInteger(existing?.stat?.ctime) ? existing.stat.ctime : nowSec;
+    const saved = await store.put({
+      folder: IMAGE_MAKER_SETUPS_FOLDER,
+      name: targetName,
+      bytes: formattedBytes,
+      stat: { mtime: nowSec, ctime },
+      replace: true,
+    });
+    selectedSavedSetupKey = saved.key;
+    closeEditSavedSetupDialog();
+    setPoseJsonStatus(`Saved edits to ${saved.name}.`, false);
+  } catch (error) {
+    setEditSetupStatus(
+      imageMakerSetupRefusal(error, setupsI18n.t) || "Enter valid setup JSON and a valid setup name.",
+      true,
+    );
+    return;
+  } finally {
+    try {
+      store?.close?.();
+    } catch {}
+  }
+  await refreshSavedSetupsLibrary();
+}
+
+if (editSavedSetupBtn) {
+  editSavedSetupBtn.onclick = () => openEditSavedSetupDialog();
+}
+if (editSetupSaveBtn) {
+  editSetupSaveBtn.onclick = () => {
+    void saveEditedSetupDialog();
+  };
+}
+if (editSetupCancelBtn) editSetupCancelBtn.onclick = () => closeEditSavedSetupDialog();
+if (editSetupCloseBtn) editSetupCloseBtn.onclick = () => closeEditSavedSetupDialog();
+
+const DESKTOP_IMAGE_MAKER_HEADER = { "X-Reframed-Image-Maker": "1" };
+let batchFolderSession = null;
+let batchSubfolderDirty = false;
+let batchPoseRunning = false;
+let batchCancelRequested = false;
+let lastCompletedBatchSubfolder = "";
+
+function setBatchPoseStatus(text, isError = false) {
+  if (!batchPoseStatusEl) return;
+  batchPoseStatusEl.textContent = text;
+  batchPoseStatusEl.classList.toggle("error", isError);
+  batchPoseStatusEl.hidden = !text;
+}
+
+function selectedBatchPoseInfo() {
+  if (!batchPoseSelect) return null;
+  const val = batchPoseSelect.value;
+  if (val === "__active__") {
+    const cur = activePet();
+    if (!cur?.sessionInfo) return null;
+    return {
+      key: "__active__",
+      stem: defaultSetupStemForEntry(cur),
+      parsed: serializeEntryPoseJson(cur),
+    };
+  }
+  const found = savedSetups.find(r => r.key === val);
+  if (!found?.parsed) return null;
+  return {
+    key: found.key,
+    stem: found.stem,
+    parsed: found.parsed,
+  };
+}
+
+function syncBatchPoseDialogUi() {
+  if (!batchPoseDialog) return;
+  const poseInfo = selectedBatchPoseInfo();
+  const petCount = batchFolderSession?.files?.length ?? 0;
+  const subfolder = batchSubfolderInput?.value.trim() ?? "";
+  if (batchChooseFolderBtn) batchChooseFolderBtn.disabled = batchPoseRunning;
+  if (batchPoseSelect) batchPoseSelect.disabled = batchPoseRunning;
+  if (batchSubfolderInput) batchSubfolderInput.disabled = batchPoseRunning;
+  if (batchFormatSelect) batchFormatSelect.disabled = batchPoseRunning;
+  if (batchApplyBodyCheck) batchApplyBodyCheck.disabled = batchPoseRunning;
+  if (batchApplyPaintCheck) batchApplyPaintCheck.disabled = batchPoseRunning;
+  if (batchApplyClothesCheck) batchApplyClothesCheck.disabled = batchPoseRunning;
+  if (batchPoseCloseBtn) batchPoseCloseBtn.disabled = batchPoseRunning;
+  if (batchPoseStartBtn) {
+    batchPoseStartBtn.disabled = batchPoseRunning || !poseInfo || petCount === 0 || !subfolder;
+  }
+  if (batchPoseCancelBtn) {
+    batchPoseCancelBtn.textContent = batchPoseRunning ? "Stop" : "Close";
+  }
+  if (batchOpenOutputBtn) {
+    batchOpenOutputBtn.hidden = batchPoseRunning || !batchFolderSession || !lastCompletedBatchSubfolder;
+  }
+}
+
+function populateBatchPoseOptions() {
+  if (!batchPoseSelect) return;
+  const previous = batchPoseSelect.value;
+  const opts = [];
+  const cur = activePet();
+  if (cur?.sessionInfo) {
+    opts.push(new Option(`Current scene item pose (${cur.name})`, "__active__"));
+  }
+  for (const row of savedSetups) {
+    if (!row.parsed) continue;
+    const prefix = row.folderPath?.length ? `${row.folderPath.join(" / ")} / ` : "";
+    opts.push(new Option(`${prefix}${row.stem} (${row.summary})`, row.key));
+  }
+  if (!opts.length) {
+    const emptyOpt = new Option("Save an animation setup or load a pet first", "");
+    emptyOpt.disabled = true;
+    opts.push(emptyOpt);
+  }
+  batchPoseSelect.replaceChildren(...opts);
+  const preferred =
+    previous && [...batchPoseSelect.options].some(o => !o.disabled && o.value === previous)
+      ? previous
+      : selectedSavedSetupKey && [...batchPoseSelect.options].some(o => o.value === selectedSavedSetupKey)
+        ? selectedSavedSetupKey
+        : (opts.find(o => !o.disabled)?.value ?? "");
+  batchPoseSelect.value = preferred;
+
+  if (!batchSubfolderDirty) {
+    const poseInfo = selectedBatchPoseInfo();
+    if (poseInfo && batchSubfolderInput) {
+      batchSubfolderInput.value = sanitizeBatchSubfolderName(poseInfo.stem);
+    }
+  }
+  syncBatchPoseDialogUi();
+}
+
+function openBatchPoseDialog() {
+  if (!batchPoseDialog) return;
+  if (!batchPoseRunning) {
+    batchSubfolderDirty = false;
+    if (batchFormatSelect) batchFormatSelect.value = selectedFormat();
+    populateBatchPoseOptions();
+    if (!batchFolderSession) {
+      setBatchPoseStatus("");
+    }
+  }
+  if (typeof batchPoseDialog.showModal === "function") {
+    if (!batchPoseDialog.open) batchPoseDialog.showModal();
+  } else {
+    batchPoseDialog.setAttribute("open", "");
+  }
+}
+
+function closeBatchPoseDialog() {
+  if (!batchPoseDialog) return;
+  if (batchPoseRunning) {
+    batchCancelRequested = true;
+    setBatchPoseStatus("Stopping after the current pet finishes…", false);
+    return;
+  }
+  if (batchPoseDialog.open) batchPoseDialog.close();
+  else batchPoseDialog.removeAttribute("open");
+}
+
+if (batchPoseDialog) {
+  batchPoseDialog.addEventListener("cancel", event => {
+    if (batchPoseRunning) {
+      event.preventDefault();
+      batchCancelRequested = true;
+      setBatchPoseStatus("Stopping after the current pet finishes…", false);
+    }
+  });
+}
+
+async function pickBatchPoseFolder() {
+  if (batchPoseRunning) return;
+  setBatchPoseStatus("Choosing folder…", false);
+  try {
+    const response = await fetch("/__desktop/batch-pose/pick-folder", {
+      method: "POST",
+      headers: DESKTOP_IMAGE_MAKER_HEADER,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw Error(payload?.detail || "Couldn’t open that folder.");
+    }
+    if (payload.cancelled) {
+      setBatchPoseStatus(batchFolderSession ? "" : "Folder selection cancelled.", false);
+      return;
+    }
+    batchFolderSession = payload;
+    lastCompletedBatchSubfolder = "";
+    const count = Array.isArray(payload.files) ? payload.files.length : 0;
+    if (batchFolderSummaryEl) {
+      batchFolderSummaryEl.textContent = `${payload.folderName} (${count} Petz ${count === 1 ? "file" : "files"})`;
+    }
+    if (batchFolderPathEl) {
+      batchFolderPathEl.textContent = payload.folderPath || "";
+      batchFolderPathEl.hidden = !payload.folderPath;
+    }
+    if (count === 0) {
+      setBatchPoseStatus("No .pet or .pet.json files were found in that folder.", true);
+    } else {
+      setBatchPoseStatus(`Found ${count} Petz ${count === 1 ? "file" : "files"} ready for batch posing.`, false);
+    }
+  } catch (error) {
+    setBatchPoseStatus(error?.message || "Couldn’t select a folder.", true);
+  } finally {
+    syncBatchPoseDialogUi();
+  }
+}
+
+function sendBatchWorkerRequest(message, { portPayload = null, transfers = [] } = {}) {
+  return new Promise((resolve, reject) => {
+    const id = ++requestSeq;
+    if (portPayload) {
+      pendingPortPayloads.set(id, portPayload);
+    }
+    batchRequestHandlers.set(id, data => {
+      if (data.type === "petError" || data.type === "renderError") {
+        reject(new Error(data.message || "Couldn’t render this pet."));
+      } else {
+        resolve(data);
+      }
+    });
+    ensureWorker().postMessage({ ...message, id }, transfers);
+  });
+}
+
+async function renderSingleBatchPetImage(file, posePayload, format) {
+  const entry = createSceneEntry({
+    file,
+    sourceName: file.name,
+    name: file.name.replace(/\.(?:pet\.json|pet)$/i, "") || "Pet",
+    expectedSupportsHex: true,
+  });
+  const w = ensureWorker();
+  try {
+    const readyData = await sendBatchWorkerRequest(
+      { type: "addPet", petId: entry.id },
+      { portPayload: { file, options: hexOptionsPayload(entry) } },
+    );
+    entry.sessionInfo = readyData;
+    if (readyData.supportsClothes) {
+      entry.clothes = Array.isArray(readyData.defaultClothes)
+        ? [...readyData.defaultClothes]
+        : readyData.equippedClothes
+          ? [readyData.equippedClothes]
+          : [];
+      entry.clothesInitialized = true;
+      entry.clothesSlug = entry.clothes[0] ?? "";
+    }
+    if (readyData.supportsBody) {
+      entry.body = { ...DEFAULT_BODY_STATE, ...(readyData.bodyDefaults ?? {}) };
+      entry.bodyInitialized = true;
+    }
+    if (readyData.name?.trim()) entry.name = readyData.name.trim();
+    const firstPreset = readyData.presets?.[0];
+    if (firstPreset) {
+      entry.anim.presetId = firstPreset.id;
+      entry.anim.clip = firstPreset.clip;
+      entry.anim.inPlace = Boolean(firstPreset.inPlace);
+    } else if (readyData.clips?.[0]) {
+      entry.anim.clipMode = "all";
+      entry.anim.clip = readyData.clips[0].clip;
+    }
+    applyViewPresetAngles(entry);
+    entry.animInitialized = true;
+
+    const { needsRebuild } = applyPoseJsonObject(entry, posePayload, { silentUi: true });
+    if (needsRebuild) {
+      const rebuilt = await sendBatchWorkerRequest(
+        { type: "addPet", petId: entry.id },
+        { portPayload: { file, options: hexOptionsPayload(entry) } },
+      );
+      entry.sessionInfo = rebuilt;
+    }
+
+    syncEntryActiveStepBinding(entry);
+    const stepRequests = [];
+    for (const step of entry.chain) {
+      const opts = renderOptionsFor(entry, step.anim);
+      if (opts) stepRequests.push({ stepId: step.id, options: opts });
+    }
+    if (!stepRequests.length) {
+      throw Error("Selected pose has no playable animation clip for this pet.");
+    }
+
+    const renderRes = await sendBatchWorkerRequest({
+      type: "renderPet",
+      petId: entry.id,
+      chainSteps: stepRequests,
+      keepStepIds: entry.chain.map(s => s.id),
+    });
+    for (const res of renderRes.stepResults ?? []) {
+      const step = entry.chain.find(s => s.id === res.stepId);
+      if (step) step.fullRender = res;
+    }
+    syncEntryActiveStepBinding(entry);
+    rebuildEntryChainTimeline(entry);
+    if (!entry.render?.shots?.length) {
+      throw Error("No visible frames remained after applying pose frame cuts.");
+    }
+
+    const backdrop = activeBackdrop();
+    if (backdrop) {
+      const explicitPos =
+        posePayload?.placement &&
+        (Number(posePayload.placement.x) !== 0 || Number(posePayload.placement.y) !== 0);
+      if (!explicitPos) {
+        if (!posePayload?.placement?.scale && backgroundSelect.value !== "playscene") {
+          setUniformPetScale(
+            entry.placement,
+            suggestPetScale(entry.render.height, backdrop.width, backdrop.height),
+          );
+        }
+        entry.placement.x = Math.round(backdrop.width * 0.5);
+        const scaleY = entry.placement.scaleY ?? entry.placement.scale ?? 1;
+        const baseline = Math.round(backdrop.height * 0.82);
+        const scaledHeight = Math.round(entry.render.height * scaleY);
+        entry.placement.y = scaledHeight > baseline
+          ? Math.min(backdrop.height - 8, scaledHeight + 8)
+          : baseline;
+      }
+    } else {
+      entry.placement.x = 0;
+      entry.placement.y = 0;
+    }
+
+    const layer = {
+      id: entry.id,
+      shots: entry.render.shots,
+      bounds: entry.render.bounds,
+      x: entry.placement.x,
+      y: entry.placement.y,
+      scale: entry.placement.scale,
+      scaleX: entry.placement.scaleX ?? entry.placement.scale,
+      scaleY: entry.placement.scaleY ?? entry.placement.scale,
+      rotation: entry.placement.rotation ?? 0,
+      flipX: Boolean(entry.placement.flipX),
+      framePlacements: entry.render.framePlacements ?? null,
+      frameOffset: entry.anim.frameOffset,
+      paused: entry.anim.paused,
+      endMode: entry.chainEndMode || "loop",
+      startDelay: entry.chainStartDelay || 0,
+    };
+    const layers = [layer];
+    const batchFrameCount = computeTimelineSceneFrameCount(layers, IMAGE_LIMITS.maxChainFrames);
+    const exportScale = backdrop ? 1 : selectedScale();
+    let sceneW, sceneH, originX, originY;
+    if (backdrop) {
+      sceneW = backdrop.width;
+      sceneH = backdrop.height;
+      originX = 0;
+      originY = 0;
+    } else {
+      const autoBounds = computeAutoSceneBounds(layers, { shadow: shadowCheck.checked });
+      sceneW = autoBounds.width;
+      sceneH = autoBounds.height;
+      originX = autoBounds.left;
+      originY = autoBounds.top;
+    }
+
+    const bgMode = resolvedBackgroundMode();
+    const bgForeground = activeForeground();
+    const wallpaper = activeWallpaper();
+    const transparent = bgMode === "transparent" || Boolean(bgMode === "image" && bgImage?.hasAlpha);
+    const provenanceFlags =
+      (transparent ? PROVENANCE_FLAGS.transparent : 0) |
+      (bgMode === "playscene" ? PROVENANCE_FLAGS.playscene : 0) |
+      (bgMode === "tile" ? PROVENANCE_FLAGS.wallpaper : 0) |
+      (bgMode === "image" ? PROVENANCE_FLAGS.customImage : 0) |
+      (shadowCheck.checked ? PROVENANCE_FLAGS.shadow : 0) |
+      ((entry.clothes?.length > 0 || Boolean(entry.clothesSlug)) ? PROVENANCE_FLAGS.clothes : 0);
+
+    if (format === "png" || format === "jxl") {
+      const stillFrame = entry.anim.paused ? petCurrentFrame(entry) : (entry.anim.frameOffset || 0);
+      const comp = compositeSceneFrame({
+        width: sceneW,
+        height: sceneH,
+        originX,
+        originY,
+        background: bgMode,
+        color: bgColor.value,
+        wallpaper,
+        bgImage: backdrop,
+        bgForeground,
+        layers,
+        frameIndex: stillFrame,
+        shadow: shadowCheck.checked,
+        shadowMode: bgMode === "transparent" ? "alpha" : "blend",
+        outputScale: exportScale,
+      });
+      embedPixelWatermarkRgba(comp.rgba, comp.width, comp.height);
+      const rawPng = encodePhotoRgbaPng(comp.width, comp.height, comp.rgba, {
+        preserveAlpha: true,
+        maxBytes: IMAGE_LIMITS.maxPngBytes,
+      });
+      const meta = {
+        width: comp.width,
+        height: comp.height,
+        frameCount: 1,
+        scale: exportScale,
+        layerCount: 1,
+        flags: provenanceFlags | PROVENANCE_FLAGS.watermarked,
+        toolId: PROVENANCE_TOOL.imageMaker,
+      };
+      if (format === "png") {
+        return attachPngProvenance(rawPng, { ...meta, format: PROVENANCE_FORMAT.png });
+      }
+      const made = await browserPictureKeeper().photo(rawPng, { maxPixels: IMAGE_LIMITS.maxJxlPixels });
+      if (!made?.file) {
+        throw Error("Image exceeds JPEG XL size limits at the current scale.");
+      }
+      return attachJxlProvenance(made.file, { ...meta, format: PROVENANCE_FORMAT.jxl });
+    }
+
+    const playSpec = bgMode === "playscene" ? selectedPlaysceneSpec() : null;
+    const photoCopy = bgMode === "image" && bgImage
+      ? { width: bgImage.width, height: bgImage.height, rgba: bgImage.rgba.slice() }
+      : null;
+    const transfers = photoCopy ? [photoCopy.rgba.buffer] : [];
+    const encoded = await sendBatchWorkerRequest(
+      {
+        type: "encodeGif",
+        options: {
+          width: sceneW,
+          height: sceneH,
+          originX,
+          originY,
+          background: bgMode,
+          color: bgColor.value,
+          wallpaperName: bgMode === "tile" ? wallpaper?.name ?? null : null,
+          playsceneKey: playSpec ? playsceneCacheKey(playSpec) : null,
+          playsceneSet: playSpec?.set ?? null,
+          playsceneId: playSpec?.id ?? null,
+          playsceneVariant: playSpec?.variant ?? null,
+          playsceneFixture: playSpec?.fixture || "band",
+          bgImage: photoCopy,
+          layers: [
+            {
+              id: entry.id,
+              x: entry.placement.x,
+              y: entry.placement.y,
+              scale: entry.placement.scale,
+              scaleX: entry.placement.scaleX ?? entry.placement.scale,
+              scaleY: entry.placement.scaleY ?? entry.placement.scale,
+              rotation: entry.placement.rotation ?? 0,
+              flipX: Boolean(entry.placement.flipX),
+              framePlacements: entry.render.framePlacements ?? null,
+              frameOffset: entry.anim.paused ? petCurrentFrame(entry) : entry.anim.frameOffset,
+              paused: entry.anim.paused,
+              endMode: entry.chainEndMode || "loop",
+              startDelay: entry.chainStartDelay || 0,
+              ...(entry.render.chainFrames ? { chainFrames: entry.render.chainFrames } : {}),
+              ...(entry.keptFrameIndices ? { keptFrameIndices: entry.keptFrameIndices } : {}),
+            },
+          ],
+          frameCount: batchFrameCount,
+          shadow: shadowCheck.checked,
+          shadowMode: bgMode === "transparent" ? "stipple" : "blend",
+          delay: delayCs(),
+          scale: exportScale,
+          transparent,
+          provenance: {
+            layerCount: 1,
+            flags: provenanceFlags,
+            toolId: PROVENANCE_TOOL.imageMaker,
+          },
+        },
+      },
+      { transfers },
+    );
+    return encoded.bytes;
+  } finally {
+    w.postMessage({ type: "removePet", id: ++requestSeq, petId: entry.id });
+  }
+}
+
+function uniqueBatchOutputFilename(petFileName, ext, usedLower) {
+  const baseStem = sanitizeBatchSubfolderName(
+    String(petFileName ?? "").replace(/\.(?:pet\.json|pet)$/i, ""),
+  );
+  for (let i = 1; i <= 5000; i++) {
+    const suffix = i === 1 ? "" : `-${i}`;
+    const maxStem = Math.max(1, 170 - ext.length - 1 - suffix.length);
+    const trimmed = baseStem.slice(0, maxStem).replace(/[.\s]+$/g, "") || "Pet";
+    const candidate = `${trimmed}${suffix}.${ext}`;
+    const key = candidate.toLowerCase();
+    if (!usedLower.has(key)) {
+      usedLower.add(key);
+      return candidate;
+    }
+  }
+  return `Pet-${Date.now()}.${ext}`;
+}
+
+async function runBatchPoseFolder() {
+  if (batchPoseRunning || !batchFolderSession?.files?.length) return;
+  const poseInfo = selectedBatchPoseInfo();
+  if (!poseInfo) {
+    setBatchPoseStatus("Select a saved animation setup or load a character first.", true);
+    return;
+  }
+  const cleanSubfolder = sanitizeBatchSubfolderName(batchSubfolderInput?.value ?? poseInfo.stem);
+  if (batchSubfolderInput) batchSubfolderInput.value = cleanSubfolder;
+  const format = ["gif", "png", "jxl"].includes(batchFormatSelect?.value)
+    ? batchFormatSelect.value
+    : selectedFormat();
+  const poseForBatch = filterAnimationSetupForBatch(poseInfo.parsed, {
+    applyBody: Boolean(batchApplyBodyCheck?.checked),
+    applyPaint: Boolean(batchApplyPaintCheck?.checked),
+    applyClothes: Boolean(batchApplyClothesCheck?.checked),
+  });
+
+  ensureLocalStorePalettes();
+  if (Array.isArray(poseForBatch.clothes) && poseForBatch.clothes.length) {
+    ensureClothesCatalog("petz");
+  }
+
+  const petFiles = batchFolderSession.files;
+  const folderId = batchFolderSession.folderId;
+  const usedNames = new Set();
+  let written = 0;
+  const failures = [];
+
+  batchPoseRunning = true;
+  batchCancelRequested = false;
+  lastCompletedBatchSubfolder = "";
+  if (document.documentElement?.dataset) {
+    document.documentElement.dataset.batchPoseRunning = "true";
+  }
+  if (batchProgressWrap) batchProgressWrap.hidden = false;
+  if (batchProgressBar) {
+    batchProgressBar.max = petFiles.length;
+    batchProgressBar.value = 0;
+  }
+  if (batchProgressCount) batchProgressCount.textContent = `0 / ${petFiles.length}`;
+  syncBatchPoseDialogUi();
+
+  try {
+    for (let index = 0; index < petFiles.length; index++) {
+      if (batchCancelRequested) break;
+      const item = petFiles[index];
+      const outName = uniqueBatchOutputFilename(item.name, format, usedNames);
+      setBatchPoseStatus(
+        `Posing ${index + 1} of ${petFiles.length}: ${item.name} → ${cleanSubfolder}/${outName}…`,
+        false,
+      );
+      try {
+        const petResp = await fetch(
+          `/__desktop/batch-pose/pet?folderId=${encodeURIComponent(folderId)}&name=${encodeURIComponent(item.name)}`,
+          { headers: DESKTOP_IMAGE_MAKER_HEADER },
+        );
+        if (!petResp.ok) {
+          const errJson = await petResp.json().catch(() => ({}));
+          throw Error(errJson?.detail || `Could not read ${item.name}`);
+        }
+        const petBytes = new Uint8Array(await petResp.arrayBuffer());
+        const fileObj = new File([petBytes], item.name, { type: "application/octet-stream" });
+        const outBytes = await renderSingleBatchPetImage(fileObj, poseForBatch, format);
+
+        const writeResp = await fetch(
+          `/__desktop/batch-pose/write?folderId=${encodeURIComponent(folderId)}&subfolder=${encodeURIComponent(cleanSubfolder)}&filename=${encodeURIComponent(outName)}`,
+          {
+            method: "POST",
+            headers: {
+              ...DESKTOP_IMAGE_MAKER_HEADER,
+              "Content-Type": "application/octet-stream",
+            },
+            body: outBytes,
+          },
+        );
+        if (!writeResp.ok) {
+          const errJson = await writeResp.json().catch(() => ({}));
+          throw Error(errJson?.detail || `Could not write ${outName}`);
+        }
+        written++;
+      } catch (err) {
+        failures.push(`${item.name}: ${err?.message || "failed"}`);
+      }
+
+      if (batchProgressBar) batchProgressBar.value = index + 1;
+      if (batchProgressCount) batchProgressCount.textContent = `${index + 1} / ${petFiles.length}`;
+    }
+
+    if (written > 0) {
+      lastCompletedBatchSubfolder = cleanSubfolder;
+    }
+    if (batchCancelRequested) {
+      setBatchPoseStatus(
+        `Stopped batch posing (${written} of ${petFiles.length} saved in ${cleanSubfolder}).`,
+        false,
+      );
+    } else if (failures.length && written === 0) {
+      setBatchPoseStatus(`Batch posing failed (${failures[0]}).`, true);
+    } else if (failures.length) {
+      setBatchPoseStatus(
+        `Saved ${written} of ${petFiles.length} posed ${format.toUpperCase()} files in “${cleanSubfolder}” (${failures.length} skipped: ${failures[0]}).`,
+        true,
+      );
+    } else {
+      setBatchPoseStatus(
+        `Saved ${written} posed ${format.toUpperCase()} ${written === 1 ? "file" : "files"} in subfolder “${cleanSubfolder}”.`,
+        false,
+      );
+    }
+  } finally {
+    batchPoseRunning = false;
+    batchCancelRequested = false;
+    if (document.documentElement?.dataset) {
+      delete document.documentElement.dataset.batchPoseRunning;
+    }
+    syncBatchPoseDialogUi();
+  }
+}
+
+async function openCompletedBatchOutputFolder() {
+  if (!batchFolderSession?.folderId || !lastCompletedBatchSubfolder) return;
+  try {
+    const resp = await fetch("/__desktop/batch-pose/open-output", {
+      method: "POST",
+      headers: {
+        ...DESKTOP_IMAGE_MAKER_HEADER,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        folderId: batchFolderSession.folderId,
+        subfolder: lastCompletedBatchSubfolder,
+      }),
+    });
+    if (!resp.ok) {
+      const errJson = await resp.json().catch(() => ({}));
+      throw Error(errJson?.detail || "Couldn’t open output subfolder.");
+    }
+  } catch (error) {
+    setBatchPoseStatus(error?.message || "Couldn’t open output subfolder.", true);
+  }
+}
+
+if (openBatchPoseBtn) {
+  openBatchPoseBtn.onclick = () => openBatchPoseDialog();
+}
+document.addEventListener("image-maker-open-batch-pose", () => openBatchPoseDialog());
+if (batchChooseFolderBtn) {
+  batchChooseFolderBtn.onclick = () => {
+    void pickBatchPoseFolder();
+  };
+}
+if (batchPoseSelect) {
+  batchPoseSelect.onchange = () => {
+    if (!batchSubfolderDirty && batchSubfolderInput) {
+      const info = selectedBatchPoseInfo();
+      if (info) batchSubfolderInput.value = sanitizeBatchSubfolderName(info.stem);
+    }
+    syncBatchPoseDialogUi();
+  };
+}
+if (batchSubfolderInput) {
+  batchSubfolderInput.oninput = () => {
+    batchSubfolderDirty = Boolean(batchSubfolderInput.value.trim());
+    syncBatchPoseDialogUi();
+  };
+}
+if (batchPoseStartBtn) {
+  batchPoseStartBtn.onclick = () => {
+    void runBatchPoseFolder();
+  };
+}
+if (batchPoseCancelBtn) batchPoseCancelBtn.onclick = () => closeBatchPoseDialog();
+if (batchPoseCloseBtn) batchPoseCloseBtn.onclick = () => closeBatchPoseDialog();
+if (batchOpenOutputBtn) {
+  batchOpenOutputBtn.onclick = () => {
+    void openCompletedBatchOutputFolder();
+  };
+}
+
+window.addEventListener("reframed-close-request", event => {
+  if (batchPoseRunning && !window.confirm("Batch posing is still running. Stop and exit Image Maker?")) {
+    event.preventDefault();
+  }
+});
 
 function ensureSetupsFileManager() {
   if (setupsFileManager) return setupsFileManager;

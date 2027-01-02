@@ -618,15 +618,27 @@
                   <option value="json">Pose JSON (.json)</option>
                 </select>
               </div>
-              <button type="button" id="open-setups-manager">File Manager…</button>
+              <div class="saved-setups-manager-row">
+                <button type="button" id="open-setups-manager">File Manager…</button>
+                <button type="button" id="open-batch-pose" hidden>Batch pose folder…</button>
+              </div>
             </div>
             <div class="save-setup-row">
               <input id="save-setup-name" type="text" maxlength="95" autocomplete="off" spellcheck="false" placeholder="Animation setup name…" aria-label="Animation setup name">
               <button type="button" id="save-setup-btn" disabled>Save setup</button>
             </div>
             <div id="saved-setups-list" class="saved-setups-list" role="listbox" aria-label="Saved animation setups"></div>
+            <div id="rename-setup-row" class="rename-setup-row" hidden>
+              <input id="rename-setup-input" type="text" maxlength="95" autocomplete="off" spellcheck="false" placeholder="New setup name…" aria-label="Rename saved animation setup">
+              <button type="button" id="rename-setup-save">Save</button>
+              <button type="button" id="rename-setup-cancel">Cancel</button>
+            </div>
             <div id="saved-setup-actions" class="saved-setup-actions" hidden>
               <button type="button" id="apply-saved-setup" disabled>Apply setup</button>
+              <button type="button" id="update-saved-setup" disabled title="Overwrite selected setup with the active item's current settings">Update</button>
+              <button type="button" id="edit-saved-setup">Edit…</button>
+              <button type="button" id="rename-saved-setup">Rename</button>
+              <button type="button" id="duplicate-saved-setup">Duplicate</button>
               <button type="button" id="delete-saved-setup">Delete</button>
             </div>
             <div class="pose-json-actions">
@@ -776,6 +788,94 @@
       <a href="/">Back to Reframed</a>
       <output id="result" role="status"></output>
     </footer>
+
+    <dialog id="edit-setup-dialog" class="im-dialog" aria-labelledby="edit-setup-title">
+      <div class="im-dialog-wrap">
+        <div class="im-dialog-header">
+          <h2 id="edit-setup-title">Edit animation setup</h2>
+          <button type="button" id="edit-setup-close" class="im-dialog-close" aria-label="Close">×</button>
+        </div>
+        <div class="im-dialog-body">
+          <div class="field-row">
+            <label for="edit-setup-name">Name</label>
+            <input id="edit-setup-name" type="text" maxlength="95" autocomplete="off" spellcheck="false">
+          </div>
+          <fieldset id="edit-setup-sections" class="im-dialog-fieldset">
+            <legend>Included sections</legend>
+            <div class="im-dialog-sections-grid">
+              <label class="check-row"><input type="checkbox" id="edit-sec-animation" checked> Animation &amp; GIF chain</label>
+              <label class="check-row"><input type="checkbox" id="edit-sec-pose" checked> Camera, angles &amp; eyes</label>
+              <label class="check-row"><input type="checkbox" id="edit-sec-placement" checked> Canvas placement</label>
+              <label class="check-row"><input type="checkbox" id="edit-sec-timing" checked> Engine &amp; frame timing</label>
+              <label class="check-row"><input type="checkbox" id="edit-sec-body" checked> Body proportions &amp; fuzz</label>
+              <label class="check-row"><input type="checkbox" id="edit-sec-paint" checked> Body paint &amp; palette</label>
+              <label class="check-row"><input type="checkbox" id="edit-sec-clothes" checked> Clothes &amp; hex flags</label>
+            </div>
+          </fieldset>
+          <div class="im-dialog-json-head">
+            <label for="edit-setup-json">Setup JSON</label>
+            <button type="button" id="edit-setup-from-active" class="link-button" hidden>Load from active scene item</button>
+          </div>
+          <textarea id="edit-setup-json" rows="11" spellcheck="false" autocomplete="off"></textarea>
+          <p id="edit-setup-status" role="status" hidden></p>
+        </div>
+        <div class="im-dialog-footer">
+          <button type="button" id="edit-setup-save">Save changes</button>
+          <button type="button" id="edit-setup-cancel">Cancel</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="batch-pose-dialog" class="im-dialog" aria-labelledby="batch-pose-title">
+      <div class="im-dialog-wrap">
+        <div class="im-dialog-header">
+          <h2 id="batch-pose-title">Batch pose folder</h2>
+          <button type="button" id="batch-pose-close" class="im-dialog-close" aria-label="Close">×</button>
+        </div>
+        <div class="im-dialog-body">
+          <p class="im-dialog-note">Select a folder containing Petz files (.pet or .pet.json) to render posed images into a subfolder named for the selected pose, using your current Background &amp; timing settings.</p>
+          <div class="batch-folder-box">
+            <div class="batch-folder-row">
+              <button type="button" id="batch-choose-folder">Choose folder…</button>
+              <span id="batch-folder-summary">No folder selected</span>
+            </div>
+            <p id="batch-folder-path" class="batch-folder-path" hidden></p>
+          </div>
+          <div class="field-row">
+            <label for="batch-pose-select">Pose</label>
+            <select id="batch-pose-select"></select>
+          </div>
+          <div class="field-row">
+            <label for="batch-subfolder-input">Subfolder</label>
+            <input id="batch-subfolder-input" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Pose subfolder name…">
+          </div>
+          <div class="field-row">
+            <label for="batch-format-select">Format</label>
+            <select id="batch-format-select">
+              <option value="gif">GIF (animated)</option>
+              <option value="png">PNG (still)</option>
+              <option value="jxl">JPEG XL (still)</option>
+            </select>
+          </div>
+          <fieldset class="im-dialog-fieldset">
+            <legend>Character appearance</legend>
+            <label class="check-row"><input type="checkbox" id="batch-apply-body"> Apply setup’s body proportions &amp; fuzz</label>
+            <label class="check-row"><input type="checkbox" id="batch-apply-paint"> Apply setup’s body paint &amp; coat palette</label>
+            <label class="check-row"><input type="checkbox" id="batch-apply-clothes"> Apply setup’s clothes</label>
+          </fieldset>
+          <div id="batch-progress-wrap" class="batch-progress-wrap" hidden>
+            <progress id="batch-progress-bar" max="1" value="0"></progress>
+            <span id="batch-progress-count" class="batch-progress-count">0 / 0</span>
+          </div>
+          <p id="batch-pose-status" role="status" hidden></p>
+        </div>
+        <div class="im-dialog-footer">
+          <button type="button" id="batch-open-output" hidden>Open subfolder</button>
+          <button type="button" id="batch-pose-start" disabled>Start batch pose</button>
+          <button type="button" id="batch-pose-cancel">Close</button>
+        </div>
+      </div>
+    </dialog>
   </main>
 </body>
 </html>

@@ -9,15 +9,21 @@ import {
   SETUP_ARCHIVE_FORMAT_KEY,
   createImageMakerSetupsFileManager,
   decodeAnimationSetupsZip,
+  detectAnimationSetupSections,
+  duplicateAnimationSetup,
   encodeAnimationSetupsZip,
   exportAllSetupsZip,
+  filterAnimationSetupForBatch,
+  filterAnimationSetupSections,
   importSetupsIntoLibrary,
   isAnimationSetupObject,
   isDesktopImageMakerResources,
   listSavedAnimationSetups,
+  nextDuplicateAnimationSetupName,
   normalizeAnimationSetupFilename,
   openImageMakerSetupsStore,
   readStoredSetupArchiveFormat,
+  sanitizeBatchSubfolderName,
   serializeAnimationSetupBytes,
   summarizeAnimationSetup,
   validateAnimationSetupBytes,
@@ -348,9 +354,177 @@ test("Saved animations File Manager supports Apply Setup, ZIP/JSON format toggle
   assert.ok(libraryChanges >= 3);
 });
 
-test("bindImageMakerDesktop mounts desktop shell buttons, hides Back to Reframed links, and handles update events", () => {
+test("setup section detection, Edit Setup section filtering, duplication, and Batch Pose filtering preserve expected fields", async () => {
+  const fullSetup = {
+    schema: "reframed.image-maker.pose.v1",
+    game: "petz",
+    kind: "character",
+    species: "dog",
+    animation: 12,
+    frame: 3,
+    globalFrame: 48,
+    angleUnits: "1/256 turn",
+    pose: {
+      actorRotation: { yaw: 40, pitch: 0, roll: 0, tilt: 0 },
+      headRotation: [10, 0, 0],
+      gaze: { mode: 2 },
+      eyelids: { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 },
+    },
+    animationPreset: {
+      clipMode: "preset",
+      presetId: "wag-tail",
+      clip: 12,
+      view: "three-quarter",
+      motion: "still",
+      customAngles: true,
+      expression: "pleased",
+      blink: true,
+    },
+    chain: {
+      endMode: "loop",
+      startDelay: 0,
+      activeStep: 0,
+      steps: [
+        {
+          clipMode: "preset",
+          presetId: "wag-tail",
+          clip: 12,
+          view: "three-quarter",
+          motion: "still",
+          actorRotation: { yaw: 40, pitch: 0, roll: 0, tilt: 0 },
+          useStepPlacement: true,
+          stepPlacement: { x: 120, y: 240, scale: 1.2 },
+        },
+      ],
+    },
+    body: { age: 100, fatness: 60, bodyScale: 110 },
+    bodyPaint: { groups: { "0": "4" }, areas: {}, shift: false },
+    coatPalette: "session:blue.bmp",
+    clothes: ["red-hat"],
+    clothPalettes: { "red-hat": { palette: "session:blue.bmp", addballz: ":same" } },
+    hexFlags: { texturedIrises: true, enableTransparency: false },
+    placement: { x: 120, y: 240, scale: 1.2, rotation: 15, flipX: true },
+    timing: { engine: "4", delayCs: 5 },
+  };
+
+  assert.deepEqual(detectAnimationSetupSections(fullSetup), {
+    animation: true,
+    pose: true,
+    placement: true,
+    timing: true,
+    body: true,
+    paint: true,
+    clothes: true,
+  });
+
+  // Unchecking body, paint, clothes, and placement strips them cleanly; re-enabling restores from fallback.
+  const poseOnly = filterAnimationSetupSections(
+    fullSetup,
+    {
+      animation: true,
+      pose: true,
+      placement: false,
+      timing: true,
+      body: false,
+      paint: false,
+      clothes: false,
+    },
+    fullSetup,
+  );
+  assert.equal(poseOnly.body, undefined);
+  assert.equal(poseOnly.bodyPaint, undefined);
+  assert.equal(poseOnly.coatPalette, undefined);
+  assert.equal(poseOnly.clothes, undefined);
+  assert.equal(poseOnly.placement, undefined);
+  assert.equal(poseOnly.chain.steps[0].stepPlacement, undefined);
+  assert.equal(isAnimationSetupObject(poseOnly), true);
+
+  const restored = filterAnimationSetupSections(
+    poseOnly,
+    {
+      animation: true,
+      pose: true,
+      placement: true,
+      timing: true,
+      body: true,
+      paint: true,
+      clothes: true,
+    },
+    fullSetup,
+  );
+  assert.deepEqual(restored.body, fullSetup.body);
+  assert.deepEqual(restored.clothes, fullSetup.clothes);
+  assert.deepEqual(restored.placement, fullSetup.placement);
+  assert.deepEqual(restored.chain.steps[0].stepPlacement, fullSetup.chain.steps[0].stepPlacement);
+
+  // Batch Pose Folder preserves each pet's own body, paint & clothes by default.
+  const batchDefault = filterAnimationSetupForBatch(fullSetup);
+  assert.equal(batchDefault.body, undefined);
+  assert.equal(batchDefault.bodyPaint, undefined);
+  assert.equal(batchDefault.coatPalette, undefined);
+  assert.equal(batchDefault.clothes, undefined);
+  assert.deepEqual(batchDefault.pose, fullSetup.pose);
+  assert.deepEqual(batchDefault.placement, fullSetup.placement);
+
+  const batchWithOverrides = filterAnimationSetupForBatch(fullSetup, {
+    applyBody: true,
+    applyPaint: true,
+    applyClothes: true,
+  });
+  assert.deepEqual(batchWithOverrides.body, fullSetup.body);
+  assert.deepEqual(batchWithOverrides.bodyPaint, fullSetup.bodyPaint);
+  assert.deepEqual(batchWithOverrides.clothes, fullSetup.clothes);
+
+  // Duplication increments copy suffixes and preserves virtual folder placement.
+  assert.equal(nextDuplicateAnimationSetupName(["Spin.json"], "Spin.json"), "Spin (copy).json");
+  assert.equal(
+    nextDuplicateAnimationSetupName(["Spin.json", "Spin (copy).json"], "Spin (copy).json"),
+    "Spin (copy 2).json",
+  );
+
+  const idb = memoryIndexedDB().indexedDB;
+  const storage = memoryStorage();
+  const tree = createFileManagerFolders({ storage, game: "image-maker" });
+  const store = await openImageMakerSetupsStore({ indexedDB: idb, desktopResources: false });
+  await importSetupsIntoLibrary({
+    store,
+    tree,
+    inputs: [
+      {
+        name: "stack.zip",
+        bytes: await encodeAnimationSetupsZip([
+          { name: "Show Stack.json", payload: fullSetup, folderPath: ["Dogz", "Show"] },
+        ]),
+      },
+    ],
+  });
+  const listedBefore = await listSavedAnimationSetups({ store, tree });
+  const created = await duplicateAnimationSetup({
+    store,
+    tree,
+    key: listedBefore[0].key,
+  });
+  assert.equal(created.name, "Show Stack (copy).json");
+  const listedAfter = await listSavedAnimationSetups({ store, tree });
+  assert.deepEqual(
+    listedAfter.map(r => [r.name, r.folderPath]),
+    [
+      ["Show Stack (copy).json", ["Dogz", "Show"]],
+      ["Show Stack.json", ["Dogz", "Show"]],
+    ],
+  );
+  store.close?.();
+
+  assert.equal(sanitizeBatchSubfolderName("Show: Stack / Left?"), "Show- Stack - Left");
+  assert.equal(sanitizeBatchSubfolderName("CON"), "CON-pose");
+  assert.equal(sanitizeBatchSubfolderName("   "), "Pose");
+});
+
+test("bindImageMakerDesktop hides duplicated web chrome, routes native OS menu commands, and syncs update state", async () => {
   const { doc, add, createElement } = localFilesDocument();
   const navigations = [];
+  const menuStates = [];
+  const clicked = [];
   const main = add("main", "main");
   const header = createElement("header");
   const backHeader = createElement("a");
@@ -362,40 +536,79 @@ test("bindImageMakerDesktop mounts desktop shell buttons, hides Back to Reframed
   footer.append(backFooter);
   main.append(header, footer);
 
+  const controls = {
+    pet: { click: () => clicked.push("pet") },
+    "import-pose-json": { click: () => clicked.push("import-pose-json") },
+    "export-pose-json": { disabled: false, click: () => clicked.push("export-pose-json") },
+    "open-batch-pose": { hidden: true, click: () => clicked.push("open-batch-pose") },
+    "open-setups-manager": { click: () => clicked.push("open-setups-manager") },
+  };
+
   const win = Object.assign(new EventTarget(), {
     __REFRAMED_DESKTOP__: false,
     CSSStyleSheet: doc.defaultView.CSSStyleSheet,
     location: { assign: url => navigations.push(url) },
-    fetch: async () => ({ ok: true, json: async () => ({}) }),
+    fetch: async (url, init) => {
+      if (url === "/__desktop/image-maker/menu-state") {
+        menuStates.push(JSON.parse(init.body));
+      }
+      return { ok: true, json: async () => ({}) };
+    },
   });
   doc.documentElement = { dataset: {} };
-  doc.querySelector = selector => (selector === "main > header" ? header : null);
+  doc.getElementById = id => controls[id] ?? null;
+  doc.querySelector = selector => {
+    if (selector === "main > header") return header;
+    if (selector === "main > footer") return footer;
+    return null;
+  };
   doc.querySelectorAll = selector =>
     selector.includes('a[href="/"]') ? [backHeader, backFooter] : [];
 
   assert.equal(bindImageMakerDesktop(doc, { win }), null);
-  assert.equal(backHeader.hidden, false);
+  assert.equal(header.hidden, false);
+  assert.equal(controls["open-batch-pose"].hidden, true);
 
   win.__REFRAMED_DESKTOP__ = true;
   const binding = bindImageMakerDesktop(doc, { win });
   assert.ok(binding);
+  assert.equal(win.__REFRAMED_IMAGE_MAKER_DESKTOP__, binding);
   assert.equal(doc.documentElement.dataset.reframedDesktop, "true");
+  assert.equal(header.hidden, true);
+  assert.equal(footer.hidden, true);
   assert.equal(backHeader.hidden, true);
   assert.equal(backFooter.hidden, true);
+  assert.equal(controls["open-batch-pose"].hidden, false);
+  assert.equal(header.children.find(c => c.id === "image-maker-desktop-bar"), undefined);
 
-  const bar = header.children.find(c => c.id === "image-maker-desktop-bar");
-  assert.ok(bar);
-  const updates = bar.children.find(c => c.id === "image-maker-desktop-updates");
-  const exit = bar.children.find(c => c.id === "image-maker-desktop-exit");
-  assert.ok(updates && exit);
+  for (const cmd of ["open-files", "import-setups", "export-setups", "batch-pose", "file-manager"]) {
+    win.dispatchEvent(new CustomEvent("reframed-image-maker-command", { detail: { command: cmd } }));
+  }
+  assert.deepEqual(clicked, [
+    "pet",
+    "import-pose-json",
+    "export-pose-json",
+    "open-batch-pose",
+    "open-setups-manager",
+  ]);
 
-  updates.click();
-  exit.click();
+  binding.runCommand("check-updates");
+  binding.runCommand("exit");
   assert.deepEqual(navigations, ["/__desktop/check-for-updates", "/__desktop/close"]);
 
   win.dispatchEvent(new CustomEvent("reframed-update-ready", { detail: { ready: true } }));
-  const restart = bar.children.find(c => c.id === "image-maker-desktop-restart");
-  assert.ok(restart);
-  restart.click();
+  assert.equal(binding.updateReady, true);
+  assert.equal(menuStates.at(-1)?.updateReady, true);
+  binding.runCommand("restart-update");
   assert.equal(navigations.at(-1), "/__desktop/restart-for-update");
+
+  // Active batch pose run defers desktop update installation until finished.
+  doc.documentElement.dataset.batchPoseRunning = "true";
+  let waitPromise = null;
+  win.dispatchEvent(
+    new CustomEvent("reframed-prepare-update", {
+      detail: { waitUntil: p => { waitPromise = p; } },
+    }),
+  );
+  assert.equal(await waitPromise, "deferred");
 });
