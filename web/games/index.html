@@ -70,14 +70,24 @@
         </span>
         <span class="play"><span id="player-action" data-i18n="chooser.openTool">Open tool</span><span aria-hidden="true">&#8599;</span></span>
       </a>
-      <a class="tool" href="/tools/image-maker/" aria-labelledby="image-name image-action" aria-describedby="image-description">
-        <img src="/petz/image/icon.png" alt="" width="52" height="52">
-        <span>
-          <span id="image-name" class="tool-name">Image Maker</span>
-          <span id="image-description" class="tool-description" data-i18n="chooser.imageDescription">Make animated GIFs, PNGs or JPEG XL pictures from Petz, Oddballz and Babyz.</span>
-        </span>
-        <span class="play"><span id="image-action" data-i18n="chooser.openTool">Open tool</span><span aria-hidden="true">&#8599;</span></span>
-      </a>
+      <div class="tool-card">
+        <a class="tool" href="/tools/image-maker/" aria-labelledby="image-name image-action" aria-describedby="image-description">
+          <img src="/petz/image/icon.png" alt="" width="52" height="52">
+          <span>
+            <span id="image-name" class="tool-name">Image Maker</span>
+            <span id="image-description" class="tool-description" data-i18n="chooser.imageDescription">Make animated GIFs, PNGs or JPEG XL pictures from Petz, Oddballz and Babyz.</span>
+          </span>
+          <span class="play"><span id="image-action" data-i18n="chooser.openTool">Open tool</span><span aria-hidden="true">&#8599;</span></span>
+        </a>
+        <div class="downloads">
+          <span id="image-download" data-i18n="chooser.download">Download</span>
+          <div class="platforms">
+            <a id="image-windows" aria-labelledby="image-download image-name image-windows" href="https://github.com/PetzReframed/Reframed/releases/latest/download/Image-Maker-Reframed-windows-x64.exe">Windows</a>
+            <a id="image-macos" aria-labelledby="image-download image-name image-macos" href="https://github.com/PetzReframed/Reframed/releases/latest/download/Image-Maker-Reframed-macos-universal.dmg">macOS</a>
+            <a id="image-linux" aria-labelledby="image-download image-name image-linux" href="https://github.com/PetzReframed/Reframed/releases/latest/download/Image-Maker-Reframed-linux-x64.deb">Linux</a>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 </body>

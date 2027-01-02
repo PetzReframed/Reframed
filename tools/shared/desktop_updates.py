@@ -10,7 +10,12 @@ import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[2]
-LABELS = {'petz': 'Petz-Reframed', 'oddballz': 'Oddballz-Reframed', 'babyz': 'Babyz-Reframed'}
+LABELS = {
+    'petz': 'Petz-Reframed',
+    'oddballz': 'Oddballz-Reframed',
+    'babyz': 'Babyz-Reframed',
+    'image-maker': 'Image-Maker-Reframed',
+}
 PACKAGES = {
     'windows-x64': ('nsis', '.exe'),
     'macos-universal': ('dmg', '.dmg'),
@@ -119,7 +124,7 @@ def collect(game, platform, target, output, config):
 def write_feeds(inputs, assets, tag):
     expected = {f'{game}-{platform}.json' for game in LABELS for platform in TARGETS}
     if {p.name for p in inputs.iterdir()} != expected:
-        raise ValueError('Expected all nine desktop update metadata files')
+        raise ValueError('Expected all twelve desktop update metadata files')
     extras = set()
     for game in LABELS:
         versions, platforms = set(), {}

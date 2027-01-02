@@ -364,13 +364,14 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('--web-release /app/web-release --assets /app/assets --out /out/game-payloads', prepare)
         self.assertIn('src=$GITHUB_WORKSPACE/tools,dst=/app/tools,readonly', prepare)
         self.assertIn('src=$RUNNER_TEMP/desktop-export,dst=/out', prepare)
-        for game in ('petz', 'oddballz', 'babyz'):
+        for game in ('petz', 'oddballz', 'babyz', 'image-maker'):
             self.assertIn('name: desktop-game-data-' + game + '\n          path: ${{ runner.temp }}/desktop-export/game-payloads/' + game + '/', prepare)
         self.assertNotIn('tar -czf', prepare)
         self.assertIn('name: desktop-game-data-${{ matrix.game }}\n          path: desktop/payload', workflow)
+        self.assertIn('test -s "payload/tools/image-maker/index.html"', workflow)
         self.assertIn('test -s "payload/$GAME/index.html"', workflow)
         self.assertNotIn('docker cp ', prepare)
-        self.assertIn('game: [petz, oddballz, babyz]', workflow)
+        self.assertIn('game: [petz, oddballz, babyz, image-maker]', workflow)
         self.assertIn('os: [windows-2022, macos-15-intel, ubuntu-24.04]', workflow)
         package, release = workflow.split('  package:\n', 1)[1].split('  release:\n', 1)
         self.assertIn('- os: macos-15-intel\n            bundle: app,dmg\n            platform: macos-universal', package)
@@ -406,7 +407,7 @@ class ImageInputsTests(unittest.TestCase):
         patterns = re.search(r'sparse-checkout: \|\n((?:            [^\n]+\n)+)', package)[1].split()
         needed = {'desktop/Cargo.lock', 'desktop/src/main.rs', 'tools/shared/check_desktop_installer.py',
                   'tools/shared/desktop_updates.py', 'tools/shared/prune_cargo_cache.py'}
-        for game in ('tauri', 'petz', 'oddballz', 'babyz'):
+        for game in ('tauri', 'petz', 'oddballz', 'babyz', 'image-maker'):
             config = ROOT / 'desktop' / f'{game}.conf.json'
             needed.add(config.relative_to(ROOT).as_posix())
             for icon in json.loads(config.read_text())['bundle']['icon']:

@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Added Windows, macOS, and Linux desktop installers for Image Maker, with Download links under Tools > Image Maker on the main games menu."
+    },
+    {
+      "type": "add",
+      "message": "Added a Saved animations list and File Manager to Image Maker for saving, organizing into subfolders, renaming, applying, and restoring animation setups (with a 3-day Recycle Bin), plus an Export / import format setting to back up and import saved setups as ZIP archives (.zip) or individual Pose JSON files (.json)."
+    }
+  ]
+}

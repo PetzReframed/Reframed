@@ -63,6 +63,8 @@ RELEASE_ONLY = (
     'tools/oddballz/make_desktop_icons.py',
     'tools/petz/desktop_voice.py',
     'tools/petz/export_desktop_saver_pictures.py',
+    'tools/petz/image_maker_desktop_payload.py',
+    'tools/petz/make_image_maker_desktop_icons.py',
 )
 # Non-engine metadata files that need no source unit checks on a PR.
 NON_SOURCE_FILES = (
@@ -282,6 +284,8 @@ def source_sections(paths, *, has_test_inventory_change=False):
             selected['petz'] = selected['release'] = selected['package'] = True
         elif path == 'web/shared/browser-babyz-desktop.js':
             selected['babyz'] = selected['release'] = selected['package'] = True
+        elif path == 'web/shared/browser-image-maker-desktop.js':
+            selected['shared'] = selected['petz'] = selected['release'] = selected['package'] = True
         elif path.startswith(('web/shared/', 'web/vendor/')) or path == 'web/package.json':
             selected.update(shared=True, petz=True, oddballz=True, babyz=True, release=True, package=True)
         elif path == 'server/shared/babyz_house.py':
@@ -310,6 +314,8 @@ def source_sections(paths, *, has_test_inventory_change=False):
             selected.update(shared=True, petz=True, oddballz=True, babyz=True, package=True)
         elif path.startswith('tools/petz/assets/'):
             selected['shared'] = selected['petz'] = selected['oddballz'] = selected['babyz'] = True
+        elif path in ('tools/petz/image_maker_desktop_payload.py', 'tools/petz/make_image_maker_desktop_icons.py'):
+            selected['shared'] = selected['petz'] = True
         elif path.startswith('tools/petz/'):
             selected['petz'] = True
             if path in PETZ_SHARED_WITH_ODDBALLZ:
@@ -428,6 +434,8 @@ def image_sections(paths, needed_tests=None):
                 selected['oddballz'] = True
             if path in PETZ_SHARED_WITH_BABYZ:
                 selected['babyz'] = True
+        elif path == 'web/shared/browser-image-maker-desktop.js':
+            selected['petz'] = True
         elif path.startswith(('web/oddballz/', 'server/oddballz/', 'tools/oddballz/', 'resources/oddballz/')) or path == 'deploy/check_oddballz_image.py':
             selected['oddballz'] = True
         elif path.startswith(('web/babyz/', 'tools/babyz/', 'resources/babyz/')) or path in (

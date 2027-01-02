@@ -1,4 +1,4 @@
-if (window === window.top && ['/petz/', '/oddballz/', '/babyz/'].includes(location.pathname)) {
+if (window === window.top && ['/petz/', '/oddballz/', '/babyz/', '/tools/image-maker/'].includes(location.pathname)) {
   window.addEventListener('DOMContentLoaded', async () => {
     try {
       if (!window.isSecureContext) throw Error('Secure loopback context unavailable');
@@ -115,6 +115,102 @@ if (window === window.top && ['/petz/', '/oddballz/', '/babyz/'].includes(locati
           },
           'Babyz File > Exit control unavailable',
         );
+        const ready = await fetch('/__desktop_smoke/ready', {method: 'POST'});
+        if (!ready.ok) throw Error(await ready.text() || 'Could not arm the desktop exit check');
+        finish.click();
+        return;
+      }
+      if (location.pathname === '/tools/image-maker/') {
+        if (window.__REFRAMED_DESKTOP__ !== true
+            || window.__REFRAMED_DESKTOP_RESOURCES__ !== true
+            || window.__REFRAMED_DESKTOP_IMAGE_MAKER__ !== true) {
+          throw Error('Unexpected packaged Image Maker desktop flags');
+        }
+        const scripts = [...document.querySelectorAll('script[type="module"][src]')];
+        if (scripts.length !== 1 || new URL(scripts[0].src).pathname !== '/petz/image/app.js') {
+          throw Error('Missing packaged Image Maker entry module');
+        }
+        const config = await fetch('/api/runtime-config');
+        if (!config.ok) throw Error('Runtime configuration unavailable');
+        const settings = await config.json();
+        if (settings.desktopStorage !== true || settings.rehoming) {
+          throw Error('Unexpected packaged Image Maker runtime configuration');
+        }
+        const i18n = await import(location.origin + '/shared/browser-i18n.js');
+        if (typeof i18n.createBrowserI18n !== 'function' || !i18n.createBrowserI18n().t('localFiles.folder.setups')) {
+          throw Error('Shared desktop modules unavailable');
+        }
+        const petzManifest = await (await fetch('/api/native-application/manifest.json')).json();
+        const petzRows = petzManifest.bytes.files.map(row => row.jxl ?? row);
+        const petzAsset = petzRows.find(row => row.size >= 16 && row.file?.endsWith('.bin'));
+        if (!petzAsset) throw Error('No packaged Petz binary in Image Maker');
+        const petzRange = await fetch('/api/native-application/' + petzAsset.file, {headers: {Range: 'bytes=0-15'}});
+        if (petzRange.status !== 206 || (await petzRange.arrayBuffer()).byteLength !== 16) {
+          throw Error('Packaged Image Maker Petz asset range failed');
+        }
+        if (settings.gameChooser === true) {
+          for (const [dir, pick] of [
+            ['/api/oddballz/bundle/', m => Object.values(m.packets ?? {})],
+            ['/api/babyz/bundle/', m => Object.values(m.packets ?? m.files ?? {})],
+          ]) {
+            const bundleManifest = await (await fetch(dir + 'manifest.json')).json();
+            const entry = pick(bundleManifest).find(row => row?.size >= 16 && row.file?.endsWith('.bin'));
+            if (!entry) throw Error('No packaged cross-game binary in ' + dir);
+            const part = await fetch(dir + entry.file, {headers: {Range: 'bytes=0-15'}});
+            if (part.status !== 206 || (await part.arrayBuffer()).byteLength !== 16) {
+              throw Error('Packaged Image Maker bundle range failed: ' + dir);
+            }
+          }
+        }
+        await waitFor(
+          () => {
+            const setups = document.getElementById('saved-setups');
+            const manager = document.getElementById('open-setups-manager');
+            const online = document.getElementById('image-maker-desktop-online');
+            const updates = document.getElementById('image-maker-desktop-updates');
+            const exit = document.getElementById('image-maker-desktop-exit');
+            return setups && manager && online && updates && exit
+              && online.getClientRects().length && updates.getClientRects().length && exit.getClientRects().length;
+          },
+          'Packaged Image Maker desktop controls did not finish loading',
+        );
+        if (document.documentElement?.dataset?.reframedDesktop !== 'true') {
+          throw Error('Missing Image Maker desktop document marker');
+        }
+        for (const backLink of document.querySelectorAll('main > header > a[href="/"], main > footer > a[href="/"]')) {
+          if (!backLink.hidden) throw Error('Desktop Image Maker must hide Back to Reframed links');
+        }
+        const resourceRoot = '/__desktop/resources';
+        const headers = {'X-Reframed-Resources': '1'};
+        const listing = await fetch(resourceRoot, {headers});
+        if (!listing.ok || !(await listing.json()).path) {
+          throw Error('Image Maker desktop resources directory unavailable');
+        }
+        const setupUrl = resourceRoot + '/setups/Installer-' + crypto.randomUUID() + '.json';
+        const setupBytes = new TextEncoder().encode(JSON.stringify({
+          schema: 'reframed.image-maker.pose.v1',
+          game: 'petz',
+          animation: 0,
+        }));
+        const written = await fetch(setupUrl, {
+          method: 'PUT',
+          headers: {...headers, 'If-None-Match': '*'},
+          body: setupBytes,
+        });
+        if (!written.ok) throw Error('Image Maker resource write failed: HTTP ' + written.status);
+        const {file} = await written.json();
+        const condition = {...headers, 'If-Match': '"' + file.id + '"'};
+        try {
+          const opened = await fetch(setupUrl, {headers: condition});
+          const readBack = new Uint8Array(await opened.arrayBuffer());
+          if (!opened.ok || readBack.length !== setupBytes.length || !readBack.every((b, i) => b === setupBytes[i])) {
+            throw Error('Image Maker resource readback failed');
+          }
+        } finally {
+          const removed = await fetch(setupUrl, {method: 'DELETE', headers: condition});
+          if (!removed.ok) throw Error('Image Maker resource removal failed: HTTP ' + removed.status);
+        }
+        const finish = document.getElementById('image-maker-desktop-exit');
         const ready = await fetch('/__desktop_smoke/ready', {method: 'POST'});
         if (!ready.ok) throw Error(await ready.text() || 'Could not arm the desktop exit check');
         finish.click();

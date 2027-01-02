@@ -121,7 +121,7 @@ class WindowsDesktopInstallerTests(TestCase):
         self.assertEqual(commands.call_count, 2)
 
     def test_release_requires_removed_executables_and_intact_player_data(self):
-        for game in ('petz', 'oddballz', 'babyz'):
+        for game in ('petz', 'oddballz', 'babyz', 'image-maker'):
             failures = ['executable', 'profile', 'roaming profile']
             if game != 'babyz':
                 failures.extend(['install resource', 'local resource'])
@@ -163,7 +163,9 @@ class WindowsDesktopInstallerTests(TestCase):
                                 self.assertFalse((app_data / 'resources').exists())
                             else:
                                 resource = Path('resources') / game / (
-                                    'Adopted Petz/retention.pet' if game == 'petz' else 'Eggz/retention.egg'
+                                    'Adopted Petz/retention.pet' if game == 'petz'
+                                    else 'Animations/retention.json' if game == 'image-maker'
+                                    else 'Eggz/retention.egg'
                                 )
                                 checks.extend([('install resource', installed / resource),
                                                ('local resource', app_data / resource)])

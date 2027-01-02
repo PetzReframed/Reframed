@@ -360,10 +360,18 @@ class RouteTableTests(unittest.TestCase):
                     self.assertEqual(b'id="babyz-soon"' in games, not stock)
                     self.assertEqual(games.count(b'data-game="babyz"'), 1)
                     self.assertEqual(games.count(b'data-i18n="chooser.play"'), 2 + int(stock))
-                    self.assertEqual(games.count(b'data-i18n="chooser.download"'), 2 + int(stock))
+                    self.assertEqual(games.count(b'data-i18n="chooser.download"'), 3 + int(stock))
                     for platform, suffix in ((b'windows', b'windows-x64.exe'),
                                              (b'macos', b'macos-universal.dmg'),
                                              (b'linux', b'linux-x64.deb')):
+                        self.assertIn(
+                            b'https://github.com/PetzReframed/Reframed/releases/latest/download/Image-Maker-Reframed-' + suffix,
+                            games,
+                        )
+                        self.assertIn(
+                            b'id="image-' + platform + b'" aria-labelledby="image-download image-name image-' + platform + b'"',
+                            games,
+                        )
                         self.assertEqual(
                             b'https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-' + suffix in games,
                             stock,

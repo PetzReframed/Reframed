@@ -11,7 +11,8 @@ h1, h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 9px; font: bo
 h1::after, h2::after { content: ""; flex: 1; border-top: 1px solid #aca899; border-bottom: 1px solid white; }
 
 ul { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
-li, .tool { min-width: 0; background: white; border: 1px solid #7f9db9; box-shadow: 0 1px white; }
+li, .tool, .tool-card { min-width: 0; background: white; border: 1px solid #7f9db9; box-shadow: 0 1px white; }
+.tool-card > .tool { border: 0; box-shadow: none; }
 a { color: #003c91; }
 a[data-game], .tool { display: block; text-decoration: none; }
 a:focus-visible { outline: 3px solid #0758dc; outline-offset: 1px; }
@@ -37,7 +38,8 @@ a:active .play { filter: brightness(.9); box-shadow: inset 1px 1px 3px #0006; }
 .platforms a:hover { color: #004eea; }
 .tools { margin-top: 18px; }
 .tool { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 12px 16px; }
-.tool + .tool { margin-top: 10px; }
+.tool + .tool, .tool + .tool-card, .tool-card + .tool, .tool-card + .tool-card { margin-top: 10px; }
+.tool-card .downloads { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; padding: 0 10px 0 16px; }
 .tool-description { display: block; margin-top: 3px; color: #111; }
 .tool .play { min-width: 106px; }
 .tool:is(:hover,:focus-visible) .play { box-shadow: inset 0 0 0 2px #ffc75f; }
@@ -54,7 +56,7 @@ a:active .play { filter: brightness(.9); box-shadow: inset 1px 1px 3px #0006; }
   .tile img { width: 72px; height: 72px; }
   .card-heading, .downloads { flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
   .card-heading { flex-direction: row; padding: 0 10px 10px; }
-  .downloads { display: flex; padding: 0 2px 0 10px; }
+  .downloads, .tool-card .downloads { display: flex; justify-content: space-between; padding: 0 2px 0 10px; }
   .play, .soon-label { font-size: 13px; min-width: 135px; padding-inline: 7px; }
   .platforms a { padding-inline: 8px; }
   .tool { grid-template-columns: auto 1fr; gap: 8px 12px; padding: 12px; }

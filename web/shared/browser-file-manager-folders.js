@@ -1,6 +1,6 @@
 // Folders organize the list only. The game's flat file keys, saves and backup
 // members never move. Each game's settings backup includes its own tree.
-const keys={petz:'petz-port.file-manager-folders',oddballz:'oddballz.file-manager-folders',babyz:'babyz:file-manager-folders'};
+const keys={petz:'petz-port.file-manager-folders',oddballz:'oddballz.file-manager-folders',babyz:'babyz:file-manager-folders','image-maker':'image-maker.file-manager-folders'};
 const maxLength=512*1024;
 function fail(code){throw Object.assign(new Error('File Manager folders: '+code),{code});}
 function label(value){

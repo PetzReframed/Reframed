@@ -30,7 +30,8 @@ NON_BROWSER_TOOLS = frozenset({
     'tools/petz/export_restored_room_art.py', 'tools/petz/export_restored_room_sounds.mjs',
     'tools/petz/export_sprite_inventory.py', 'tools/petz/export_workbooks.py',
     'tools/petz/fetch_voice_engine.py', 'tools/petz/generate_voice_fixtures.mjs',
-    'tools/petz/item-evidence.mjs', 'tools/petz/make_site_icons.py',
+    'tools/petz/image_maker_desktop_payload.py', 'tools/petz/item-evidence.mjs',
+    'tools/petz/make_image_maker_desktop_icons.py', 'tools/petz/make_site_icons.py',
     'tools/petz/pack_widescreen_art.py', 'tools/petz/preview_backyard_ant_model.mjs',
     'tools/petz/room_floor_seams.py', 'tools/petz/summarize_room_performance.py',
     'tools/petz/validate_mod_package.mjs', 'tools/petz/world_services.py',
@@ -170,6 +171,8 @@ def browser_scope(paths, *, root=ROOT):
             selected['fixtures_oddballz'] = selected['oddballz'] = True
             if path in SHARED_CHOOSER_WEB_FILES or path.startswith('web/oddballz/icons/'):
                 selected['fixtures_shared'] = True
+        elif path == 'web/shared/browser-image-maker-desktop.js':
+            selected['fixtures_petz'] = selected['petz'] = True
         elif path.startswith(('web/babyz/', 'tools/babyz/')) or path in (
             'server/shared/babyz_house.py', 'web/shared/browser-babyz-desktop.js',
         ):

@@ -72,7 +72,9 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "angle-units", "yaw", "pitch", "roll", "tilt", "head-yaw", "head-pitch", "head-roll", "reset-angles",
     "expression", "gaze-mode", "gaze-x", "gaze-y",
     "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink", "apply-camera-all-steps",
-    "pose-preset-bar", "export-pose-json", "import-pose-json", "pose-json-status",
+    "saved-setups", "saved-setups-count", "pose-preset-bar", "setup-archive-format", "open-setups-manager",
+    "save-setup-name", "save-setup-btn", "saved-setups-list", "saved-setup-actions", "apply-saved-setup", "delete-saved-setup",
+    "export-pose-json", "import-pose-label", "import-pose-json", "pose-json-status",
     "placement", "step-placement-controls", "step-custom-placement", "step-glide-row", "step-glide-placement",
     "pet-scale-label", "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
@@ -95,6 +97,7 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   const cameraStart = html.indexOf('<fieldset id="camera"');
   const cameraEnd = html.indexOf("</fieldset>", cameraStart);
   const placementIndex = html.indexOf('<div id="placement"');
+  const savedSetupsStart = html.indexOf('<fieldset id="saved-setups"');
   const appearanceStart = html.indexOf('<fieldset id="appearance"');
   assert.ok(
     catalogStart >= 0 &&
@@ -103,13 +106,18 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
       clothesStart > bodyPaintStart &&
       hexStart > clothesStart &&
       animationStart > hexStart &&
-      cameraStart > animationStart,
-    "Expected left sidebar workflow order: catalog -> body-look -> body-paint -> clothes -> hex -> animation -> camera",
+      cameraStart > animationStart &&
+      savedSetupsStart > cameraEnd &&
+      appearanceStart > savedSetupsStart,
+    "Expected left sidebar workflow order: catalog -> body-look -> body-paint -> clothes -> hex -> animation -> camera -> saved-setups -> appearance",
   );
   assert.ok(
     cameraStart >= 0 && placementIndex > cameraStart && placementIndex < cameraEnd && cameraEnd < appearanceStart,
     "Expected #placement box controls inside Camera & pose fieldset",
   );
+  assert.match(html, /<select id="setup-archive-format">\s*<option value="zip" selected>ZIP backup \(\.zip\)<\/option>\s*<option value="json">Pose JSON \(\.json\)<\/option>\s*<\/select>/);
+  const setupImportInput = elements.find(e => e.tag === "input" && e.attributes.id === "import-pose-json");
+  assert.equal(setupImportInput?.attributes.accept, ".zip,.json,application/zip,application/json");
   for (const angleId of ["yaw", "pitch", "roll"]) {
     const slider = elements.find(e => e.tag === "input" && e.attributes.id === angleId);
     assert.equal(slider?.attributes.min, "-180", `#${angleId} min`);

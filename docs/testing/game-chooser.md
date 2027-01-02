@@ -52,7 +52,8 @@ All three run in the asset-free source job of [game-build.yml](../../.github/wor
   the Petz Reframed, Oddballz Reframed and active Babyz Reframed tiles with their
   browser play and desktop download links, the static fallback Babyz card
   (`aria-disabled="true"`, Coming soon label, no link or download), the **Tools**
-  links to Petz Player and Image Maker, three-column desktop and stacked mobile layout,
+  links to Petz Player and Image Maker (including Image Maker's Windows, macOS and
+  Linux desktop download links), three-column desktop and stacked mobile layout,
   named navigation list, focus ring, no external requests or inline styles/scripts,
   catalog-backed labels, link-preview metadata, the performance notice shown only
   for desktop Firefox and Safari (excluding Chromium-based browsers, iOS/iPadOS

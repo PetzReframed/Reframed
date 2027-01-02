@@ -11,6 +11,7 @@ tests/petz/petz-image-oddballz.test.mjs
 tests/petz/petz-image-page.test.mjs
 tests/petz/petz-image-petz-catalog.test.mjs
 tests/petz/petz-image-render.test.mjs
+tests/petz/petz-image-setups.test.mjs
 tests/petz/browser-frame-motion-layer-retention.test.mjs
 tests/petz/browser-frame-producer-pose-worker.test.mjs
 tests/shared/browser-name-tags.test.mjs

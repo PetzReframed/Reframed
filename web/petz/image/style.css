@@ -17,6 +17,7 @@ button, .button, #filename { position: relative; display: inline-flex; align-ite
 button:hover:enabled, .button:hover, #drop:not(.full):hover #filename { box-shadow: inset 0 0 0 2px #ffc75f; }
 button:active:enabled, .button:active { background: #d8d6c9; box-shadow: inset 1px 1px 2px #777; }
 button:disabled, fieldset:disabled .button, .pose-preset-bar.disabled .button, .button:has(input:disabled) { border-color: #aca899; background: #f3f2ed; color: #747263; cursor: default; pointer-events: none; }
+.nd-window button { min-width: 0; min-height: 0; }
 #drop { position: relative; display: grid; gap: 9px; justify-items: center; text-align: center; background: #fff; padding: 1.2rem .85rem; border: 1px solid #7f9db9; outline: 1px dashed #a4bad3; outline-offset: -6px; }
 #drop.compact { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; padding: .6rem .75rem; outline-offset: -4px; }
 #drop.full { opacity: .68; cursor: default; }
@@ -140,9 +141,24 @@ label.chain-inline-field { display: grid !important; gap: 3px; font-size: 12px; 
 #body-proportions .body-grid, #fine-eyelids .body-grid { margin-top: 7px; }
 .angle-units-row { margin-top: 7px; }
 .angle-group-title { margin-top: 7px; font-size: 11px; font-weight: bold; color: #003c91; text-transform: uppercase; letter-spacing: .02em; }
-.pose-preset-bar { display: grid; gap: 5px; font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 6px 8px; }
-.pose-json-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
-.pose-json-actions button, .pose-json-actions .button { width: 100%; min-width: 0; min-height: 28px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+#saved-setups legend span { font-size: 12px; font-weight: normal; margin-left: 6px; color: #39382f; }
+.pose-preset-bar { display: grid; gap: 6px; font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 7px 8px; }
+.saved-setups-toolbar { display: grid; gap: 6px; }
+#open-setups-manager { width: 100%; min-width: 0; min-height: 28px; padding: 4px 8px; font-size: 12px; }
+.save-setup-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.save-setup-row button { min-width: 0; min-height: 28px; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.saved-setups-list { display: grid; gap: 2px; max-height: 168px; overflow-y: auto; padding: 3px; background: #fff; border: 1px solid #7f9db9; border-radius: 3px; }
+.saved-setup-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; min-width: 0; min-height: 26px; padding: 3px 6px; border: 1px solid transparent; border-radius: 2px; box-shadow: none; background: transparent; font-size: 12px; text-align: left; color: #111; }
+.saved-setup-item:hover:enabled { box-shadow: none; background: #edf5ff; border-color: #b7d2f8; }
+.saved-setup-item.selected { background: #dcebff; border-color: #4f96ff; color: #00358f; font-weight: bold; }
+.saved-setup-main { display: grid; min-width: 0; flex: 1 1 auto; }
+.saved-setup-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-setup-folder { font-size: 10px; font-weight: normal; color: #5b594b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-setup-item.selected .saved-setup-folder { color: #1f4f9c; }
+.saved-setup-tag { font-size: 11px; font-weight: normal; color: #5b594b; flex-shrink: 0; max-width: 125px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-setup-empty { padding: 8px 6px; color: #5b594b; text-align: center; font-size: 12px; }
+.saved-setup-actions, .pose-json-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+.saved-setup-actions button, .pose-json-actions button, .pose-json-actions .button { width: 100%; min-width: 0; min-height: 28px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
 #pose-json-status { font-size: 12px; color: #39382f; overflow-wrap: anywhere; }
 #reset-angles { margin-top: 8px; min-height: 28px; padding: 4px 10px; font-size: 12px; }
 #reset-body { justify-self: start; }
