@@ -27,6 +27,7 @@ from tools.babyz.chest import CHEST_FOLDER, CHESTS
 from tools.babyz.closet import CLOSETS, TOY_KINDS, closet_toys
 from tools.babyz.nursery_browser import SEED_GROUPS, SEEDS, filmstrip_group, movable_toy_view, saved_toy_placements
 from tools.babyz.nursery_preview import centering_offset, named_frame
+from tools.babyz.petz_shared_toys import PETZ_TOYS_DIR
 from tools.babyz.room_browser import (CAN_INSTRUCTIONS, NO_GROUND_INSTRUCTIONS, SEED_BOX_INSTRUCTIONS, SEED_GROUND,
                                       SEED_INSTRUCTIONS, write_room_page)
 from tools.babyz.room_inventory import catalogue, sound_paths
@@ -600,6 +601,8 @@ class RebuiltGardenTests(unittest.TestCase):
         tulip = PeFile(game / "Resource/Toyz/Tulip Seeds.toy")
         rests = {"Watering Can": rest_rect(can, "WCAN_X1"), "Tulip Seeds": rest_rect(tulip, "SBOX_T1")}
         seed_frames = [group for group in SEED_GROUPS for _ in range(TULIP_GROUPS[group])]
+        if (PETZ_TOYS_DIR / "Tulip Seeds/sprites/SEED_T1.spr").is_file():
+            seed_frames += ["PlantedAE", "PlantedAF"]
         for smaller in (False, True):
             with self.subTest(smaller=smaller), TemporaryDirectory() as temp:
                 page = Path(temp) / "back-yard.html"

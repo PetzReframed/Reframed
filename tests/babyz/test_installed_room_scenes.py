@@ -34,6 +34,7 @@ from tools.babyz.kitchen_preview import first_fill_magnets, first_fill_points as
 from tools.babyz.nursery_browser import (filmstrip_group, larger_layout_toys, movable_toy_view, room_toys,
                                          saved_center, saved_toy_placements)
 from tools.babyz.nursery_preview import RESTING_3D_TOYS, first_fill_points as nursery_fill, named_frame, resting_3d_toy
+from tools.babyz.petz_shared_toys import PETZ_TOYS_DIR
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.room_browser import BUTTERFLY_INSTRUCTIONS, write_room_page
 from tools.babyz.room_inventory import saved_keys, sound_paths
@@ -494,10 +495,13 @@ ATTIC_WINDOW_CODE = (
 ATTIC_WINDOW_RECORD = (0x10001737, 377, "59e6a2bc62c78307eabf8da029d60fa971bb0819cb639c118ce175169daa3914")
 # Each kind's filmstrip: the first frame and the count of each group, and the rectangles of its first RestingA, FlyA
 # and FlyB frames.
+_PETZ_BUTTERFLIES = (PETZ_TOYS_DIR / "Flowers/sprites/BFLY_O1.spr").is_file()
 BUTTERFLY_FILM_GROUPS = {"RestingA": (0, 20), "RestingB": (20, 20), "FlyA": (40, 20), "FlyB": (60, 20)}
 BUTTERFLY_FILM_RECTS = {
-    "BFLY_O1": {"RestingA": (121, 64, 139, 97), "FlyA": (110, 71, 149, 99), "FlyB": (102, 80, 159, 94)},
-    "BFLY_Y1": {"RestingA": (120, 60, 140, 97), "FlyA": (108, 68, 152, 100), "FlyB": (99, 78, 164, 95)},
+    "BFLY_O1": {"RestingA": (121, 64, 139, 97), "FlyA": (110, 71, 149, 98 if _PETZ_BUTTERFLIES else 99),
+                "FlyB": (102, 80, 159, 94)},
+    "BFLY_Y1": {"RestingA": (120, 60, 140, 97), "FlyA": (108, 68, 152, 99 if _PETZ_BUTTERFLIES else 100),
+                "FlyB": (99, 78, 164, 95)},
 }
 # Area_BackYard's update and setup, by virtual address at the Back Yard module's image base 0x10000000, as capstone
 # decodes them (babyz/rooms.md#the-outdoor-recordings).

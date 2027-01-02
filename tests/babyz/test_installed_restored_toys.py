@@ -9,6 +9,7 @@ from pathlib import Path
 import unittest
 
 from server.petz.assets import PeFile
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap
 from tools.babyz.chest import CHEST_TOYS, chest_pictures
 from tools.babyz.closet import CLOSETS, closet_entries, closet_toys, room_closets
@@ -31,6 +32,7 @@ from tools.babyz.restored_toys import (
     THUMBNAIL_BOUNDS,
     TRANSPARENT,
     available_restored,
+    remap_petz_frames,
     surprise_away_frames,
     surprise_frames,
     thumbnail_frame,
@@ -79,7 +81,15 @@ class RebuiltRestoredToysTests(unittest.TestCase):
         surprise = PeFile(self.game / "Resource/Toyz/Surprise.toy")
         lid_frames = surprise_frames(surprise, "PRES_W2", self.colors)
         self.assertGreater(len(lid_frames), 0)
-        self.assertTrue(any(pixel != TRANSPARENT for pixel in lid_frames[0]["pixels"]))
+        if "rgba" in lid_frames[0]:
+            self.assertTrue(any(lid_frames[0]["rgba"][3::4]))
+        else:
+            self.assertTrue(any(pixel != TRANSPARENT for pixel in lid_frames[0]["pixels"]))
+        remapped = remap_petz_frames(
+            decode_legacy_filmstrip(surprise.get("FLH", "PRES_W2"), surprise.get("FLM", "PRES_W2"))["frames"],
+            self.colors,
+        )
+        self.assertTrue(any(pixel != TRANSPARENT for pixel in remapped[0]["pixels"]))
         closed_frames, closed_idx = surprise_away_frames(self.game, self.colors, "Surprise")
         lid_away, lid_idx = surprise_away_frames(self.game, self.colors, "Surprise Lid")
         self.assertEqual(closed_frames[closed_idx]["name"], "AwayA")

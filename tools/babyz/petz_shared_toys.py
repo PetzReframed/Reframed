@@ -217,6 +217,44 @@ def decode_petz_spr_bytes(
     return frames
 
 
+# Preserve exact resting bounds where Babyz .lkv room saves center restored copies on the stock resting box.
+_PAD_GROUP_RECTS: dict[tuple[str, str], tuple[int, int, int, int]] = {
+    ("PILL_W1", "RestingA"): (65, 167, 184, 205),
+}
+
+
+def _pad_frame_to_rect(frame: dict, rect: tuple[int, int, int, int]) -> dict:
+    left, top, right, bottom = rect
+    if (frame["left"], frame["top"], frame["right"], frame["bottom"]) == rect:
+        return frame
+    nw, nh = right - left, bottom - top
+    out = bytearray(nw * nh * 4)
+    fw, fh, rgba = frame["width"], frame["height"], frame["rgba"]
+    dx, dy = frame["left"] - left, frame["top"] - top
+    for row in range(fh):
+        ty = dy + row
+        if 0 <= ty < nh:
+            sx = max(0, -dx)
+            ex = min(fw, nw - dx)
+            if sx < ex:
+                src = (row * fw + sx) * 4
+                dst = (ty * nw + dx + sx) * 4
+                span = (ex - sx) * 4
+                out[dst:dst + span] = rgba[src:src + span]
+    rgba_bytes = bytes(out)
+    return {
+        **frame,
+        "left": left,
+        "top": top,
+        "right": right,
+        "bottom": bottom,
+        "width": nw,
+        "height": nh,
+        "rgba": rgba_bytes,
+        "png": png(nw, nh, rgba_bytes),
+    }
+
+
 @lru_cache(maxsize=64)
 def _cached_petz_frames(strip_key: str) -> tuple[dict, ...] | None:
     spec = _SHARED_SPRITES.get(strip_key)
@@ -233,6 +271,13 @@ def _cached_petz_frames(strip_key: str) -> tuple[dict, ...] | None:
         max_size=max_size,
         pick_last_only=pick_last,
     )
+    current_group = ""
+    for idx, frame in enumerate(frames):
+        if frame["name"]:
+            current_group = frame["name"]
+        pad_rect = _PAD_GROUP_RECTS.get((strip_key, current_group))
+        if pad_rect is not None:
+            frames[idx] = _pad_frame_to_rect(frame, pad_rect)
     if right_rel is not None:
         right_path = PETZ_TOYS_DIR / right_rel
         if right_path.is_file():

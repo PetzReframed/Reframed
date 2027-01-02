@@ -928,13 +928,15 @@ class RebuiltKitchenTests(KitchenInputs):
                           len(toy_sounds["cookieJar"]["clips"])), (list(range(8)), [8, 9, 10, 11], 12))
         self.assertIn("Press the top of the jar to open or shut its lid", html)
         # The Sponge can scrub a stain and play any of its six wipes (babyz/toys.md#the-sponge).
+        from tools.babyz.petz_shared_toys import PETZ_TOYS_DIR
         sponge = re.search(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-sponge" '
                            r'data-toy-kind="sponge" [^>]*data-room="Kitchen" data-toy-size="100" [^>]*>(.*?)</g></svg>',
                            html)[1]
         frames = re.findall(r'data-toy-frame="(\w+)"', sponge)
+        petz_sponge = (PETZ_TOYS_DIR / "Sponge/sprites/SPON_S1.spr").is_file()
         self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")],
-                         [1, 8, 21, 15])
-        self.assertEqual(len(frames), 45)
+                         [1, 1, 6, 6] if petz_sponge else [1, 8, 21, 15])
+        self.assertEqual(len(frames), 14 if petz_sponge else 45)
         sounds = json.loads(re.search(r'id="kitchen-toy-audio">(.*?)</script>', html)[1])
         self.assertEqual((sounds["sponge"]["own"], sounds["sponge"]["wipe"], len(sounds["sponge"]["clips"]),
                           sounds["plastic"]["contact"]), ([0, 1, 2, 3, 4], [5, 6, 7, 8, 9, 10], 11, [0, 1, 2]))
