@@ -122,7 +122,7 @@ test('Mustang.horse.zip passes inspectCustomBreedFile as ID 1033 in Horsez/', { 
   assert.equal(info.container, 'Horsez/Mustang.horse');
   assert.equal(info.parent, 'Tabby.cat');
   assert.equal(info.breedName, 'Mustang');
-  assert.equal(info.palette, 'MBaySun');
+  assert.equal(info.palette, null);
   assert.equal(info.reframed, 'zip');
   assert.equal(info.replaces, null);
 });
@@ -152,9 +152,9 @@ test('Mustang.horse assembles across adult/foal and clips 0, 2, 4, 10, 15 with p
       loose: true,
     });
     assert.ok(assembled.horseHair);
-    assert.equal(assembled.horseHair.tail.length, 7);
-    assert.equal(assembled.horseHair.mane.length, 18);
-    assert.equal(assembled.horseHair.forelock.length, 7);
+    assert.equal(assembled.horseHair.tail.length, 5);
+    assert.equal(assembled.horseHair.mane.length, 10);
+    assert.equal(assembled.horseHair.forelock.length, 5);
 
     const groups = new Map([[animation, group]]);
     const resources = createNativeLiveRawResources({
@@ -183,13 +183,12 @@ test('Mustang.horse assembles across adult/foal and clips 0, 2, 4, 10, 15 with p
         allowInactiveProjections: true,
       });
       const frame = prepared.frames[0];
-      assert.equal(frame.length, 344);
+      assert.equal(frame.length, 166);
       for (const [x, y, z] of frame) {
         assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z));
       }
       if (animation === 0 && age === 100) {
-        const forelockXs = [];
-        for (let b = 323; b <= 343; b++) forelockXs.push(frame[b][0]);
+        const forelockXs = assembled.horseHair.forelock.flatMap(chain => chain.balls.map(b => frame[b][0]));
         assert.ok(Math.max(...forelockXs) - Math.min(...forelockXs) > 15, 'forelock fan width preserved');
       }
     }
@@ -255,8 +254,11 @@ test('horse coat codes round-trip deterministically and preserve white blaze on 
   const baseLnz = Buffer.from(entries.get('lnz/TB.lnz')).toString('latin1');
   const buckskin = applyHorseCoatToLnz(baseLnz, { coat: HORSE_COAT_PRESETS.find(c => c.id === 'buckskin'), marking: 'star_and_socks' });
   assert.doesNotMatch(buckskin, /\[Palette\]/);
+  assert.match(buckskin, /\[Paint Ballz\]\n24 44 /);
   const chestnut = applyHorseCoatToLnz(baseLnz, { coat: HORSE_COAT_PRESETS.find(c => c.id === 'chestnut'), marking: 'none' });
-  assert.match(chestnut, /64\s+244/);
-  const sun = applyHorseCoatToLnz(baseLnz, { coat: HORSE_COAT_PRESETS.find(c => c.id === 'sun'), marking: 'none' });
-  assert.match(sun, /\[Palette\]\nMBaySun/);
+  assert.match(chestnut, /63\s+244/);
+  assert.doesNotMatch(chestnut, /\[Paint Ballz\]\n24 44 /);
+  const blaze = applyHorseCoatToLnz(baseLnz, { coat: HORSE_COAT_PRESETS.find(c => c.id === 'sun'), marking: 'blaze' });
+  assert.doesNotMatch(blaze, /\[Palette\]/);
+  assert.match(blaze, /\[Paint Ballz\]\n24 44 .*\n40 42 /);
 });

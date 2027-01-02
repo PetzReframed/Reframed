@@ -87,7 +87,7 @@ export async function trialConfiguration(pet,toy,templates,support=[],items=[],h
    templateId:resolveItem(templateId),palette:addPalette(palette),addballz:addPalette(addballz)
   }));
  }
- return {desktopBuild:true,desktopAssetEditor:true,assetOverrides,assetTrial};
+ return {desktopBuild:true,desktopAssetEditor:true,horses:true,assetOverrides,assetTrial};
 }
 
 // Locate the subjects in the same frame we will crop. A moving toy may have

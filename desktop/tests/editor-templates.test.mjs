@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createEditorTemplates} from '../src/editor-templates.js';
+import {breedPortrait} from '../src/editor-assets.js';
 import {rebuildNativeApplicationJxl,writeNativeApplicationJxl} from '../../web/shared/browser-packet-form.js';
 
 const hash=data=>createHash('sha256').update(data).digest('hex');
@@ -117,4 +118,18 @@ test('horse templates load lazily from shipped Horsez breeds and stay silent on 
  assert.deepEqual(horseRequests,['/api/petz/horsez/breeds.json']);
  await assert.rejects(template('horse','Horsez/Missing.horse'),/Unknown installed template/);
  assert.equal(manifest.format,'petz-native-application-v2');
+});
+
+test('breedPortrait falls back to the single non-texture BMP for renamed horse modules',()=>{
+ const lnz=new TextEncoder().encode('[Texture List]\n\\art\\textures\\MBaySleek.bmp 1 256 256\n\\art\\textures\\MBayMane.bmp 1 256 256\n');
+ const rows=[
+  {type:'LNZ',name:'TB',offset:0,size:lnz.length},
+  {type:'BMP',name:'TABBY',offset:lnz.length,size:1},
+  {type:'BMP',name:'MBAYSLEEK',offset:lnz.length,size:1},
+  {type:'BMP',name:'MBAYMANE',offset:lnz.length,size:1},
+ ];
+ const strings=new Map([[1000,'Mustang'],[1001,'Mustang']]);
+ assert.equal(breedPortrait(rows,strings,lnz).name,'TABBY');
+ const exactStrings=new Map([[1000,'Tabby'],[1001,'Mustang']]);
+ assert.equal(breedPortrait(rows,exactStrings,lnz).name,'TABBY');
 });

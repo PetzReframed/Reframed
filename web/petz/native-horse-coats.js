@@ -1,36 +1,9 @@
 // Deterministic Mustang coat variants and foal coat genetics (port addition).
+// Uses stock Petz 256-color palette ramps so horses match classic Petz lighting, outlines, and textures.
 // Zero shared-RNG draws: uses an independent NativeRandom seeded from the pet's own seed.
 import { NativeRandom } from './goal-selection.js';
 
 export const HORSE_COAT_PRESETS = Object.freeze([
-  Object.freeze({
-    id: 'sun',
-    label: 'Sun Bay',
-    palette: 'MBaySun',
-    bodyColor: 53,
-    bodyOutline: 244,
-    maneColor: 36,
-    hoofColor: 38,
-    muzzleColor: 35,
-    eyelidColor: 53,
-    textureBody: 0,
-    textureMane: 1,
-    markingsAllowed: true,
-  }),
-  Object.freeze({
-    id: 'oak',
-    label: 'Oak Bay',
-    palette: 'MBayOak',
-    bodyColor: 53,
-    bodyOutline: 244,
-    maneColor: 36,
-    hoofColor: 38,
-    muzzleColor: 35,
-    eyelidColor: 53,
-    textureBody: 0,
-    textureMane: 1,
-    markingsAllowed: true,
-  }),
   Object.freeze({
     id: 'classic',
     label: 'Classic Bay',
@@ -38,9 +11,37 @@ export const HORSE_COAT_PRESETS = Object.freeze([
     bodyColor: 53,
     bodyOutline: 244,
     maneColor: 36,
-    hoofColor: 38,
-    muzzleColor: 35,
+    hoofColor: 27,
+    muzzleColor: 34,
     eyelidColor: 53,
+    textureBody: 0,
+    textureMane: 1,
+    markingsAllowed: true,
+  }),
+  Object.freeze({
+    id: 'sun',
+    label: 'Sorrel',
+    palette: null,
+    bodyColor: 83,
+    bodyOutline: 244,
+    maneColor: 64,
+    hoofColor: 45,
+    muzzleColor: 85,
+    eyelidColor: 83,
+    textureBody: 0,
+    textureMane: 1,
+    markingsAllowed: true,
+  }),
+  Object.freeze({
+    id: 'oak',
+    label: 'Seal Bay',
+    palette: null,
+    bodyColor: 95,
+    bodyOutline: 244,
+    maneColor: 36,
+    hoofColor: 27,
+    muzzleColor: 34,
+    eyelidColor: 95,
     textureBody: 0,
     textureMane: 1,
     markingsAllowed: true,
@@ -49,12 +50,12 @@ export const HORSE_COAT_PRESETS = Object.freeze([
     id: 'chestnut',
     label: 'Chestnut',
     palette: null,
-    bodyColor: 64,
+    bodyColor: 63,
     bodyOutline: 244,
-    maneColor: 63,
-    hoofColor: 44,
+    maneColor: 66,
+    hoofColor: 46,
     muzzleColor: 65,
-    eyelidColor: 64,
+    eyelidColor: 63,
     textureBody: 0,
     textureMane: 1,
     markingsAllowed: true,
@@ -66,8 +67,8 @@ export const HORSE_COAT_PRESETS = Object.freeze([
     bodyColor: 44,
     bodyOutline: 244,
     maneColor: 36,
-    hoofColor: 38,
-    muzzleColor: 35,
+    hoofColor: 27,
+    muzzleColor: 34,
     eyelidColor: 44,
     textureBody: 0,
     textureMane: 1,
@@ -77,12 +78,12 @@ export const HORSE_COAT_PRESETS = Object.freeze([
     id: 'grullo',
     label: 'Grullo',
     palette: null,
-    bodyColor: 25,
+    bodyColor: 24,
     bodyOutline: 244,
     maneColor: 36,
-    hoofColor: 38,
-    muzzleColor: 27,
-    eyelidColor: 25,
+    hoofColor: 27,
+    muzzleColor: 34,
+    eyelidColor: 24,
     textureBody: 0,
     textureMane: 1,
     markingsAllowed: true,
@@ -91,12 +92,12 @@ export const HORSE_COAT_PRESETS = Object.freeze([
     id: 'black',
     label: 'Black',
     palette: null,
-    bodyColor: 36,
+    bodyColor: 35,
     bodyOutline: 244,
-    maneColor: 38,
-    hoofColor: 39,
+    maneColor: 37,
+    hoofColor: 27,
     muzzleColor: 34,
-    eyelidColor: 36,
+    eyelidColor: 35,
     textureBody: 0,
     textureMane: 1,
     markingsAllowed: true,
@@ -113,7 +114,7 @@ export const HORSE_MARKINGS = Object.freeze([
 
 // Coat code encoding: bit 30 set, bits 24..27 coat preset index (0..15),
 // bits 20..23 marking index (0..15), bits 0..19 variant.
-export function horseCoatSeed({ coatId = 'sun', marking = 'none', variant = 0 } = {}) {
+export function horseCoatSeed({ coatId = 'classic', marking = 'none', variant = 0 } = {}) {
   const coatIndex = HORSE_COAT_PRESETS.findIndex(c => c.id === coatId);
   if (coatIndex < 0 || coatIndex > 15) throw new Error(`Unknown horse coat: ${coatId}`);
   const markIndex = HORSE_MARKINGS.indexOf(marking);
@@ -147,27 +148,36 @@ export function horseAdoptionChoice(seed) {
   return { coat, marking, variant, seed: horseCoatSeed({ coatId: coat.id, marking, variant }) };
 }
 
-// Re-color Mustang LNZ text for the chosen coat preset and optional facial/leg markings.
+function shiftRampShade(idx, targetBase) {
+  const shade = ((idx % 10) - 3);
+  const band = targetBase - (targetBase % 10);
+  const clamped = Math.max(0, Math.min(9, (targetBase % 10) + shade));
+  return band + clamped;
+}
+
+// Recolor Mustang LNZ text for the chosen stock-palette coat preset and facial/leg markings.
 export function applyHorseCoatToLnz(lnzText, choice) {
   const spec = typeof choice === 'string'
     ? HORSE_COAT_PRESETS.find(c => c.id === choice)
     : choice?.coat ?? null;
   if (!spec) return lnzText;
   const marking = typeof choice === 'object' && choice?.marking ? choice.marking : 'none';
+  const showStar = marking === 'star' || marking === 'blaze' || marking === 'star_and_socks';
+  const showBlaze = marking === 'blaze';
+  const showSocks = marking === 'socks' || marking === 'star_and_socks';
 
   const lines = lnzText.replace(/\r\n/g, '\n').split('\n');
   const out = [];
   let section = '';
   let ballIndex = 0;
+  let addedIndex = 0;
   let hasPalette = false;
   const addedIndexBase = 67;
-  let addedIndex = 0;
 
-  const isAuthoredBay = spec.id === 'sun' || spec.id === 'oak' || spec.id === 'classic';
-  const shiftShade = (idx, targetBase) => {
-    const shade = (idx - 50) % 10;
-    return targetBase - (targetBase % 10) + shade;
-  };
+  const isBayBase = spec.id === 'classic';
+  const isPointBase = new Set([0, 1, 34, 35, 63, 64]);
+  const isSockBase = new Set([34, 35]);
+  const isHoofBase = new Set([22, 23, 41, 42]);
 
   for (const raw of lines) {
     const trimmed = raw.trim();
@@ -183,15 +193,21 @@ export function applyHorseCoatToLnz(lnzText, choice) {
       continue;
     }
     if (section === 'palette') {
-      if (spec.palette && trimmed) {
-        out.push(spec.palette);
-      }
+      if (spec.palette && trimmed) out.push(spec.palette);
       continue;
     }
-    if (!isAuthoredBay && section === '256 eyelid color' && /^\s*\d+/.test(raw)) {
+    if (section === '256 eyelid color' && /^\s*\d+/.test(raw)) {
       const toks = raw.trim().split(/\s+/);
       toks[0] = String(spec.eyelidColor);
       out.push(toks.join(' '));
+      continue;
+    }
+    if (section === 'paint ballz' && /^\s*\d+/.test(raw)) {
+      const toks = raw.trim().split(/\s+/);
+      const baseBall = Number(toks[0]);
+      if (baseBall === 24 && !showStar) continue;
+      if (baseBall === 40 && !showBlaze) continue;
+      out.push(raw);
       continue;
     }
     if (section === 'ballz info' && /^\s*-?\d+/.test(raw)) {
@@ -199,15 +215,18 @@ export function applyHorseCoatToLnz(lnzText, choice) {
       const b = ballIndex++;
       if (toks.length >= 8) {
         const col = Number(toks[0]);
-        const isSock = (marking === 'socks' || marking === 'star_and_socks') && [63, 64, 34, 35].includes(b);
-        if (isSock) {
-          toks[0] = '15';
+        if (showSocks && isSockBase.has(b)) {
+          toks[0] = '10';
           out.push(toks.join(' '));
           continue;
         }
-        if (!isAuthoredBay) {
+        if (!isBayBase) {
           if (b >= 43 && b <= 48) toks[0] = String(spec.maneColor);
-          else if (col >= 50 && col <= 59) toks[0] = String(shiftShade(col, spec.bodyColor));
+          else if (b === 9 || b === 11) toks[0] = String(spec.maneColor);
+          else if (isHoofBase.has(b)) toks[0] = String(spec.hoofColor);
+          else if (b === 7 || b === 30 || b === 31) toks[0] = String(spec.muzzleColor);
+          else if (isPointBase.has(b)) toks[0] = String(spec.maneColor);
+          else if (col >= 50 && col <= 59) toks[0] = String(shiftRampShade(col, spec.bodyColor));
         }
         out.push(toks.join(' '));
         continue;
@@ -216,10 +235,35 @@ export function applyHorseCoatToLnz(lnzText, choice) {
     if (section === 'add ball' && /^\s*-?\d+/.test(raw)) {
       const toks = raw.trim().split(/\s+/);
       const absBall = addedIndexBase + addedIndex++;
-      if (!isAuthoredBay && toks.length >= 14) {
+      if (toks.length >= 14) {
+        const parent = Number(toks[0]);
         const col = Number(toks[4]);
-        if (absBall >= 228 && absBall <= 343) toks[4] = String(spec.maneColor);
-        else if (col >= 50 && col <= 59) toks[4] = String(shiftShade(col, spec.bodyColor));
+        // Front fetlock add balls (parent 63/64) become white socks when socks are enabled.
+        if (showSocks && (parent === 63 || parent === 64)) {
+          toks[4] = '10';
+          out.push(toks.join(' '));
+          continue;
+        }
+        if (!isBayBase) {
+          if (col === 36) toks[4] = String(spec.maneColor);
+          else if (col === 30 || col === 32) toks[4] = String(spec.hoofColor);
+          else if (col === 35 && (parent === 63 || parent === 64)) toks[4] = String(spec.maneColor);
+          else if (col >= 50 && col <= 59) toks[4] = String(shiftRampShade(col, spec.bodyColor));
+        }
+        out.push(toks.join(' '));
+        continue;
+      }
+      void absBall;
+    }
+    if (!isBayBase && section === 'linez' && /^\s*\d+/.test(raw)) {
+      const toks = raw.trim().split(/\s+/);
+      if (toks.length >= 4 && Number(toks[3]) === 36) {
+        toks[3] = String(spec.maneColor);
+        out.push(toks.join(' '));
+        continue;
+      }
+      if (toks.length >= 4 && (Number(toks[3]) === 30 || Number(toks[3]) === 32)) {
+        toks[3] = String(spec.hoofColor);
         out.push(toks.join(' '));
         continue;
       }
@@ -227,34 +271,26 @@ export function applyHorseCoatToLnz(lnzText, choice) {
     out.push(raw);
   }
 
-  // Insert [Palette] right after [Breed Name] when requested and absent.
+  let result = out.join('\n');
   if (spec.palette && !hasPalette) {
-    const idx = out.findIndex(line => line.trim().toLowerCase() === '[breed name]');
-    if (idx >= 0) {
-      out.splice(idx + 2, 0, '', '[Palette]', spec.palette);
-    }
+    result = result.replace('[Texture List]', `[Palette]\n${spec.palette}\n\n[Texture List]`);
   }
+  return result;
+}
 
-  // Add subtle forehead star or blaze paintball on head ball 24 when selected.
-  const paintLines = [];
-  if (marking === 'star' || marking === 'star_and_socks') {
-    paintLines.push('24 22 0 -0.25 -0.92 15 -1 0 -1 -1 -1 0');
-  } else if (marking === 'blaze') {
-    paintLines.push('24 26 0 -0.35 -0.88 15 -1 0 -1 -1 -1 0');
-    paintLines.push('24 22 0 -0.05 -0.95 15 -1 0 -1 -1 -1 0');
-    paintLines.push('37 28 0 -0.20 -0.92 15 -1 0 -1 -1 -1 0');
-  }
-  if (paintLines.length) {
-    const paintIdx = out.findIndex(line => line.trim().toLowerCase() === '[paint ballz]');
-    if (paintIdx >= 0) {
-      out.splice(paintIdx + 1, 0, ...paintLines);
-    } else {
-      const insertBefore = out.findIndex(line => line.trim().toLowerCase() === '[horse tail]');
-      const block = ['[Paint Ballz]', ...paintLines, ''];
-      if (insertBefore >= 0) out.splice(insertBefore, 0, ...block);
-      else out.push('', ...block);
-    }
-  }
-
-  return out.join('\n');
+// Deterministic foal coat inheritance from sire and dam coat codes / breed seeds.
+export function breedHorseCoatSeed(sireSeed, damSeed, foalSeed) {
+  const rng = new NativeRandom(((foalSeed >>> 0) ^ (sireSeed >>> 0) ^ 0x464f414c) >>> 0);
+  for (let i = 0; i < 4; i++) rng.next();
+  const draw = () => rng.next() >> 2;
+  const sire = horseAdoptionChoice(sireSeed);
+  const dam = horseAdoptionChoice(damSeed);
+  const roll = draw() % 100;
+  let coat;
+  if (roll < 42) coat = sire.coat;
+  else if (roll < 84) coat = dam.coat;
+  else coat = HORSE_COAT_PRESETS[draw() % HORSE_COAT_PRESETS.length];
+  const mRoll = draw() % 100;
+  const marking = mRoll < 40 ? sire.marking : mRoll < 80 ? dam.marking : HORSE_MARKINGS[draw() % HORSE_MARKINGS.length];
+  return horseCoatSeed({ coatId: coat.id, marking, variant: draw() & 0xfffff });
 }
