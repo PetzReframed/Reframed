@@ -122,7 +122,19 @@ export function beachQuarter(vx, vy) {
   return Math.max(Math.trunc((Math.PI + Math.atan2(vy, vx)) * 2 / Math.PI), 3);
 }
 
+export function petzBeachQuarter(vx, vy) {
+  return Math.min(3, Math.max(0, Math.trunc((Math.PI + Math.atan2(vy, vx)) * 2 / Math.PI)));
+}
+
 const BEACH_GROUPS = [undefined, "UsedA", "UsedB", "UsedE", "UsedF", "UsedC", "UsedD", "UsedG", "UsedH"];
+
+// Original Petz 5 Propeller Plane motion tables (direction delta, multiplier of captured flight speed).
+const PLANE_MOTION_TABLES = {
+  BankUp: [[0, 0], [0.06283185307, 0], [0.06283185307, 0], [0.06283185307, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [-0.06283185307, 0], [-0.06283185307, 0], [-0.06283185307, 0], [0, 0]],
+  BankDown: [[0, 0], [-0.031415926535, 0], [-0.031415926535, 0], [-0.031415926535, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0.06283185307, 0], [0.06283185307, 0], [0.06283185307, 0], [0, 0]],
+  Loop: [[-0.12566370614, 1.1], [-0.12566370614, 1.2], [-0.12566370614, 1.3], [-0.12566370614, 1.4], [-0.06283185307, 1.5], [0.06283185307, 1.4], [0.12566370614, 1.3], [0.37699111842, 1.2], [0.219911485745, 1.2], [0.219911485745, 1.1], [0.219911485745, 1.05], [0.219911485745, 1.0], [0.25132741228, 0.9], [0.219911485745, 0.8], [0.219911485745, 0.7], [0.219911485745, 0.6], [0.219911485745, 0.5], [0.219911485745, 0.45], [0.219911485745, 0.4], [0.25132741228, 0.035], [0.219911485745, 0.3], [0.219911485745, 0.25], [0.25132741228, 0.2], [0.282743338815, 0.25], [0.25132741228, 0.35], [0.282743338815, 0.45], [0.25132741228, 0.55], [0.25132741228, 0.65], [0.157079632675, 0.75], [0.18849555921, 0.8], [0.157079632675, 0.85], [0.18849555921, 0.9], [0.157079632675, 0.95], [0.18849555921, 1.0], [0.18849555921, 1.05], [0.157079632675, 1.1], [0.157079632675, 1.15], [0.094247779605, 1.08], [0.094247779605, 1.0], [0, 0], [-0.06283185307, 1.0], [-0.06283185307, 1.0], [-0.06283185307, 1.0]],
+  UTurn: [[0, 1.0], [0, 0.95], [0, 0.9], [0, 0.8], [0, 0.7], [0, 0.6], [0, 0.5], [0, 0.4], [0, 0.3], [0, 0.2], [0, 0.1], [0, 0], [0, 0.1], [0, 0.2], [0, 0.3], [0, 0.4], [0, 0.5], [0, 0.6], [0, 0.7], [0, 0.8], [0, 0.9], [0, 1.0], [0, 0], [0, 0], [0, 0]],
+};
 
 // DownloadArea's constructor gives every room this table from a surface map's material to a ground, and no room module
 // changes it (VA 0x688b27-0x688bf3). PlaySurfaceContactSound asks the room for the ground under a toy's draw point
@@ -1143,6 +1155,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // The Rubber Duo Ball is a Sprite_Ball as the Rubber Star Ball is (babyz/toys.md#the-rubber-duo-ball), and so is the
   // Beach Ball, with its own update and release (babyz/toys.md#the-beach-ball).
   const beach = kind === "beach-ball";
+  const petzBeach = beach && toy.dataset?.petzBeach === "true";
   const ball = kind === "star-ball" || kind === "duo-ball" || beach;
   // The Floor Piano plays its keys under the hand, which takes it only by its top (babyz/toys.md#the-floor-piano).
   const piano = kind === "floor-piano";
@@ -1153,6 +1166,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // The ball, the Firetruck, the Floor Piano, the Drum, the Train and the Plane keep ToySprite's grab and release
   // handlers, and the Intercom has its own (babyz/toys.md#the-hand-and-a-toy).
   const trainOrPlane = kind === "train" || kind === "plane";
+  const petzPlane = kind === "plane" && toy.dataset?.petzPlane === "true";
   // The Block Bucket is a ToySprite with ToySprite's grab, release and rest and the Drum's hold anchor. It keeps a
   // block inside, which a press on the 35 rows below its top takes out (babyz/toys.md#the-block-bucket).
   const bucket = kind === "block-bucket";
@@ -1238,6 +1252,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   const seedKind = BOX_SEEDS[kind];
   const seedBox = seedKind !== undefined;
   const seed = Object.values(BOX_SEEDS).includes(kind);
+  const petzSeed = seed && toy.dataset?.petzSeed === "true";
   // The Bubble Machine is a ToySprite with ToySprite's grab, release and rest and AlpoSprite's hold anchor. Its own
   // update blows bubbles, which web/babyz/bubbles.mjs runs (babyz/toys.md#the-bubble-machine).
   const machine = kind === "bubble-machine";
@@ -1245,6 +1260,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // and use name groups that its filmstrip does not hold, so only its own update changes its frame: it pushes GrabbedA
   // whenever no frame is to come while the hand holds the bowl (babyz/toys.md#the-flowers-and-the-butterflies).
   const bowl = kind === "flowers";
+  const petzFlowers = bowl && toy.dataset?.petzFlowers === "true";
   // Both potted plants inherit ToySprite's grab, release and rest (babyz/toys.md#the-potted-plants).
   const plant = kind === "tall-green-plant" || kind === "yellow-flowers-plant";
   // Restored rattles share the Rattle's turning, shaking and sound rules.
@@ -1327,8 +1343,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   const turning = rattle || modelled;
   const initialSurpriseOpen = surpriseBox && toy.dataset.surpriseOpen === "true";
   let surpriseOpen = initialSurpriseOpen;
+  let flowerStage = 2, flowerRush = 0, flowerWait = 0, flowerButterflyWait = 0, flowerTimer = null;
+  let planeDirection = Math.PI, planeSpeed = 0, planeCapturedSpeed = 0, planePause = -1, planeFlying = false;
+  let planeQueue = [], planeMotion = null, planeMotionIndex = 0, planeRest = [0, 0];
   const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn"
-    : surpriseBox ? (initialSurpriseOpen ? "B" : "A") : "A";
+    : surpriseBox ? (initialSurpriseOpen ? "B" : "A") : petzFlowers ? "C" : "A";
   if (modelled) {
     const upright = garmentFrame(toy, 0);
     upright.removeAttribute("display");
@@ -1345,12 +1364,29 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     : book ? [pages[page - 1]]
     : bathtub ? frames("Back")
     : attached ? frames("Stuck")
-    : frames(block ? "StackNeutral" : wallToy && !floorFrame ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
+    : frames(block ? "StackNeutral" : wallToy && !floorFrame ? "HangingA" : bowl && !petzFlowers ? "GrabbedA" : dropper ? "Full"
       : toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
   let grabbed = dropper || bathtub ? [rest] : frames(thermometer ? "Off" : toySprite ? "Grabbed" + suffix : "OnGrabbed");
   let dropped = dropper ? [] : frames(toySprite ? "Dropped" + suffix : "OnDropped");
+  function syncFlowerFrames() {
+    const letter = "ABCDEF"[flowerStage];
+    [rest] = frames("Resting" + letter);
+    grabbed = frames("Grabbed" + letter);
+    dropped = frames("Dropped" + letter);
+  }
+  function planeGoingLeft() {
+    while (planeDirection > Math.PI) planeDirection -= 2 * Math.PI;
+    while (planeDirection < -Math.PI) planeDirection += 2 * Math.PI;
+    return planeDirection > Math.PI / 2 || planeDirection < -Math.PI / 2;
+  }
+  function syncPlaneFacing() {
+    const letter = planeGoingLeft() ? "A" : "R";
+    [rest] = frames("Resting" + letter);
+    grabbed = frames("Grabbed" + letter);
+    dropped = frames("Dropped" + letter);
+  }
   // The car's resting, grabbed and dropped frames are those of the heading it faces.
   function face(next) {
     heading = next;
@@ -1405,7 +1441,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // A seed's variety, 0 to 2, what it is, a seed, a live plant or a picked one, the stage of a live plant, 5 down to
   // its bloom at 0, and the updates it still waits (Sprite_Seed's fields 0x4528, 0x452c, 0x452d, 0x4534 and 0x4540,
   // babyz/toys.md#the-seed-boxes-and-their-seeds).
-  let variety = 0, phase = "seed", stage = SEED_STAGES, wait = 0, planted = null;
+  let variety = 0, phase = "seed", stage = SEED_STAGES, wait = 0, planted = null, seedRush = 0;
   // SetLive enables GetBaskable and GetCaseable (0x6a921d–0x6a9227). Only a bloom
   // can be picked. SetDead on pickup (0x6a9285) leaves both flags set.
   const pickedFlower = () => sown && phase === "dead";
@@ -1416,8 +1452,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     crib = fits && scene.dataset.cribDrop?.split(",").map(Number);
   }
   // SetUsed's table at 0x7b5890 spells the first variety's earliest rests PlantedDE and PlantedDF.
-  // GetCommentIndex returns -1 and the group is skipped (0x6a904f, 0x4ab117).
-  const plantedFrame = () => frames("Planted" + (!variety && stage >= 4 ? "D" : "ABC"[variety]) + "ABCDEF"[stage])[0];
+  // GetCommentIndex returns -1 and the group is skipped (0x6a904f, 0x4ab117); Petz 5 SPR seeds resolve AE and AF.
+  const plantedFrame = () => frames("Planted" + (!petzSeed && !variety && stage >= 4 ? "D" : "ABC"[variety]) + "ABCDEF"[stage])[0];
   // A seed shows its A groups and a picked plant its B groups (Sprite_Seed::RunClicksGrabbed and RunClicksDropped,
   // VA 0x6a8ecc, 0x6a8f12). A live plant keeps the last frame of its growth or of a touch.
   function seedLook() {
@@ -1464,6 +1500,18 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   if (wallToy && typeof saved?.physical === "boolean") settle(saved.physical);
   if (magnet) settle(typeof saved?.stuck === "boolean" ? !saved.stuck : !attached);
   if (surpriseBox && typeof saved?.surpriseOpen === "boolean") setSurpriseState(saved.surpriseOpen);
+  if (petzFlowers) {
+    flowerWait = 320 + draw(1280);
+    flowerButterflyWait = 70 + draw(70);
+    if (Number.isInteger(saved?.flowerStage) && saved.flowerStage >= 0 && saved.flowerStage <= 5) {
+      flowerStage = saved.flowerStage;
+      syncFlowerFrames();
+    }
+  }
+  if (petzPlane && typeof saved?.planeRight === "boolean") {
+    planeDirection = saved.planeRight ? 0 : Math.PI;
+    syncPlaneFacing();
+  }
   // On an original host import InitToyExtraCode(false) starts a live plant one stage
   // from bloom (VA 0x6a88c8). Browser copies keep the frame and remaining wait.
   if (seed && !sown) toy.planPlant = () => {
@@ -1516,6 +1564,14 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   if (wallToy && !validRect) settle(floorFrame);
   if (magnet && !validRect) settle(!attached);
   if (surpriseBox && !validRect) setSurpriseState(initialSurpriseOpen);
+  if (petzFlowers && !validRect) {
+    flowerStage = 2;
+    syncFlowerFrames();
+  }
+  if (petzPlane && !validRect) {
+    planeDirection = Math.PI;
+    syncPlaneFacing();
+  }
   // Sprite_Seed's constructor draws a new seed's variety and then its first wait (VA 0x6a8718).
   if (sown && !(keptSeed && validRect)) {
     [variety, phase, stage] = [draw(3), "seed", SEED_STAGES];
@@ -1740,6 +1796,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (picture) record.picture = picture;
     if (sown) Object.assign(record, {variety, phase, stage, wait});
     if (phase === "live" && planted) record.planted = true;
+    if (petzFlowers) record.flowerStage = flowerStage;
+    if (petzPlane) record.planeRight = !planeGoingLeft();
     // A block's record keeps the face it shows and the structure it stands in (web/babyz/blocks.mjs).
     if (stacker) Object.assign(record, stacker.record());
     try {
@@ -1754,6 +1812,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   clock.addEventListener?.("pagehide", () => {
     tug.end();
     if (roomsRestored(toy.ownerDocument)) return;
+    if (planeFlying) {
+      stopPlaneFlight();
+      syncPlaneFacing();
+      show(rest);
+      lastFreePosition = translation();
+      positionDirty = true;
+    }
     for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
       timers.clearTimeout(motion.id);
       pending.delete("motion");
@@ -1817,7 +1882,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       return;
     }
     if (!(pace > 0)) return;
-    const quarter = beachQuarter(vx, vy);
+    const quarter = petzBeach ? petzBeachQuarter(vx, vy) : beachQuarter(vx, vy);
     if (quarter !== beachKept) {
       if (--beachClass <= 0) [beachClass, beachKept] = [0, quarter];
     } else beachClass += Math.sign(beachSpeedClass(pace) - beachClass);
@@ -1831,7 +1896,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const pace = Math.min(200, Math.hypot(dx, dy));
     friction = pace < 20 ? 10 : 20;
     beachClass = beachSpeedClass(pace);
-    beachKept = beachQuarter(dx, dy);
+    beachKept = petzBeach ? petzBeachQuarter(dx, dy) : beachQuarter(dx, dy);
   }
   // XSprite::GetDrawPoint (VA 0x42c6e0) uses the centre of the current drawing. A release supplies the position
   // the hand just set, including the keyboard's transform. A toy used in place keeps its own translation.
@@ -2513,6 +2578,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     svg.setAttribute("display", "none");
     timers.clearTimeout(growTimer);
     growTimer = null;
+    timers.clearTimeout(flowerTimer);
+    flowerTimer = null;
+    stopPlaneFlight();
     return true;
   }
   if (box || seedBox) boxContents.set(toy, []);
@@ -3147,7 +3215,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         count();
         if (stage && !wait) {
           stage--;
-          wait = seedWait(draw);
+          const rushed = seedRush > 0;
+          if (rushed) seedRush--;
+          wait = rushed ? 0x140 + draw(0x50) : seedWait(draw);
           plantFrames();
         }
       }
@@ -3155,6 +3225,169 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     growSoon();
   }
   growSoon();
+  function flowerSoon() {
+    if (!petzFlowers || away || flowerTimer !== null) return;
+    if (flowerStage > 0 || scene.dataset?.room === "Back Yard") {
+      flowerTimer = timers.setTimeout(flowerTick, 30);
+    }
+  }
+  function flowerTick() {
+    flowerTimer = null;
+    if (away || !petzFlowers) return;
+    const visible = svg.getAttribute("display") !== "none" && !scene.closest?.("[hidden]");
+    const unheld = pointer === null && !babyHolds() && toy.dataset.chestSlot === undefined &&
+      toy.dataset.shelfSlot === undefined && !inSurpriseBox;
+    if (visible && unheld) {
+      if (flowerStage > 0) {
+        if (flowerWait > 0) flowerWait--;
+        if (!flowerWait) {
+          flowerStage--;
+          const rushed = flowerRush > 0;
+          if (rushed) flowerRush--;
+          flowerWait = rushed ? 160 + draw(80) : 1280 + draw(320);
+          syncFlowerFrames();
+          const growGroup = flowerStage === 0 ? "GrowA" : flowerStage === 1 ? "GrowB" : "Used" + "ABCDEF"[flowerStage];
+          if (!pending.has("motion") && noFrameToCome()) playFrames([...frames(growGroup), rest]);
+          lastFreePosition ??= translation();
+          positionDirty = true;
+        }
+      } else if (scene.dataset?.room === "Back Yard") {
+        // Stages 0 and 1 outdoors call visiting butterflies (Sprite_Bowl_F1::RunUpdate 10002940).
+      }
+      if (flowerStage < 2 && scene.dataset?.room === "Back Yard") {
+        if (flowerButterflyWait > 0) flowerButterflyWait--;
+        else {
+          flowerButterflyWait = 420 + draw(840);
+          scene.dispatchEvent?.(new CustomEvent("babyz-call-butterfly", {detail: {toy}}));
+        }
+      }
+    }
+    flowerSoon();
+  }
+  flowerSoon();
+  function stopPlaneFlight() {
+    if (!planeFlying) return;
+    planeFlying = false;
+    planeQueue = [];
+    planeMotion = null;
+    planePause = -1;
+    planeRest = [0, 0];
+    delete toy.dataset?.moving;
+    timers.clearTimeout(pending.get("plane")?.id);
+    pending.delete("plane");
+  }
+  function pickNextPlaneStrip() {
+    const choice = draw(8);
+    const base = choice <= 2 ? "Fly" : ["BankUp", "BankDown", "Loop", "BarrelRoll", "UTurn"][choice - 3];
+    planeMotion = PLANE_MOTION_TABLES[base] ?? null;
+    planeMotionIndex = 0;
+    if (choice === 4) toySound("plane-fly5");
+    else if (choice === 5 || choice === 6) toySound("plane-bank");
+    else if (choice === 7) toySound("plane-uturn");
+    planeCapturedSpeed = planeSpeed;
+    syncPlaneFacing();
+    planeQueue = [...frames(base + (planeGoingLeft() ? "A" : "R"))];
+  }
+  function planeTick() {
+    if (!planeFlying || away || pointer !== null || babyHolds() || supported() ||
+        svg.getAttribute("display") === "none") {
+      stopPlaneFlight();
+      return;
+    }
+    if (scene.closest?.("[hidden]")) {
+      nextTick("plane", planeTick);
+      return;
+    }
+    if (planePause > 0) {
+      planePause--;
+      nextTick("plane", planeTick);
+      return;
+    }
+    const firstReentry = planePause === 0;
+    planePause = -1;
+    if (firstReentry) {
+      toySound("plane-fly5");
+      handEvent(5);
+    }
+    const stepX = planeSpeed * Math.cos(planeDirection) + planeRest[0];
+    const stepY = planeSpeed * Math.sin(planeDirection) + planeRest[1];
+    const mx = Math.trunc(stepX), my = Math.trunc(stepY);
+    planeRest = [stepX - mx, stepY - my];
+    const [tx, ty] = translation();
+    place([tx + mx, ty + my], true);
+    if (!planeQueue.length) {
+      const [l, t, r, b] = drawRect();
+      const outside = !(l < width && t < height && r > 0 && b > 0);
+      if (!firstReentry) {
+        if (outside) {
+          const cx = Math.trunc((l + r) / 2), cy = Math.trunc((t + b) / 2);
+          const halfW = Math.trunc((r - l) / 2);
+          const q = Math.max(1, Math.trunc(height / 4));
+          const targetY = Math.max(q, Math.min(q * 3, draw(q * 2) - q + cy));
+          const left = planeGoingLeft();
+          const targetX = left ? -halfW - 2 : width + halfW + 2;
+          planeDirection = left ? 0 : Math.PI;
+          planePause = draw(12);
+          planeRest = [0, 0];
+          syncPlaneFacing();
+          const [nx, ny] = translation();
+          place([nx + targetX - cx, ny + targetY - cy], true);
+          nextTick("plane", planeTick);
+          return;
+        }
+        planeSpeed -= 4;
+      }
+      if (planeSpeed < 20 || Number.isNaN(planeSpeed)) {
+        const landingSpeed = Math.max(0, planeSpeed);
+        const landingVx = landingSpeed * Math.cos(planeDirection);
+        const landingVy = landingSpeed * Math.sin(planeDirection);
+        stopPlaneFlight();
+        syncPlaneFacing();
+        toySound("plane-land");
+        playFrames([...frames("Land" + (planeGoingLeft() ? "A" : "R")), rest]);
+        lastFreePosition = translation();
+        positionDirty = true;
+        startToyMotion(lastFreePosition, landingVx, landingVy);
+        if (!pending.has("motion")) savePosition();
+        return;
+      }
+      pickNextPlaneStrip();
+    } else if (planeMotion && planeMotionIndex < planeMotion.length) {
+      const [dAngle, factor] = planeMotion[planeMotionIndex++];
+      planeDirection += planeGoingLeft() ? dAngle : -dAngle;
+      if (factor !== 0 && !Number.isNaN(factor)) planeSpeed = planeCapturedSpeed * factor;
+    }
+    if (planeQueue.length) show(planeQueue.shift());
+    nextTick("plane", planeTick);
+  }
+  function launchPlane(dx, dy) {
+    const raw = Math.hypot(dx, dy);
+    if (dx !== 0 || dy !== 0) {
+      const angle = Math.atan2(dy, dx);
+      planeDirection = angle > Math.PI / 2 || angle < -Math.PI / 2 ? Math.PI : 0;
+    }
+    syncPlaneFacing();
+    if (raw < 30 || supported()) return false;
+    stopPlaneFlight();
+    cutFilmstrip();
+    const motion = pending.get("motion");
+    if (motion) {
+      timers.clearTimeout(motion.id);
+      pending.delete("motion");
+    }
+    const magnitude = Math.trunc(raw - 30);
+    const launch = Math.min(Math.trunc(magnitude / 25), 7) + 1;
+    planeSpeed = launch * 2 + 20;
+    planePause = -1;
+    planeRest = [0, 0];
+    planeFlying = true;
+    toy.dataset.moving = "";
+    pickNextPlaneStrip();
+    toySound("plane-fly");
+    if (planeQueue.length) show(planeQueue.shift());
+    nextTick("plane", planeTick);
+    return true;
+  }
   let rabbitHolds = false;
   function pick(id, sequence = null, sound = "pickup") {
     rabbitHolds = false;
@@ -3176,6 +3409,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       phase = "dead";
       seedLook();
       positionDirty = true;
+    }
+    if (planeFlying) {
+      stopPlaneFlight();
+      syncPlaneFacing();
     }
     for (const {id} of pending.values()) timers.clearTimeout(id);
     delete toy.dataset?.moving;
@@ -3407,13 +3644,14 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // RunClicksDropped sends event 17 after queuing the open book. The shelf takes a book without running it.
     if (book && !away) pushEvent(17);
     growSoon();
+    flowerSoon();
   }
   function dropFrames() {
     function advance(index) {
       // The Rattle has no dropped frames: it keeps the roll the hand left it at and turns from there. A block has
       // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows. Neither has the bowl:
       // it keeps the frame the hand left it on (Sprite_Bowl::RunClicksDropped, VA 0x696598).
-      show(dropped[index] ?? (turning || block || bowl ? current : rest));
+      show(dropped[index] ?? (turning || block || (bowl && !petzFlowers) ? current : rest));
       if (lastFreePosition && !floating && !supported()) {
         const [x, y] = lastFreePosition;
         const [clippedX, clippedY] = clipToBounds([x, y], frameBounds(current), activeBounds());
@@ -3507,6 +3745,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     turnTimer = null;
     timers.clearTimeout(growTimer);
     growTimer = null;
+    timers.clearTimeout(flowerTimer);
+    flowerTimer = null;
+    stopPlaneFlight();
     if (!isClosetCopy(toy)) {
       svg.setAttribute("display", "none");
       changeMembership(room, clock, kept => kept.away.includes(entry) || kept.away.push(entry));
@@ -3829,11 +4070,18 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       if (toy.dataset.chairSlot !== undefined) lastFreePosition = translation();
     }
     if (placed && !supported() && (placed[0] !== origin[0] || placed[1] !== origin[1])) place(placed);
+    if (petzPlane && (dx !== 0 || dy !== 0)) {
+      const angle = Math.atan2(dy, dx);
+      planeDirection = angle > Math.PI / 2 || angle < -Math.PI / 2 ? Math.PI : 0;
+      syncPlaneFacing();
+    }
     release(event.pointerId, false, slow, tubSlot);
     if (turning || doll) letGo(Math.hypot(dx, dy));
     if (beach) beachRelease(dx, dy);
     if (placed) savePosition();
-    if (prior && !supported()) startToyMotion(lastFreePosition, dx, dy, true);
+    if (prior && !supported()) {
+      if (!(petzPlane && launchPlane(dx, dy))) startToyMotion(lastFreePosition, dx, dy, true);
+    }
     stillBall();
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
@@ -3911,6 +4159,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     Object.assign(motionBody, {scene, horizons, materials, cell, ledges});
     findSupports();
     if (sown) soil = rectangles(scene.dataset.seedGround);
+    flowerSoon();
     if (wallToy) {
       walls = rectangles(scene.dataset.wall);
       fixtures = rectangles(scene.dataset.wallBlockers);
@@ -4109,7 +4358,21 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       if (other === toy || away || supported() || babyHolds() || toy.dataset.tubSlot !== undefined ||
           toy.dataset.cabinetSlot !== undefined || inSurpriseBox || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
-      if (left < r && top < b && l < right && t < bottom) under.push(toy);
+      if (left < r && top < b && l < right && t < bottom) {
+        under.push(toy);
+        if (petzSeed && phase === "live" && stage > 0 && !seedRush) {
+          seedRush = 3;
+          const rushedWait = 0x140 + draw(0x50);
+          if (wait > rushedWait) wait = rushedWait;
+          positionDirty = true;
+          if (noFrameToCome()) plantFrames(true);
+        }
+        if (petzFlowers && flowerStage > 0 && !flowerRush) {
+          flowerRush = 2;
+          const rushedWait = 160 + draw(80);
+          if (flowerWait > rushedWait) flowerWait = rushedWait;
+        }
+      }
     });
   }
   // The car adds to a moving toy's velocity before SetUsed checks its speed (VA 0x6431a0).
@@ -4269,7 +4532,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       playFrames([...dropped, rest]);
       savePosition();
     }
-    startToyMotion(lastFreePosition, event.detail.dx ?? 0, event.detail.dy ?? 0);
+    if (!(petzPlane && launchPlane(event.detail.dx ?? 0, event.detail.dy ?? 0))) {
+      startToyMotion(lastFreePosition, event.detail.dx ?? 0, event.detail.dy ?? 0);
+    }
     stillBall();
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-swat", event => {
@@ -4398,8 +4663,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     if (pillow) return pressPillow();
     // Sprite_Bowl::SetUsed pushes no group of the bowl's filmstrip and plays foley type 1 at any speed, in a room too
-    // (VA 0x6965cf-0x6966b2).
-    if (bowl) return slowDrop();
+    // (VA 0x6965cf-0x6966b2). Petz 5 Flowers play the current stage's Used group before settling back on Resting.
+    if (bowl) {
+      if (petzFlowers && noFrameToCome()) playFrames([...frames("Used" + "ABCDEF"[flowerStage]), rest]);
+      return slowDrop();
+    }
     if (ball) {
       if (!queue.length && !pending.has("filmstrip")) {
         queue = [...rolls[0], ...frames("RestingA")];

@@ -313,7 +313,7 @@ export async function createBabyzRabbitWorld({
  function clampOutsideObstacles(px,py){
   let x=px,y=py;
   for(const [l,t,r,b] of solidObstacles){
-   const padX=22,padTop=14,padBottom=10;
+   const padX=18,padTop=12,padBottom=8;
    const ol=l-padX,ot=Math.max(t,b-90)-padTop,or=r+padX,ob=b+padBottom;
    if(x<=ol||x>=or||y<=ot||y>=ob)continue;
    const dl=x-ol,dr=or-x,dt=y-ot,db=ob-y;
@@ -323,9 +323,9 @@ export async function createBabyzRabbitWorld({
    else if(best===dt)y=ot;
    else y=ob;
   }
-  const clampedX=Math.max(28,Math.min(width-28,Math.trunc(x)));
+  const clampedX=Math.max(0,Math.min(width,Math.trunc(x)));
   const horizon=yard?.surfaceMap?surfaceMapHorizonAt(yard.surfaceMap,clampedX):0;
-  const clampedY=Math.max(horizon+8,Math.min(height-16,Math.trunc(y)));
+  const clampedY=Math.max(horizon+4,Math.min(height,Math.trunc(y)));
   return [clampedX,clampedY];
  }
 
@@ -522,9 +522,10 @@ export async function createBabyzRabbitWorld({
    }
   }catch{}
   const canvas=displayCanvas();
-  if(canvas){
+  const ix=Math.trunc(x),iy=Math.trunc(y);
+  if(canvas&&ix>=0&&ix<width&&iy>=0&&iy<height){
    const ctx=canvas.getContext('2d');
-   const pixel=ctx.getImageData(Math.trunc(x),Math.trunc(y),1,1).data;
+   const pixel=ctx.getImageData(ix,iy,1,1).data;
    return pixel[3]>8;
   }
   return false;
@@ -545,8 +546,8 @@ export async function createBabyzRabbitWorld({
      {x:frame.field0|0,y:frame.field2|0},
      origin,
     );
-    const sx=Math.max(0,Math.min(width-1,screen.x));
-    const sy=Math.max(0,Math.min(height-1,screen.y));
+    const sx=Math.max(-200,Math.min(width+200,screen.x));
+    const sy=Math.max(-200,Math.min(height+200,screen.y));
     if(contact.pickCartesianBall(resources,origin,{x:sx,y:sy})>=0)return [sx,sy];
    }
    const center=actorCenter(pet);
@@ -560,8 +561,8 @@ export async function createBabyzRabbitWorld({
   if(closed)return false;
   const hwnd=mainHwnd();
   if(!hwnd)return false;
-  const px=Math.max(0,Math.min(width-1,Math.trunc(Number(x)||0)));
-  const py=Math.max(0,Math.min(height-1,Math.trunc(Number(y)||0)));
+  const px=Math.max(-200,Math.min(width+200,Math.trunc(Number(x)||0)));
+  const py=Math.max(-200,Math.min(height+200,Math.trunc(Number(y)||0)));
   // Alt + Left acts as secondary press (right-drag pickup) for single-button mice/trackpads.
   const effectiveButton=altKey&&button===0?2:button;
   const effectiveButtons=altKey&&(buttons&1)?(buttons&~1)|2:buttons;
@@ -652,9 +653,9 @@ export async function createBabyzRabbitWorld({
    pet=liveRabbit();
   }
   if(!pet)return null;
-  const rawPx=Math.max(24,Math.min(width-24,Math.trunc(x)));
+  const rawPx=Math.max(0,Math.min(width,Math.trunc(x)));
   const horizon=yard?.surfaceMap?surfaceMapHorizonAt(yard.surfaceMap,rawPx):Math.trunc(height*0.5);
-  const rawPy=Math.max(horizon+12,Math.min(height-20,Math.trunc(y)));
+  const rawPy=Math.max(horizon+8,Math.min(height-8,Math.trunc(y)));
   const [px,py]=clampOutsideObstacles(rawPx,rawPy);
   input.observePointer({clientX:px,clientY:py,pointerType:'mouse'});
   const cursor=world.global66a338;
@@ -827,23 +828,7 @@ export async function createBabyzRabbitWorld({
   }
   retireMissingProxies(foodProxies,seenFoods,pendingRemovals);
 
-  // 4. Keep ground locomotion clear of solid room furniture such as the Toy Chest.
-  if(pet&&solidObstacles.length&&world.global66a088?.fieldc!==pet&&!isOnLedge(pet)){
-   const stateId=pet.stateMachine?.field4??-1;
-   if(stateId!==10&&stateId!==9){
-    const rect=actorBounds(pet);
-    if(rect){
-     const footX=Math.trunc((rect[0]+rect[2])/2),footY=rect[3];
-     const [safeX,safeY]=clampOutsideObstacles(footX,footY);
-     if(safeX!==footX||safeY!==footY){
-      const center=actorCenter(pet)??[footX,footY];
-      createNativeAlpoDrawPoint(pet,world).setDrawPoint({},center[0]+(safeX-footX),center[1]+(safeY-footY));
-     }
-    }
-   }
-  }
-
-  // 3. Track baby positions for playful dodge when a baby rushes close (no grabbable plush proxy).
+  // 4. Track baby positions for playful dodge when a baby rushes close (no grabbable plush proxy).
   const seenBabies=new Set();
   for(const baby of babies){
    if(!baby?.id||!Array.isArray(baby.rect))continue;
@@ -862,9 +847,9 @@ export async function createBabyzRabbitWorld({
      const dist=Math.hypot(cx-pCenter[0],cy-pCenter[1]);
      if(dist<95&&speed>4&&!isOnLedge(pet)){
       lastBabyDodgeTick=tick;
-      const rawAwayX=Math.max(56,Math.min(width-56,pCenter[0]+(pCenter[0]>=cx?140:-140)));
+      const rawAwayX=Math.max(8,Math.min(width-8,pCenter[0]+(pCenter[0]>=cx?140:-140)));
       const horizon=yard.surfaceMap?surfaceMapHorizonAt(yard.surfaceMap,rawAwayX):pCenter[1];
-      const rawAwayY=Math.max(horizon+20,Math.min(height-32,pCenter[1]));
+      const rawAwayY=Math.max(horizon+12,Math.min(height-12,pCenter[1]));
       const [awayX,awayY]=clampOutsideObstacles(rawAwayX,rawAwayY);
       const empty=world.getNativeNullSprite();
       pushGoal(pet,31,empty,empty,99,awayX,awayY,0);
@@ -877,7 +862,7 @@ export async function createBabyzRabbitWorld({
    if(!seenBabies.has(id))babyProxies.delete(id);
   }
 
-  // 4. Watering Can spray reaction (playful hop aside instead of deleting).
+  // 5. Watering Can spray reaction (playful hop aside instead of deleting).
   if(pet&&wateringCan?.pouring&&Array.isArray(wateringCan.rect)&&world.global66a088?.fieldc!==pet&&tick-lastPourTick>20){
    const pRect=actorBounds(pet);
    if(pRect){
@@ -886,9 +871,9 @@ export async function createBabyzRabbitWorld({
      if(pourX>=pRect[0]-45&&pourX<=pRect[2]+45&&pourY>=pRect[1]-90&&pourY<=pRect[3]+45&&!isOnLedge(pet)){
      lastPourTick=tick;
      const pCenter=actorCenter(pet)??[Math.trunc(width/2),Math.trunc(height*0.65)];
-     const rawHopX=Math.max(56,Math.min(width-56,pCenter[0]+(pCenter[0]>=pourX?150:-150)));
+     const rawHopX=Math.max(8,Math.min(width-8,pCenter[0]+(pCenter[0]>=pourX?150:-150)));
      const horizon=yard.surfaceMap?surfaceMapHorizonAt(yard.surfaceMap,rawHopX):pCenter[1];
-     const rawHopY=Math.max(horizon+20,Math.min(height-32,pCenter[1]));
+     const rawHopY=Math.max(horizon+12,Math.min(height-12,pCenter[1]));
      const [hopX,hopY]=clampOutsideObstacles(rawHopX,rawHopY);
      const empty=world.getNativeNullSprite();
      pushGoal(pet,31,empty,empty,99,hopX,hopY,0);

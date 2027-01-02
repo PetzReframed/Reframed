@@ -26,15 +26,35 @@ function sceneDimensions(scene) {
   return [w, h];
 }
 
-function collectGeometryBoxes(scene) {
+function parseLeadingRect(text) {
+  if (typeof text !== "string" || !text) return null;
+  const parts = text.split(",").slice(0, 4).map(Number);
+  if (parts.length !== 4 || parts.some(value => !Number.isFinite(value))) return null;
+  const [left, top, right, bottom] = parts;
+  if (right <= left || bottom <= top) return null;
+  return [left, top, right, bottom];
+}
+
+export function collectGeometryBoxes(scene) {
   const boxes = [];
   const [width, height] = sceneDimensions(scene);
   boxes.push({rect: [1, 1, width - 1, height - 1], color: "#00e5ff", dashed: true, label: "Room"});
 
-  // Interactive fixtures, furniture, crib, chairs, bathtub, switches and doors.
+  // Room shelves, window sills, stone-wall ledges and tree limbs (ROOM_LEDGES).
+  const floorNode = scene?.querySelector?.("[data-room-floors]");
+  for (const part of (floorNode?.dataset?.roomLedges ?? "").split(";")) {
+    const rect = parseRect(part);
+    if (rect) boxes.push({rect, color: "#ff9100", label: "ledge"});
+  }
+
+  // Interactive fixtures, furniture, crib, chairs, bathtub, slide, switches and doors.
   for (const attr of ["chairRect", "secondChairRect", "bathtubRect", "cribRect", "tableRect", "couchRect"]) {
     const rect = parseRect(scene?.dataset?.[attr]);
     if (rect) boxes.push({rect, color: "#ffd54f", label: attr.replace(/Rect$/, "")});
+  }
+  for (const part of (scene?.dataset?.slide ?? "").split(";")) {
+    const rect = parseLeadingRect(part);
+    if (rect) boxes.push({rect, color: "#ffd54f", label: "slide"});
   }
   const fire = scene?.querySelector?.("#family-room-fire[data-switch]");
   if (fire) {
@@ -84,6 +104,13 @@ function collectGeometryBoxes(scene) {
     if (rect) boxes.push({rect, color: "#ff4081", label: toy.dataset?.toyKind ?? "toy"});
   }
 
+  // Visiting Back Yard rabbit and any active Petz overlays.
+  for (const petLayer of scene?.querySelectorAll?.("canvas#yard-rabbit, canvas[data-yard-rabbit], [data-petz-actor]") ?? []) {
+    if (petLayer.hidden || petLayer.getAttribute?.("display") === "none") continue;
+    const rect = parseRect(petLayer.dataset?.hitRect);
+    if (rect) boxes.push({rect, color: "#ff4081", label: "pet"});
+  }
+
   // Active babies and playmates in the room.
   const detail = {toyTargets: true};
   const EventCtor = scene?.ownerDocument?.defaultView?.CustomEvent ?? CustomEvent;
@@ -118,6 +145,8 @@ export function createBabyzDebugController({
   let geometryShown = false;
   let overlaySvg = null;
   let legendNode = null;
+  let collectingGeometry = false;
+  let refreshQueued = false;
 
   function removeGeometryOverlay() {
     overlaySvg?.remove();
@@ -128,11 +157,17 @@ export function createBabyzDebugController({
 
   function renderGeometryOverlay() {
     removeGeometryOverlay();
-    if (!geometryShown) return;
+    if (!geometryShown || collectingGeometry) return;
     const shownSection = doc?.querySelector?.("section.house-room:not([hidden])") ?? doc;
     const scene = shownSection?.querySelector?.(".scene");
     if (!scene || typeof doc?.createElementNS !== "function") return;
-    const {width, height, boxes} = collectGeometryBoxes(scene);
+    collectingGeometry = true;
+    let width, height, boxes;
+    try {
+      ({width, height, boxes} = collectGeometryBoxes(scene));
+    } finally {
+      collectingGeometry = false;
+    }
     const svg = doc.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("aria-hidden", "true");
@@ -165,7 +200,7 @@ export function createBabyzDebugController({
     const legend = doc.createElement("div");
     legend.dataset.babyzDebugLegend = "true";
     legend.setAttribute("aria-hidden", "true");
-    legend.textContent = "Cyan: room · Yellow: fixtures · Green: closets/chest · Pink: babies/toyz";
+    legend.textContent = "Cyan: room · Orange: ledges · Yellow: fixtures · Green: closets/chest · Pink: babies/petz/toyz";
     Object.assign(legend.style, {
       position: "absolute",
       left: "6px",
@@ -187,6 +222,14 @@ export function createBabyzDebugController({
       if (geometryShown) renderGeometryOverlay();
     }, true);
   }
+  doc?.addEventListener?.("babyz-draw-order", event => {
+    if (!geometryShown || collectingGeometry || refreshQueued || event?.detail?.toyTargets) return;
+    refreshQueued = true;
+    queueMicrotask(() => {
+      refreshQueued = false;
+      if (geometryShown) renderGeometryOverlay();
+    });
+  }, true);
 
   function status() {
     const snap = simControl?.snapshot?.() ?? {rate: 1, paused: false, tick: 0, pendingTimers: 0};

@@ -9,7 +9,7 @@
 // the Floor Piano and the two pillows while nothing holds them (babyz/toys.md#the-floor-piano,
 // babyz/toys.md#the-white-and-blue-pillow). Sprite_Seed::RunAlways sets -10,000 while the plant is live
 // and free (VA 0x6a8e87). Sprouting does not set the grab mark that would break an existing overlap.
-const HELD = 10000, LOW = -40000, ROOTED = -10000;
+const HELD = 10000, CASE_UI = 5000, LOW = -40000, ROOTED = -10000;
 const FLAT = new Set(["floor-piano", "white-pillow", "blue-pillow"]);
 const ON_WALL = /^(Hanging|Bird|Mounted)A$/;
 
@@ -139,9 +139,11 @@ export function bindDrawOrder(doc, clock = globalThis) {
       } else if (view.id === "babyz-chest" && view.dataset.drawRect && view.getAttribute("display") !== "none") {
         chest = view;
         const rect = view.dataset.drawRect.split(",").map(Number);
-        const offset = scene.dataset.heldToy === view.id ? HELD : 0;
-        const fall = offset ? 0 : Number(view.dataset.fall ?? 0);
-        sprite = {view, rect, key: rect[3] + offset + fall, now: offset === HELD && offsets.get(view) !== HELD};
+        const petzCase = view.dataset.petzCaseActive === "true";
+        const offset = scene.dataset.heldToy === view.id ? HELD : petzCase ? CASE_UI : 0;
+        const fall = offset >= HELD ? 0 : Number(view.dataset.fall ?? 0);
+        const now = (offset === HELD || petzCase) && offsets.get(view) !== offset;
+        sprite = {view, rect, key: rect[3] + offset + fall, now};
         offsets.set(view, offset);
       } else if (view === rabbit) {
         if (!view.hidden && view.dataset?.hitRect) {

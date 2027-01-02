@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {clearDesktopPixels} from '../../web/petz/browser-desktop-pixels.js';
 import {trimBabyzRabbitPayload} from '../../web/petz/babyz-rabbit-assets.js';
 import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
 import {createNativeAlpoPhysicsArea} from '../../web/petz/native-alpo-physics-area.js';
-import {createBabyzNativeSurfaceMap,effectiveYardHorizons,paintDesktopKeyBackdrop,registerYardLedges} from '../../web/petz/native-babyz-yard-area.js';
+import {createBabyzNativeSurfaceMap,effectiveYardHorizons,paintDesktopKeyBackdrop,populateYardRegions,registerYardLedges} from '../../web/petz/native-babyz-yard-area.js';
 import {createIsolatedRabbitContainer} from '../../web/petz/native-babyz-rabbit-world.js';
 import {createNativeFrameConstraints} from '../../web/petz/native-frame-constraints.js';
 import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
@@ -346,4 +347,30 @@ test('registerYardLedges builds native Petz Ledge objects for Back Yard stone wa
  const boundaries=createNativeSpriteBoundary(world);
  for(const ledge of created)boundaries.destroy(ledge,1);
  area.field65c=0;
+});
+
+test('populateYardRegions spans full 0..width and horizon..height screen edges without inner 36px clipping',()=>{
+ const {heap,world,area}=createSurfaceTestWorld();
+ world.getNativeRegionAddStackBytes=n=>new Uint8Array(n);
+ populateYardRegions(world,area,{
+  width:1024,
+  height:768,
+  cell:8,
+  horizons:new Array(128).fill(312),
+ });
+ const owner=heap.owner(area.field668);
+ const baseOffset=heap.bytes(area.field668).byteOffset-heap.bytes(owner).byteOffset;
+ for(const row of [0,2,4,8]){
+  const start=baseOffset+row*52;
+  const views=createNativeHeapRecordViews(heap,owner);
+  for(const p of [0,12,44])views.pointers.add(start+p);
+  const region=views.record(start,52);
+  assert.equal(region.field4,1);
+  const rectBytes=heap.bytes(region.field0);
+  const view=new DataView(rectBytes.buffer,rectBytes.byteOffset,16);
+  assert.equal(view.getInt32(0,true),0);
+  assert.equal(view.getInt32(4,true),312);
+  assert.equal(view.getInt32(8,true),1024);
+  assert.equal(view.getInt32(12,true),768);
+ }
 });

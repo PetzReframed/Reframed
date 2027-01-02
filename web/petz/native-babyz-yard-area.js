@@ -124,7 +124,7 @@ export function registerYardLedges(world,area,{width=1024,height=768,ledges=[]}=
  return created;
 }
 
-function populateYardRegions(world,area,{width=1024,height=768,cell=8,horizons=[],floorRects=null}={}){
+export function populateYardRegions(world,area,{width=1024,height=768,cell=8,horizons=[],floorRects=null}={}){
  const heap=nativeRuntimeMemoryFor(area);
  if(!heap||!area.field668)return;
  const add=createNativeRegionAdd(world).add;
@@ -143,25 +143,24 @@ function populateYardRegions(world,area,{width=1024,height=768,cell=8,horizons=[
    for(const box of floorRects)rects.push(box);
   }else if(horizons.length){
    const step=Math.max(1,Math.trunc(Number(cell)||8));
-   let startX=0,currentY=Math.max(0,Math.min(height-16,Math.trunc(horizons[0])));
+   let startX=0,currentY=Math.max(0,Math.min(height-8,Math.trunc(horizons[0])));
    for(let i=1;i<=horizons.length;i++){
-    const nextY=i<horizons.length?Math.max(0,Math.min(height-16,Math.trunc(horizons[i]))):-1;
+    const nextY=i<horizons.length?Math.max(0,Math.min(height-8,Math.trunc(horizons[i]))):-1;
     if(i===horizons.length||Math.abs(nextY-currentY)>16){
      const endX=Math.min(width,i*step);
-     if(endX>startX&&height>currentY+8)rects.push([startX,currentY,endX,height]);
+     if(endX>startX&&height>currentY+4)rects.push([startX,currentY,endX,height]);
      startX=endX;
      currentY=nextY;
     }
    }
   }
   if(!rects.length)rects.push([0,Math.trunc(height*0.42),width,height]);
-  // Populate diggable (0), grass (2), walkable floor (4) and play/rollable (8) regions,
-  // inset slightly from the 1024x768 edges so autonomous wandering stays inside the visible yard
-  // while Area::GetWorldBoundary (-200..width+200) still admits offscreen arrivals.
-  const minX=Math.min(36,Math.trunc(width*0.1)),maxX=Math.max(minX+16,width-minX);
+  // Populate diggable (0), grass (2), walkable floor (4) and play/rollable (8) regions
+  // right up to the full 0..width, t..height yard edges so the rabbit can hop and lean
+  // partially off-screen like Petz Reframed while ScriptSprite::ConstrainRect keeps it reachable.
   for(const row of [0,2,4,8]){
    for(const [l,t,r,b] of rects){
-    const cl=Math.max(minX,l|0),cr=Math.min(maxX,r|0),ct=t|0,cb=Math.min(height-16,b|0);
+    const cl=Math.max(0,l|0),cr=Math.min(width,r|0),ct=Math.max(0,t|0),cb=Math.min(height,b|0);
     if(cr<=cl||cb<=ct)continue;
     rect.field0=cl;rect.field4=ct;rect.field8=cr;rect.fieldc=cb;
     add(regionAt(row),rect);

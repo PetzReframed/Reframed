@@ -696,7 +696,8 @@ export function bindBunny(scene, _rand15, options = {}) {
     const balls = [], items = [], foods = [], obstacles = [];
     const heldId = scene.dataset?.heldToy || "";
     const chest = scene.querySelector?.("#babyz-chest");
-    if (chest && chest.getAttribute?.("display") !== "none" && chest.dataset?.drawRect && heldId !== chest.id) {
+    if (chest && chest.dataset?.petzCaseActive !== "true" &&
+        chest.getAttribute?.("display") !== "none" && chest.dataset?.drawRect && heldId !== chest.id) {
       const chestRect = chest.dataset.drawRect.split(",").map(Number);
       if (chestRect.length === 4 && chestRect.every(Number.isFinite)) obstacles.push(chestRect);
     }

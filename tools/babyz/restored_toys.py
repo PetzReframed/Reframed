@@ -232,7 +232,12 @@ def remap_petz_frames(frames: list[dict], colors: list[str]) -> list[dict]:
 
 
 def surprise_frames(module: PeFile, strip: str, colors: list[str]) -> list[dict]:
-    """Decode one Surprise.toy filmstrip, remapping the unconverted PRES_W2 lid strips from Petz's palette."""
+    """Decode one Surprise.toy filmstrip, using Petz 5 SPR frames when available or remapping PRES_W2 from Petz's palette."""
+    from tools.babyz.petz_shared_toys import petz_frames_of
+
+    petz_frames = petz_frames_of(module, strip)
+    if petz_frames is not None:
+        return petz_frames
     frames = decode_legacy_filmstrip(module.get("FLH", strip), module.get("FLM", strip))["frames"]
     if strip.upper().startswith("PRES_W2"):
         return remap_petz_frames(frames, colors)

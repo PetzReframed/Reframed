@@ -10,7 +10,8 @@ import {
   createBabyzBehaviorSettings,
 } from "../../web/babyz/behavior-options.mjs";
 import {syncHelpMenu, syncOptionsMenu} from "../../web/babyz/classic-menubar.mjs";
-import {createBabyzDebugController} from "../../web/babyz/debug-options.mjs";
+import {collectGeometryBoxes, createBabyzDebugController} from "../../web/babyz/debug-options.mjs";
+import {bindDrawOrder} from "../../web/babyz/draw-order.mjs";
 import {createBabyzSimulationClock} from "../../web/babyz/game-speed.mjs";
 import {bindBabyzHelpDialogs} from "../../web/babyz/help-dialogs.mjs";
 import {
@@ -682,4 +683,93 @@ test("Help > About and Help > Licence dialogs render classic sections and load l
   dialogs.close();
   assert.equal(container.children.length, 0);
   assert.deepEqual(openedLinks, []);
+});
+
+test("collectGeometryBoxes includes room ledges, Dinosaur Slide fixture and Back Yard rabbit hitbox", () => {
+  const surface = {dataset: {roomLedges: "12,86,120,106;505,152,785,172"}};
+  const rabbit = {hidden: false, dataset: {hitRect: "920,640,1040,760"}, getAttribute: () => null};
+  const chest = {dataset: {drawRect: "810,590,990,748"}, getAttribute: () => null};
+  const scene = {
+    dataset: {
+      room: "Back Yard",
+      slide: "124,250,336,465,200,320",
+      seedGround: "0,312,1024,768",
+    },
+    querySelector(sel) {
+      if (sel === "[data-room-floors]") return surface;
+      if (sel === "#babyz-chest") return chest;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel.includes("yard-rabbit")) return [rabbit];
+      return [];
+    },
+    dispatchEvent() {},
+  };
+  const {boxes} = collectGeometryBoxes(scene);
+  assert.deepEqual(
+    boxes.filter(b => b.color === "#ff9100").map(b => b.rect),
+    [[12, 86, 120, 106], [505, 152, 785, 172]],
+  );
+  assert.ok(boxes.some(b => b.color === "#ffd54f" && b.rect.join(",") === "124,250,336,465"));
+  assert.ok(boxes.some(b => b.color === "#ff4081" && b.rect.join(",") === "920,640,1040,760"));
+  assert.ok(boxes.some(b => b.color === "#69f0ae" && b.rect.join(",") === "810,590,990,748"));
+});
+
+test("bindDrawOrder keeps active Petz Carrying Case above unheld rabbit near bottom edge and below held toys", () => {
+  const chest = {
+    id: "babyz-chest",
+    dataset: {drawRect: "800,580,990,748", petzCaseActive: "true"},
+    style: {},
+    firstElementChild: null,
+    matches: () => false,
+    getAttribute: () => null,
+  };
+  const rabbit = {
+    id: "yard-rabbit",
+    hidden: false,
+    dataset: {yardRabbit: "", hitRect: "850,650,960,780"},
+    style: {},
+    firstElementChild: null,
+    matches: () => false,
+    getAttribute: () => null,
+  };
+  const frame = {
+    dataset: {toyFrame: "GrabbedA"},
+    getAttribute: k => ({x: "0", y: "0", width: "40", height: "40"})[k] ?? null,
+  };
+  const ball = {
+    id: "yard-ball",
+    dataset: {toyKind: "beach-ball", held: "true"},
+    getAttribute: k => (k === "transform" ? "translate(860 640)" : null),
+    querySelector: () => frame,
+  };
+  const ballSvg = {
+    id: "",
+    dataset: {},
+    style: {},
+    firstElementChild: ball,
+    matches: sel => sel.includes(".movable-toy"),
+    getAttribute: () => null,
+  };
+  const scene = {
+    dataset: {heldToy: "yard-ball"},
+    closest: () => null,
+    dispatchEvent() {},
+    querySelector: sel => (sel === "[data-yard-rabbit]" ? rabbit : null),
+    querySelectorAll: sel => (sel === ":scope > svg" ? [chest, ballSvg] : []),
+  };
+  const doc = {
+    querySelectorAll: sel => (sel === ".scene" ? [scene] : []),
+  };
+  const clock = {
+    setTimeout: () => 1,
+    clearTimeout() {},
+    setInterval: () => 1,
+    clearInterval() {},
+    addEventListener() {},
+  };
+  bindDrawOrder(doc, clock);
+  assert.ok(Number(rabbit.style.zIndex) < Number(chest.style.zIndex));
+  assert.ok(Number(chest.style.zIndex) < Number(ballSvg.style.zIndex));
 });
