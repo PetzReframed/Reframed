@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Added an Options dialog beside Build for in the desktop AI Asset Editor to set Your Name and a default Creation Date (defaulting to today) so newly created pets record their adopter, owner, and adoption date automatically for Petz Profile and Family Tree."
+    },
+    {
+      "type": "add",
+      "message": "Expanded the desktop AI Asset Editor MCP tools with 3D skeleton geometry lookup, grouped voice templates and WAV diagnostics, [No Texture Rotate] editing, Petz 4 clothing management with one-step outfit clearing, in-place draft replacement, multi-view and multi-pet contact sheets, and live sound playback testing."
+    }
+  ]
+}
