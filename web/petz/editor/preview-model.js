@@ -642,7 +642,8 @@ function paintballSpecs(sections, ballCount, colors, { loose = false, textureCou
     }
     if (ball >= ballCount) continue;
     const length = Math.hypot(row[2], row[3], row[4]);
-    if (!Number.isFinite(length) || (length === 0 && !loose)) {
+    const project = row.length === 12 ? row[11] !== 0 : true;
+    if (!Number.isFinite(length) || (length === 0 && (project || !loose))) {
       if (loose) continue;
       fail("model.paintDirection");
     }
@@ -664,7 +665,7 @@ function paintballSpecs(sections, ballCount, colors, { loose = false, textureCou
     const color = paintColor(rawFill), outlineColor = paintColor(edge, true);
     result.push({ ball, sizePercent: percent, direction: row.slice(2, 5), colorIndex: fill, color,
       outlineColorIndex: edge, outlineColor: [-1, -3, -4].includes(outline) ? null : outlineColor,
-      fuzz, outline, colorGroup: group, texture, project: row.length === 12 ? row[11] !== 0 : true });
+      fuzz, outline, colorGroup: group, texture, project });
   }
   return result;
 }

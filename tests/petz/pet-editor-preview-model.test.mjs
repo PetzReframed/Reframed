@@ -485,6 +485,15 @@ test('Paint Ballz accepts signed 32-bit percentages and loose models normalize h
   assert.equal(renderer.model.balls[67].visible,false);
   assert.equal(renderer.model.balls[68].visible,true);
  }finally{renderer.dispose();}
+ const centeredAdult=hexedAdult.replace(
+  row(6,80,0,0,0,30,-1,0,-1,0,-1,1),
+  `${row(6,80,0,0,0,30,-1,0,-1,0,-1,1)}\r\n${row(6,25,0,0,0,245,-1,0,-1,0,-1,0)}`);
+ const centered=await models.load({breed,adult:centeredAdult,juvenile:hexedJuvenile,animation:0});
+ assert.equal(centered.base.paintballs.length,521);
+ assert.deepEqual(centered.base.paintballs.at(-1)?.direction,[0,0,0]);
+ assert.equal(centered.base.paintballs.at(-1)?.project,false);
+ const centeredRenderer=individualRenderer({...centered.base,...centered.nativePasses()},centered.pixels,56,65,null,{eyelids:null,allowInactiveProjections:true});
+ centeredRenderer.dispose();
 });
 
 test('loose preview models resolve out-of-range colour indices through the original colour-table rule while strict previews refuse them',()=>{

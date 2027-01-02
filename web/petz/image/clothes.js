@@ -201,14 +201,14 @@ function parsePaintEntry(line) {
   const dy = Number(nums[3]) || 0;
   const dz = Number(nums[4]) || 0;
   const dirLen = Math.hypot(dx, dy, dz);
-  if (!Number.isFinite(dirLen)) return null;
+  const project = nums.length > 11 ? clampInt32(nums[11]) !== 0 : true;
+  if (!Number.isFinite(dirLen) || (dirLen === 0 && project)) return null;
   const color = nativeDefinitionColor(clampInt32(nums[5]));
   const outlineColor = nativeDefinitionColor(clampInt32(nums[6]));
   const fuzz = nums.length > 7 ? clampInt32(nums[7]) : 0;
   const outline = nums.length > 8 ? clampInt32(nums[8]) : -1;
   const colorGroup = nums.length > 9 ? clampInt32(nums[9]) : -1;
   const texture = nums.length > 10 ? clampInt32(nums[10]) : -1;
-  const project = nums.length > 11 ? clampInt32(nums[11]) !== 0 : true;
   return {
     ball,
     sizePercent,
