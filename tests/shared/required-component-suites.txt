@@ -115,6 +115,7 @@ tests/babyz/toy-car.test.mjs
 tests/babyz/bubbles.test.mjs
 tests/babyz/butterflies.test.mjs
 tests/babyz/bunny.test.mjs
+tests/babyz/petz-shared-toys.test.mjs
 tests/babyz/block-bucket.test.mjs
 tests/babyz/blocks.test.mjs
 tests/babyz/cuckoo-clock.test.mjs
