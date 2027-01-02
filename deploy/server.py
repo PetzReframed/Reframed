@@ -30,7 +30,7 @@ from server.shared.crash_reports import load_crash_report_config, warn_crash_rep
 from server.shared.game_chooser import (BABYZ_PAGE, PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
                                         ODDBALLZ_PAGE, load_babyz_enabled, load_game_chooser, raw_babyz_enabled)
 from server.shared.game_versions import compute_game_versions
-from server.shared.server import (BABYZ_BUNDLE, CHANGELOG_GAMES, IMAGE_MAKER_PAGE, ODDBALLZ_HELP_PAGE, PETZ_PLAYER_PAGE,
+from server.shared.server import (BABYZ_BUNDLE, BREED_CONVERTER_PAGE, CHANGELOG_GAMES, IMAGE_MAKER_PAGE, ODDBALLZ_HELP_PAGE, PETZ_PLAYER_PAGE,
                                   PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for,
                                   resolve_babyz_bundle_root)
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
@@ -46,7 +46,7 @@ def allowed_get(path):
     # CHANGELOG_GAMES: each game's combined changelog; the base handler answers Oddballz's only with the game chooser on.
     # A chooser page's address without its last slash: the base handler sends it to the page, only with the game chooser on.
     if (path == '/' or path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES
-            or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE, PETZ_PLAYER_PAGE, IMAGE_MAKER_PAGE)):
+            or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE, PETZ_PLAYER_PAGE, IMAGE_MAKER_PAGE, BREED_CONVERTER_PAGE)):
         return True
     if path.startswith(RESTORED_ROOM_PREFIX):
         room, _, filename = path[len(RESTORED_ROOM_PREFIX):].partition('/')
