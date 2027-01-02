@@ -157,13 +157,20 @@ export function bindBackYard(scene, clock = globalThis) {
   }
   function step(frame) {
     if (away) return;
-    visits?.update(frame);
-    lookAround(yard, frame, draw, play, push);
+    const dataset = scene.ownerDocument?.documentElement?.dataset;
+    if (dataset?.babyzDisableBunny === "true") visits?.leave();
+    else visits?.update(frame);
+    if (dataset?.babyzDisableYardNoises !== "true") lookAround(yard, frame, draw, play, push);
   }
 
   // The house supplies its shell count, including the phase carried from a previous group. Its first baby
   // can start after the yard binds. A standalone room has storage controls too, but runs its own timer.
   const doc = scene.ownerDocument;
+  doc?.addEventListener?.("babyz-scene-options-change", () => {
+    const dataset = doc.documentElement?.dataset;
+    if (dataset?.babyzDisableBunny === "true") visits?.leave();
+    if (dataset?.babyzDisableYardNoises === "true") quiet();
+  });
   const storage = doc?.getElementById("babyz-house") && doc.getElementById("babyz-storage");
   let timer;
   if (storage) {
@@ -194,4 +201,4 @@ export function bindBackYard(scene, clock = globalThis) {
   return yard;
 }
 
-if (typeof document !== "undefined") bindBackYard(document.querySelector('.scene[data-room="Back Yard"]'));
+if (typeof document !== "undefined") bindBackYard(document.querySelector('.scene[data-room="Back Yard"]'), document.babyzSimClock ?? globalThis);

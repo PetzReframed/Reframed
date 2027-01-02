@@ -4,7 +4,8 @@ File Manager, in the File menu, keeps the files you add to the game in this brow
 
 - Songz: your own Pop Box songs (WAV files), with the box's own tunes. Tick a tune to have the Pop Box play it.
 - Egg Profiles: your eggs. Download saves the chosen egg's values as an original egg profile (an INI file), and adding such a file puts its values into the chosen egg. Copy Egg makes another egg of the same breed.
-- Palettes: colour palettes of your own (256-colour BMP pictures). Tick one to see the whole playpen in its colours.
+- Palettes: colour palettes of your own (256-colour BMP files). Tick one to see the whole playpen in its colours.
+- Textures: coat, Flavorizer and 3D toy BMP textures. Download a game texture, paint over it and add it under the same name to see yours on reload, or store custom BMP textures here so Image Maker finds them automatically.
 - Skinz and Toyz: the pictures the Shelf and the toys are drawn from. Download one, paint over it and add it under the same name to see yours in its place.
 
 ## Adding a File

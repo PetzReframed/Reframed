@@ -1170,10 +1170,10 @@ function makeLiveGroups(doc, form) {
 
 // A certificate draws the last sitting frame of action 2. Project just that frame so reviewing
 // a different appearance never unpacks the active baby's animation or changes its wardrobe.
-export function adoptionPortrait(model, number, {appearance, seed, outfit, fatness}) {
+export function adoptionPortrait(model, number, {appearance, seed, materials, outfit, fatness}) {
   if (!model?.frames?.[number]) return null;
   const single = {...model, frames: {[number]: {...model.frames[number]}}};
-  const form = houseAppearance(single, appearance, null, seed);
+  const form = houseAppearance(single, appearance, materials ?? null, seed);
   const wardrobe = form.clothing && createWardrobe(form.clothing, form.balls.length);
   if (wardrobe) {
     if (outfit) wardrobe.wear(outfit);
@@ -1268,6 +1268,177 @@ export function houseHeadshot(doc, options) {
   return babyHeadshot(houseModel(doc), options);
 }
 
+export function housePalette(doc) {
+  return houseModel(doc)?.palette ?? null;
+}
+
+export function houseWardrobeCatalog(doc) {
+  return houseModel(doc)?.clothing?.garments ?? null;
+}
+
+const CREATOR_EXPRESSIONS = {
+  happy: {lids: {leftClosure: 26, rightClosure: 26, leftSlant: 22, rightSlant: 22}, head: [0, 4, 0], iris: [0, -1]},
+  curious: {lids: {leftClosure: 8, rightClosure: 8, leftSlant: 0, rightSlant: 0}, head: [0, 0, 0], iris: [0, 0]},
+  wink: {lids: {leftClosure: 10, rightClosure: 84, leftSlant: 16, rightSlant: 24}, head: [-10, 4, 7], iris: [1, -1]},
+  sleepy: {lids: {leftClosure: 58, rightClosure: 58, leftSlant: -10, rightSlant: -10}, head: [0, -6, 5], iris: [0, 1]},
+  cheeky: {lids: {leftClosure: 22, rightClosure: 22, leftSlant: -22, rightSlant: -22}, head: [10, -3, -5], iris: [-1, -1]},
+};
+
+const CREATOR_BACKDROPS = {
+  cream: {top: [248, 244, 234], bottom: [232, 224, 208], shadow: [198, 188, 170]},
+  sky: {top: [232, 242, 252], bottom: [206, 224, 242], shadow: [174, 194, 216]},
+  mint: {top: [232, 246, 236], bottom: [208, 228, 214], shadow: [176, 200, 184]},
+  classic: {top: [224, 220, 212], bottom: [198, 194, 186], shadow: [164, 160, 152]},
+};
+
+function creatorPoseFrame(doc, model, pose) {
+  if (pose === "closeup") return STOCK_HEAD_SHOT.number;
+  const groups = model?.groups ?? [];
+  const matchPrefix = (...prefixes) => {
+    for (const prefix of prefixes) {
+      const hit = groups.find(([id]) => id.startsWith(prefix));
+      if (hit && model.frames?.[hit[1]]) return hit[1];
+    }
+    return null;
+  };
+  if (pose === "standing") {
+    const found = matchPrefix("walk-23-", "stand-", "landing-23-", "crib-24-");
+    if (found !== null) return found;
+  } else if (pose === "crawling") {
+    const found = matchPrefix("crawl-", "music-3-16-", "landing-16-");
+    if (found !== null) return found;
+  } else if (pose === "reaching") {
+    const found = matchPrefix("reach-", "crib-24-");
+    if (found !== null) return found;
+  }
+  const sitting = groups.findLast?.(([id]) => id.startsWith("planner-"))?.[1] ??
+    Number(doc.getElementById?.("entry-reference-0")?.dataset?.liveFrame);
+  return model?.frames?.[sitting] ? sitting : STOCK_HEAD_SHOT.number;
+}
+
+export function drawCreatorPreview(doc, canvas, {
+  appearance = "",
+  seed,
+  materials = null,
+  outfit = null,
+  fatness = 50,
+  spots = "",
+  pose = "sitting",
+  expression = "happy",
+  yaw = -24,
+  backdrop = "cream",
+} = {}) {
+  const model = houseModel(doc);
+  if (!model || !canvas?.getContext) return false;
+  const number = creatorPoseFrame(doc, model, pose);
+  const entry = model.frames?.[number];
+  if (!entry) return false;
+  const single = {...model, frames: {[number]: {...entry}}};
+  const form = houseAppearance(single, appearance, materials, seed);
+  if (!form?.head || form.eyes?.length !== 2 || !form.lidColors?.skin || !form.lidColors?.upper) return false;
+  const wardrobe = form.clothing && createWardrobe(form.clothing, form.balls.length);
+  if (wardrobe) {
+    if (outfit) wardrobe.wear(outfit);
+    wardrobe.need();
+  }
+  const dressed = dressedForm(spottedForm(form, spots), wardrobe?.state().worn);
+  const expr = CREATOR_EXPRESSIONS[expression] ?? CREATOR_EXPRESSIONS.happy;
+  const clampedYaw = Math.max(-128, Math.min(127, Math.trunc(Number(yaw) || 0)));
+  const gazeHead = [
+    Math.max(-42, Math.min(42, expr.head[0] - Math.trunc(clampedYaw * 0.6))),
+    expr.head[1],
+    expr.head[2],
+  ];
+  const posed = {
+    ...sizedBody(dressed, bodyLevel(fatness)),
+    lids: expr.lids,
+    roll: 0,
+    rotationYZ: pose === "closeup" ? STOCK_HEAD_SHOT.tilt : 0,
+    outline: true,
+  };
+  const frame = babyFrameModel(posed, number, clampedYaw, "", gazeHead);
+  const projected = projectBallModel(frame);
+  const {actor, bounds: [left, top, right, bottom]} = projected;
+  if (!(right > left && bottom > top && right - left <= 1024 && bottom - top <= 768)) return false;
+  const picture = drawBallModel({...frame, keepOutlineMask: true}, babyDepthOrder(frame), null, false, projected);
+  if (picture.irises.length === 2) {
+    paintEyes(picture, frame, () => expr.iris, actor);
+  }
+  const cw = canvas.width || 220, ch = canvas.height || 210;
+  const context = canvas.getContext("2d");
+  if (!context) return false;
+  const output = context.createImageData(cw, ch);
+  const buf = output.data;
+  const bg = CREATOR_BACKDROPS[backdrop] ?? CREATOR_BACKDROPS.cream;
+  const horizonY = Math.trunc(ch * 0.78);
+  for (let y = 0; y < ch; y++) {
+    const t = y < horizonY ? (y / Math.max(1, horizonY)) * 0.65 : 0.65 + ((y - horizonY) / Math.max(1, ch - horizonY)) * 0.35;
+    const r = Math.round(bg.top[0] + (bg.bottom[0] - bg.top[0]) * t);
+    const g = Math.round(bg.top[1] + (bg.bottom[1] - bg.top[1]) * t);
+    const b = Math.round(bg.top[2] + (bg.bottom[2] - bg.top[2]) * t);
+    for (let x = 0; x < cw; x++) {
+      const idx = (y * cw + x) * 4;
+      buf[idx] = r;
+      buf[idx + 1] = g;
+      buf[idx + 2] = b;
+      buf[idx + 3] = 255;
+    }
+  }
+  const pw = picture.width, ph = picture.height;
+  const pad = pose === "closeup" ? 4 : 10;
+  const scale = pose === "closeup"
+    ? 1
+    : Math.min(1, (cw - pad * 2) / Math.max(1, pw), (ch - pad * 2) / Math.max(1, ph));
+  const dw = Math.max(1, Math.round(pw * scale));
+  const dh = Math.max(1, Math.round(ph * scale));
+  const dx = Math.trunc((cw - dw) / 2);
+  const dy = pose === "closeup" ? Math.trunc((ch - dh) / 2) : Math.max(pad, Math.trunc((ch - dh) * 0.56));
+  if (pose !== "closeup") {
+    const sx = cw / 2, sy = Math.min(ch - 8, dy + dh - 3);
+    const rx = Math.max(24, Math.min(cw * 0.36, dw * 0.42)), ry = 7;
+    for (let y = Math.max(0, Math.floor(sy - ry)); y <= Math.min(ch - 1, Math.ceil(sy + ry)); y++) {
+      for (let x = Math.max(0, Math.floor(sx - rx)); x <= Math.min(cw - 1, Math.ceil(sx + rx)); x++) {
+        const norm = ((x - sx) / rx) ** 2 + ((y - sy) / ry) ** 2;
+        if (norm <= 1) {
+          const idx = (y * cw + x) * 4;
+          const a = 0.45 * (1 - norm);
+          buf[idx] = Math.round(buf[idx] * (1 - a) + bg.shadow[0] * a);
+          buf[idx + 1] = Math.round(buf[idx + 1] * (1 - a) + bg.shadow[1] * a);
+          buf[idx + 2] = Math.round(buf[idx + 2] * (1 - a) + bg.shadow[2] * a);
+        }
+      }
+    }
+  }
+  const srcData = picture.data, outlineMask = picture.outlineMask;
+  for (let y = 0; y < dh; y++) {
+    const py = dy + y;
+    if (py < 0 || py >= ch) continue;
+    const sy = Math.min(ph - 1, Math.floor(y / scale));
+    for (let x = 0; x < dw; x++) {
+      const px = dx + x;
+      if (px < 0 || px >= cw) continue;
+      const sx = Math.min(pw - 1, Math.floor(x / scale));
+      const si = sy * pw + sx;
+      const sa = srcData[si * 4 + 3];
+      const di = (py * cw + px) * 4;
+      if (sa) {
+        buf[di] = srcData[si * 4];
+        buf[di + 1] = srcData[si * 4 + 1];
+        buf[di + 2] = srcData[si * 4 + 2];
+        buf[di + 3] = 255;
+      } else if (outlineMask?.[si]) {
+        buf[di] = 20;
+        buf[di + 1] = 18;
+        buf[di + 2] = 18;
+        buf[di + 3] = 255;
+      }
+    }
+  }
+  context.putImageData(output, 0, 0);
+  canvas.hidden = false;
+  return true;
+}
+
 // The menu uses the same pose without quantizing it or creating a save.
 export function drawRosterPortrait(doc, canvas, options) {
   const pixels = headshotPixels(houseModel(doc), options);
@@ -1348,6 +1519,10 @@ function playmateFrames(doc, prefix, base, form) {
     made.set(id, group);
     return group;
   });
+  return () => {
+    for (const group of made.values()) group.remove?.();
+    made.clear();
+  };
 }
 
 // Puts the baby's layers where the playback reads them (web/babyz/entry-playback.mjs createFace, pushLayered): each
@@ -1355,15 +1530,25 @@ function playmateFrames(doc, prefix, base, form) {
 // made beside the first entry frame's, carries the mouth's and the brows' layer types with their scripts as data-face.
 // A page whose form holds no layers gets neither, so its playback keeps none and its frames are drawn as they are.
 function publishLayers(doc, form) {
-  for (const [name, scripts] of Object.entries(form.layerScripts ?? {})) {
+  for (const node of doc.querySelectorAll?.('[id^="layered-"]') ?? []) {
+    if (typeof node?.id !== "string" || !node.id.startsWith("layered-")) continue;
+    if (form?.layerScripts?.[node.id.slice("layered-".length)]) continue;
+    node.removeAttribute?.("data-poses");
+  }
+  for (const [name, scripts] of Object.entries(form?.layerScripts ?? {})) {
     doc.getElementById("layered-" + name)?.setAttribute("data-poses", scripts.join(";"));
   }
+  const existing = doc.getElementById("baby-face");
+  if (!form?.face) {
+    existing?.remove?.();
+    return;
+  }
   const parent = doc.getElementById("entry-reference-0")?.parentNode;
-  if (!form.face || !parent) return;
-  const face = doc.createElementNS(SVG, "g");
+  if (!existing && !parent) return;
+  const face = existing ?? doc.createElementNS(SVG, "g");
   face.setAttribute("id", "baby-face");
   face.setAttribute("data-face", JSON.stringify(form.face));
-  parent.append(face);
+  if (!existing) parent.append(face);
 }
 
 // HandleBiorhythms (0x55a40b) truncates the distance from the ordinary range before
@@ -1457,56 +1642,65 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   if (!data && !lidColors) return;
   const base = data && liveSource(doc.mainDocument ?? doc, source ?? data);
   const hasLiveFrames = Boolean(base?.model?.frames);
-  let form = data && hasLiveFrames ? houseAppearance(base.model, data.dataset?.appearance, data.savedMaterials,
-                                                     Number(data.dataset?.seed)) : null;
-  if (form) {
+  function buildForm() {
+    let nextForm = data && hasLiveFrames
+      ? houseAppearance(base.model, data.dataset?.appearance, data.savedMaterials, Number(data.dataset?.seed))
+      : null;
+    if (!nextForm) return null;
     // The default form has no projection of its own. Keep its unpacking cache private too.
-    if (form.frames === base.model.frames) {
-      const frames = typeof form.frames?.[LAZY_FRAMES] === "function"
-        ? form.frames[LAZY_FRAMES](entry => ({...entry}))
-        : Object.fromEntries(Object.entries(form.frames).map(([id, frame]) => [id, {...frame}]));
-      const layers = typeof form.layers?.[LAZY_LAYERS] === "function"
-        ? form.layers[LAZY_LAYERS]()
-        : {...form.layers};
-      form = {...form, frames, layers};
+    if (nextForm.frames === base.model.frames) {
+      const frames = typeof nextForm.frames?.[LAZY_FRAMES] === "function"
+        ? nextForm.frames[LAZY_FRAMES](entry => ({...entry}))
+        : Object.fromEntries(Object.entries(nextForm.frames).map(([id, frame]) => [id, {...frame}]));
+      const layers = typeof nextForm.layers?.[LAZY_LAYERS] === "function"
+        ? nextForm.layers[LAZY_LAYERS]()
+        : {...nextForm.layers};
+      nextForm = {...nextForm, frames, layers};
     }
+    if (lidColors && base?.lids) Object.assign(lidColors, base.lids);
+    if (nextForm.lidColors && lidColors) Object.assign(lidColors, nextForm.lidColors);
+    if (base?.scripts) {
+      const scriptData = doc.getElementById("baby-scripts");
+      if (scriptData) scriptData.dataset.scripts = base.scripts;
+    }
+    // The stock belly is also the pillow pivot. Other pages still need it for torso tracking.
+    if (nextForm.baseBallCount > 4 && nextForm.ballPoints?.["data-pillow-ball"] !== 4) {
+      nextForm.ballPoints = {...nextForm.ballPoints, "data-belly-ball": 4};
+    }
+    // ShedTears uses the two universal eye points even if a saved appearance
+    // omits the balls or shrinks them out of the hit list.
+    if (nextForm.baseBallCount === 120) {
+      nextForm.ballPoints = {...nextForm.ballPoints, "data-eye-points": [35, 36]};
+    }
+    if (nextForm.baseBallCount === 120 && nextForm.ballPoints?.["data-hand-ball"] === 91) {
+      nextForm.ballPoints = {...nextForm.ballPoints, "data-right-shoulder": 95};
+    }
+    // Older house pages can lack the drum and book pivot in their base scripts.
+    const idle = nextForm.landingBall !== undefined && doc.getElementById("baby-scripts");
+    if (idle?.dataset?.scripts) {
+      const scripts = JSON.parse(idle.dataset.scripts);
+      if (scripts.pivotBalls && (scripts.drum || scripts.toyLanding)) {
+        const pivots = [...new Set([...scripts.pivotBalls, nextForm.landingBall])].sort((a, b) => a - b);
+        scripts.pivotBalls = pivots;
+        nextForm.ballPoints = {...nextForm.ballPoints, "data-pivots": pivots};
+        if (scripts.drum) scripts.drum.ball = nextForm.landingBall;
+        if (scripts.toyLanding) scripts.toyLanding.ball = nextForm.landingBall;
+        idle.dataset.scripts = JSON.stringify(scripts);
+      }
+    }
+    return nextForm;
+  }
+  let form = buildForm();
+  let cleanupPlaymateFrames = null;
+  if (form) {
     if (prefix) {
-      playmateFrames(doc, prefix, base, form);
-      if (lidColors) Object.assign(lidColors, base.lids);
-      if (base.scripts) doc.getElementById("baby-scripts").dataset.scripts = base.scripts;
+      cleanupPlaymateFrames = playmateFrames(doc, prefix, base, form);
+      if (form.lidColors && lidColors) Object.assign(lidColors, form.lidColors);
     } else {
       doc.addEventListener("babyz-adoption-preview", ({detail}) => showAdoptionPortraits(doc, base, detail));
       doc.addEventListener("babyz-bind-live-playmate", ({detail}) => {
         bindLiveModels(detail.doc, clock, {prefix: detail.prefix, source: data});
       });
-    }
-    if (form.lidColors && lidColors) Object.assign(lidColors, form.lidColors);
-    // The stock belly is also the pillow pivot. Other pages still need it for torso tracking.
-    if (form.baseBallCount > 4 && form.ballPoints?.["data-pillow-ball"] !== 4) {
-      form.ballPoints = {...form.ballPoints, "data-belly-ball": 4};
-    }
-    // ShedTears uses the two universal eye points even if a saved appearance
-    // omits the balls or shrinks them out of the hit list.
-    if (form.baseBallCount === 120) {
-      form.ballPoints = {...form.ballPoints, "data-eye-points": [35, 36]};
-    }
-    if (form.baseBallCount === 120 && form.ballPoints?.["data-hand-ball"] === 91) {
-      form.ballPoints = {...form.ballPoints, "data-right-shoulder": 95};
-    }
-    // Older house pages can lack the drum and book pivot in their base scripts.
-    const idle = form.landingBall !== undefined && doc.getElementById("baby-scripts");
-    if (idle) {
-      const scripts = JSON.parse(idle.dataset.scripts);
-      if (scripts.pivotBalls && (scripts.drum || scripts.toyLanding)) {
-        const pivots = [...new Set([...scripts.pivotBalls, form.landingBall])].sort((a, b) => a - b);
-        scripts.pivotBalls = pivots;
-        form.ballPoints = {...form.ballPoints, "data-pivots": pivots};
-        if (scripts.drum) scripts.drum.ball = form.landingBall;
-        if (scripts.toyLanding) scripts.toyLanding.ball = form.landingBall;
-        idle.dataset.scripts = JSON.stringify(scripts);
-      }
-    }
-    if (!prefix) {
       makeLiveGroups(doc, form);
       publishLayers(doc, form);
     }
@@ -1518,7 +1712,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     doc.dispatchEvent?.(new CustomEvent("babyz-baby-blink", {detail}));
     return detail.countdown;
   });
-  const look = createLook(form?.head);
+  let look = createLook(form?.head);
   const gaze = doc.getElementById("pose-gaze"), shown = new Map();
   const places = doc.querySelectorAll("#room-entry-pose, use[data-house-baby]");
   const currentPlace = () => places.length === 1 ? places[0] : doc.getElementById("room-entry-pose");
@@ -1528,31 +1722,40 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   let depthOrder = null;
   // The baby's clothes, its form in them and how often they changed.
   const storage = doc.getElementById("babyz-storage");
-  const wardrobe = form?.clothing && createWardrobe(form.clothing, form.balls.length, storage?.dataset);
-  if (wardrobe) {
-    if (data.dataset?.clothes) wardrobe.wear(JSON.parse(data.dataset.clothes));
-    // A baby that arrives in a room without a diaper gets one, and the bubble suit's garments come off
-    // (BabySprite::SwitchToNewEnvironment, VA 0x58e93a-0x58ea39, babyz/clothing.md#the-bath-on-the-pages).
-    if (storage?.dataset.continuingVisit !== "true" || storage.dataset.room !== "Clothes Closet") wardrobe.need();
+  function buildWardrobe(targetForm) {
+    const nextWardrobe = targetForm?.clothing && createWardrobe(targetForm.clothing, targetForm.balls.length, storage?.dataset);
+    if (nextWardrobe) {
+      if (data.dataset?.clothes) nextWardrobe.wear(JSON.parse(data.dataset.clothes));
+      // A baby that arrives in a room without a diaper gets one, and the bubble suit's garments come off
+      // (BabySprite::SwitchToNewEnvironment, VA 0x58e93a-0x58ea39, babyz/clothing.md#the-bath-on-the-pages).
+      if (storage?.dataset.continuingVisit !== "true" || storage.dataset.room !== "Clothes Closet") nextWardrobe.need();
+    }
+    return nextWardrobe;
   }
+  let wardrobe = buildWardrobe(form);
   const care = doc.getElementById("baby-care") ?? doc.getElementById("babyz-storage");
   let level = bodyLevel(Number(care?.dataset?.fatness)), spots = "";
   const appearance = () => sizedBody(dressedForm(spottedForm(form, spots), wardrobe?.state().worn), level);
   let dressed = form && appearance(), dressing = 0;
-  if (form?.lidColors) {
-    // The pose view uses the first frame's center as the origin for every pose and hit target.
-    const first = doc.getElementById("entry-reference-0").dataset.liveFrame;
-    const center = liveFrameAttributes({...dressed, origin: [0, 0]}, first)["data-hold-center"];
-    form.origin = dressed.origin = center.split(",").map(Number);
+  function computeOrigin(targetForm, targetDressed) {
+    if (targetForm?.lidColors && targetDressed) {
+      // The pose view uses the first frame's center as the origin for every pose and hit target.
+      const first = doc.getElementById("entry-reference-0").dataset.liveFrame;
+      const center = liveFrameAttributes({...targetDressed, origin: [0, 0]}, first)["data-hold-center"];
+      targetForm.origin = targetDressed.origin = center.split(",").map(Number);
+    }
+    return targetForm?.origin ?? [0, 0];
   }
-  const [x, y] = form?.origin ?? [0, 0];
+  let [x, y] = computeOrigin(form, dressed);
   function redraw() {
     dressed = appearance();
     dressing++;
     const place = currentPlace();
-    if (place) show(place);
+    if (place && place.dataset?.babyAbsent !== "true") show(place);
   }
-  (doc.mainDocument ?? doc).addEventListener?.("babyz-textures-changed", event => {
+  let disposed = false;
+  const onTexturesChanged = event => {
+    if (disposed) return;
     const customTextures = event?.detail?.customTextures;
     if (base?.model && customTextures instanceof Map) base.model.customTextures = customTextures;
     if (!form || !data?.savedMaterials?.textureNames) return;
@@ -1562,7 +1765,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     form = {...form, balls: nextForm.balls, textures: nextForm.textures, paintBalls: nextForm.paintBalls,
       spots: nextForm.spots, polygons: nextForm.polygons};
     redraw();
-  });
+  };
+  (doc.mainDocument ?? doc).addEventListener?.("babyz-textures-changed", onTexturesChanged);
   const layersOf = place => place.getAttribute("data-layers") ?? "";
   // A frame of the high chair's names the ball the chair's tray is drawn after (data-tray-ball,
   // tools/babyz/pose_preview.py TRAY_BALL). Its drawing ends with what follows that ball in a group named after the
@@ -2038,48 +2242,44 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     }
     if (place === currentPlace()) show(place);
   }
-  if (wardrobe) {
-    doc.addEventListener("babyz-baby-clothes", ({detail}) => {
-      const {put, take, need, all, suit} = detail, before = String(wardrobe.state().worn);
-      if (put !== undefined) Object.assign(detail, {done: wardrobe.put(put), kind: form.clothing.garments[put]?.kind});
-      if (take !== undefined) {
-        const taken = wardrobe.take(take, detail.table);
-        Object.assign(detail, {done: taken !== null, taken, kind: form.clothing.garments[taken]?.kind});
-      }
-      if (need) wardrobe.need();
-      if (all) detail.removed = wardrobe.takeAll().map(name => ({name, kind: form.clothing.garments[name].kind}));
-      if (suit) detail.done = wardrobe.suit();
-      Object.assign(detail, {state: wardrobe.state(), balls: wardrobe.balls(), diapered: wardrobe.diapered(),
-                             suited: wardrobe.suited()});
-      detail.kinds = detail.state.worn.map(name => form.clothing.garments[name].kind);
-      if (String(detail.state.worn) === before) return;
-      // XBallz::ClothesAddBallzChanged starts the depth order afresh with the new number of balls (VA 0x48480a).
-      depthOrder = null;
-      redraw();
-      doc.dispatchEvent(new CustomEvent("babyz-clothes", {detail: detail.state}));
-    });
-    doc.addEventListener("babyz-garment-frame", ({detail}) => {
-      const {garment, roll, rotationYZ} = detail;
-      detail.frame = toyFrame(doc, {...garmentModel(form, garment), roll, rotationYZ});
-    });
-    doc.dispatchEvent(new Event("babyz-garments-ready"));
-  }
-  if (form?.spots) {
-    doc.addEventListener("babyz-illness", ({detail}) => {
-      if ((detail.spots ?? "") === spots) return;
-      spots = detail.spots ?? "";
-      redraw();
-    });
-  }
-  if (form?.thinFat) {
-    doc.addEventListener("babyz-care-fields", ({detail}) => {
-      if (!Number.isInteger(detail?.fatness)) return;
-      const next = bodyLevel(detail.fatness);
-      if (next === level) return;
-      level = next;
-      redraw();
-    });
-  }
+  doc.addEventListener("babyz-baby-clothes", ({detail}) => {
+    if (!wardrobe) return;
+    const {put, take, need, all, suit} = detail, before = String(wardrobe.state().worn);
+    if (put !== undefined) Object.assign(detail, {done: wardrobe.put(put), kind: form.clothing.garments[put]?.kind});
+    if (take !== undefined) {
+      const taken = wardrobe.take(take, detail.table);
+      Object.assign(detail, {done: taken !== null, taken, kind: form.clothing.garments[taken]?.kind});
+    }
+    if (need) wardrobe.need();
+    if (all) detail.removed = wardrobe.takeAll().map(name => ({name, kind: form.clothing.garments[name].kind}));
+    if (suit) detail.done = wardrobe.suit();
+    Object.assign(detail, {state: wardrobe.state(), balls: wardrobe.balls(), diapered: wardrobe.diapered(),
+                           suited: wardrobe.suited()});
+    detail.kinds = detail.state.worn.map(name => form.clothing.garments[name].kind);
+    if (String(detail.state.worn) === before) return;
+    // XBallz::ClothesAddBallzChanged starts the depth order afresh with the new number of balls (VA 0x48480a).
+    depthOrder = null;
+    redraw();
+    doc.dispatchEvent(new CustomEvent("babyz-clothes", {detail: detail.state}));
+  });
+  doc.addEventListener("babyz-garment-frame", ({detail}) => {
+    if (!wardrobe) return;
+    const {garment, roll, rotationYZ} = detail;
+    detail.frame = toyFrame(doc, {...garmentModel(form, garment), roll, rotationYZ});
+  });
+  if (wardrobe) doc.dispatchEvent(new Event("babyz-garments-ready"));
+  doc.addEventListener("babyz-illness", ({detail}) => {
+    if (!form?.spots || (detail.spots ?? "") === spots) return;
+    spots = detail.spots ?? "";
+    redraw();
+  });
+  doc.addEventListener("babyz-care-fields", ({detail}) => {
+    if (!form?.thinFat || !Number.isInteger(detail?.fatness)) return;
+    const next = bodyLevel(detail.fatness);
+    if (next === level) return;
+    level = next;
+    redraw();
+  });
   gaze?.addEventListener("change", () => {
     for (const frame of shown.values()) {
       if (!frame.picture) continue;
@@ -2088,6 +2288,86 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       drawEyes(frame);
     }
   });
+  let eyeStepRunning = false;
+  function scheduleEyeStep() {
+    if (!eyes || disposed || eyeStepRunning) return;
+    eyeStepRunning = true;
+    clock.setTimeout(function step() {
+      if (disposed) {
+        eyeStepRunning = false;
+        return;
+      }
+      // A playmate can stay in its own crib or travel while the primary baby stays behind.
+      // Its scope follows that playmate's place and only the primary gets babyz-baby-return.
+      if (prefix && !doc.visible()) {
+        clock.setTimeout(step, 30);
+        return;
+      }
+      const pose = doc.getElementById("room-entry-pose");
+      // The cursor alone checks a baby left in the Nursery. Keep the blink countdown and
+      // its voice cues where they were until the player returns (babyz/sleep.md#the-crib-and-travel).
+      if (!prefix && pose?.dataset?.babyAbsent === "true") {
+        eyeStepRunning = false;
+        doc.addEventListener("babyz-baby-return", scheduleEyeStep, {once: true});
+        return;
+      }
+      eyes.step();
+      const frame = shown.get(pose);
+      // Lashes follow the lids, so a live frame with lashes is drawn again, as it was shown, when the lids have moved.
+      if (frame?.picture && frame.lids !== lashLids()) paint(frame);
+      if (frame) drawEyes(frame);
+      clock.setTimeout(step, 30);
+    }, 30);
+  }
+  if (prefix) {
+    doc.addEventListener("babyz-dispose-playmate", () => {
+      disposed = true;
+      (doc.mainDocument ?? doc).removeEventListener?.("babyz-textures-changed", onTexturesChanged);
+      observer.disconnect();
+      partObserver?.disconnect();
+      for (const place of places) {
+        const view = placeCanvases.get(place);
+        view?.mirrorBody?.group?.remove?.();
+        view?.mirrorToy?.group?.remove?.();
+      }
+      cleanupPlaymateFrames?.();
+    }, {once: true});
+  } else {
+    doc.addEventListener("babyz-rebind-live-baby", ({detail} = {}) => {
+      for (const frame of shown.values()) {
+        if (!frame.group) continue;
+        snapshotSurfaces.delete(frame.group);
+        groupSkeletons.delete(frame.group);
+        if (canvasMode) clearGroupChildren(frame.group);
+        else frame.group.innerHTML = "";
+      }
+      shown.clear();
+      if (canvasMode) {
+        for (const place of places) syncPlaceCanvases(place);
+      }
+      if (detail?.empty || doc.getElementById("room-entry-pose")?.dataset?.babyAbsent === "true") {
+        wardrobe = null;
+        depthOrder = null;
+        spots = "";
+        dressing++;
+        return;
+      }
+      form = buildForm();
+      publishLayers(doc, form);
+      look = createLook(form?.head);
+      depthOrder = null;
+      wardrobe = buildWardrobe(form);
+      level = bodyLevel(Number(care?.dataset?.fatness));
+      spots = "";
+      dressed = form && appearance();
+      [x, y] = computeOrigin(form, dressed);
+      dressing++;
+      if (wardrobe) doc.dispatchEvent(new Event("babyz-garments-ready"));
+      const current = currentPlace();
+      if (current && current.dataset?.babyAbsent !== "true") show(current);
+      scheduleEyeStep();
+    });
+  }
   if (!eyes) return;
   eyeData.bothShut = () => eyes.lids.leftClosure === 100 && eyes.lids.rightClosure === 100;
   doc.addEventListener("babyz-baby-eyes", ({detail}) => {
@@ -2095,25 +2375,5 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     if (detail.fudger === undefined) eyes.ask(detail.expression, detail.tired, detail.now);
     else eyes.aim(detail.fudger, detail.target);
   });
-  clock.setTimeout(function step() {
-    // A playmate can stay in its own crib or travel while the primary baby stays behind.
-    // Its scope follows that playmate's place and only the primary gets babyz-baby-return.
-    if (prefix && !doc.visible()) {
-      clock.setTimeout(step, 30);
-      return;
-    }
-    const pose = doc.getElementById("room-entry-pose");
-    // The cursor alone checks a baby left in the Nursery. Keep the blink countdown and
-    // its voice cues where they were until the player returns (babyz/sleep.md#the-crib-and-travel).
-    if (!prefix && pose?.dataset?.babyAbsent === "true") {
-      doc.addEventListener("babyz-baby-return", () => clock.setTimeout(step, 30), {once: true});
-      return;
-    }
-    eyes.step();
-    const frame = shown.get(pose);
-    // Lashes follow the lids, so a live frame with lashes is drawn again, as it was shown, when the lids have moved.
-    if (frame?.picture && frame.lids !== lashLids()) paint(frame);
-    if (frame) drawEyes(frame);
-    clock.setTimeout(step, 30);
-  }, 30);
+  scheduleEyeStep();
 }

@@ -27,7 +27,7 @@ try{
  const {mountNativeApplicationPage}=await import('./native-application-page.js');
  const configuration={...uiConfiguration,introPages};
  if(saver){configuration.desktopSaverMode='showcase';configuration.desktopSaverSound=saver.readScreenSaverSettings(languageStorage).sound;}
- applicationSession=mountNativeApplicationPage(document.body,{i18n,language,uiConfiguration:configuration,helpMenu,introPictures:configuration.skipPregame===true||saver?null:Promise.all(later.map(work=>work()))});
+ applicationSession=mountNativeApplicationPage(document.body,{i18n,language,uiConfiguration:configuration,helpMenu,autoStart:true,introPictures:configuration.skipPregame===true||saver?null:Promise.all(later.map(work=>work()))});
  if(!uiConfiguration.desktopBuild)notifyPetzUpdateFeed(window,introPages,uiConfiguration.updateFeedUrl);
  }
 }catch(error){

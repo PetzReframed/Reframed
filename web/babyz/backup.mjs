@@ -26,7 +26,8 @@ import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExa
 import {bookName} from "./book-plan.mjs";
 import {BABYZ_PHOTO_PREFIX, BABYZ_PHOTO_LIMIT} from "./photos.mjs";
 import {BABYZ_PALETTE_LIMIT, BABYZ_PALETTES_FOLDER, BABYZ_SKIN_BYTES, BABYZ_SKIN_LIMIT, BABYZ_SKINZ_FOLDER,
-  BABYZ_TEXTURE_BYTES, BABYZ_TEXTURE_LIMIT, BABYZ_TEXTURES_FOLDER, NATIVE_SKIN_BMP_BYTES} from "./textures.mjs";
+  BABYZ_SPLASH_BYTES, BABYZ_SPLASH_FOLDER, BABYZ_SPLASH_LIMIT, BABYZ_TEXTURE_BYTES, BABYZ_TEXTURE_LIMIT,
+  BABYZ_TEXTURES_FOLDER, NATIVE_SKIN_BMP_BYTES} from "./textures.mjs";
 import {readCareFields, validFoodPreference} from "./care-fields.mjs";
 import {adoptionProgress} from "./house-import.mjs";
 import {roomToyPlan} from "./room-restore.mjs";
@@ -46,20 +47,23 @@ export const BABYZ_BACKUP_SETTINGS_MEMBER = "Babyz/Settings/storage.json", BABYZ
 export const BABYZ_BACKUP_LIMITS = Object.freeze({babies: HOUSE_SAVE_COUNT, babyBytes: HOUSE_SAVE_BYTES, settingsKeys: 1024, settingsBytes: 16 * 1048576,
   photos: BABYZ_PHOTO_LIMIT, photoBytes: 64 * 1024 * 1024, textures: BABYZ_TEXTURE_LIMIT, textureBytes: BABYZ_TEXTURE_BYTES,
   palettes: BABYZ_PALETTE_LIMIT, paletteBytes: BABYZ_TEXTURE_BYTES,
-  skins: BABYZ_SKIN_LIMIT, skinBytes: BABYZ_SKIN_BYTES});
-const MEMBER = /^(?:backup\.json|Babyz\/Babies\/[0-9a-f]{64}\.baby|Babyz\/Settings\/storage\.json|Babyz\/Photos\/[^/\\\x00-\x1f]+|Babyz\/Textures\/[^/\\\x00-\x1f]+|Babyz\/Palettes\/[^/\\\x00-\x1f]+|Babyz\/Skinz\/[^/\\\x00-\x1f]+)$/;
+  skins: BABYZ_SKIN_LIMIT, skinBytes: BABYZ_SKIN_BYTES,
+  splashes: BABYZ_SPLASH_LIMIT, splashBytes: BABYZ_SPLASH_BYTES});
+const MEMBER = /^(?:backup\.json|Babyz\/Babies\/[0-9a-f]{64}\.baby|Babyz\/Settings\/storage\.json|Babyz\/Photos\/[^/\\\x00-\x1f]+|Babyz\/Textures\/[^/\\\x00-\x1f]+|Babyz\/Palettes\/[^/\\\x00-\x1f]+|Babyz\/Skinz\/[^/\\\x00-\x1f]+|Babyz\/Splash\/[^/\\\x00-\x1f]+)$/;
 const ID = /^[0-9a-f]{64}$/;
 const babyMember = id => "Babyz/Babies/" + id + ".baby";
 const PHOTO_PATHS = "Photos\\", PHOTO_MEMBERS = "Babyz/Photos/", STORE_PHOTO_PATHS = "PetzPix\\";
 const TEXTURE_PATHS = "Textures\\", TEXTURE_MEMBERS = "Babyz/Textures/";
 const PALETTE_PATHS = "Palettes\\", PALETTE_MEMBERS = "Babyz/Palettes/";
 const SKIN_PATHS = "Skinz\\", SKIN_MEMBERS = "Babyz/Skinz/";
+const SPLASH_PATHS = "Splash\\", SPLASH_MEMBERS = "Babyz/Splash/";
 const LISTED = "Player backup files do not match its backup.json list.";
 const MALFORMED_BABIES = "Babies backup has missing or malformed entries.";
 const MALFORMED_PHOTOS = "Photo backup has missing or malformed entries.";
 const MALFORMED_TEXTURES = "Texture backup has missing or malformed entries.";
 const MALFORMED_PALETTES = "Palette backup has missing or malformed entries.";
 const MALFORMED_SKINS = "Skin backup has missing or malformed entries.";
+const MALFORMED_SPLASHES = "Loading screen backup has missing or malformed entries.";
 const encoder = new TextEncoder();
 
 function foreign(mark) {
@@ -107,6 +111,17 @@ async function keptSkins(skins) {
   if (!store) return [];
   try {
     const {files} = await store.loadFiles({folders: [BABYZ_SKINZ_FOLDER]});
+    return files;
+  } finally {
+    store.close();
+  }
+}
+
+async function keptSplashes(textures) {
+  const store = textures ? await textures.open({create: false}) : null;
+  if (!store) return [];
+  try {
+    const {files} = await store.loadFiles({folders: [BABYZ_SPLASH_FOLDER]});
     return files;
   } finally {
     store.close();
@@ -240,8 +255,9 @@ export async function exportBabyzBackup({storage, photos = null, textures = null
   const textureFiles = await keptTextures(textures);
   const paletteFiles = await keptPalettes(textures);
   const skinFiles = await keptSkins(skins);
+  const splashFiles = await keptSplashes(textures);
   if (!babies.length && !settings.length && !photoFiles.length && !textureFiles.length &&
-      !paletteFiles.length && !skinFiles.length) {
+      !paletteFiles.length && !skinFiles.length && !splashFiles.length) {
     throw new Error("This browser keeps nothing of Babyz to back up.");
   }
   if (babies.length > BABYZ_BACKUP_LIMITS.babies) throw new Error("This browser keeps more babies than a backup carries.");
@@ -254,6 +270,9 @@ export async function exportBabyzBackup({storage, photos = null, textures = null
   }
   if (skinFiles.length > BABYZ_BACKUP_LIMITS.skins) {
     throw new Error("This browser keeps more Case skins than a backup carries.");
+  }
+  if (splashFiles.length > BABYZ_BACKUP_LIMITS.splashes) {
+    throw new Error("This browser keeps more loading screens than a backup carries.");
   }
   const settingBytes = checkedSettingsBytes(settings);
   const listed = [];
@@ -270,7 +289,9 @@ export async function exportBabyzBackup({storage, photos = null, textures = null
     ...(paletteFiles.length ? {palettes: paletteFiles.map(pal => ({id: pal.id, path: PALETTE_PATHS + pal.name,
       size: pal.bytes.length, ctime: pal.stat.ctime, mtime: pal.stat.mtime}))} : {}),
     ...(skinFiles.length ? {skins: skinFiles.map(skin => ({id: skin.id, path: SKIN_PATHS + skin.name,
-      size: skin.bytes.length, ctime: skin.stat.ctime, mtime: skin.stat.mtime}))} : {})};
+      size: skin.bytes.length, ctime: skin.stat.ctime, mtime: skin.stat.mtime}))} : {}),
+    ...(splashFiles.length ? {splashes: splashFiles.map(splash => ({id: splash.id, path: SPLASH_PATHS + splash.name,
+      size: splash.bytes.length, ctime: splash.stat.ctime, mtime: splash.stat.mtime}))} : {})};
   const writer = createBackupArchiveWriter();
   writer.add(GAME_BACKUP_LIST, {bytes: encoder.encode(JSON.stringify(manifest))});
   for (const baby of babies) writer.add(babyMember(baby.id), {bytes: baby.save});
@@ -279,11 +300,13 @@ export async function exportBabyzBackup({storage, photos = null, textures = null
   for (const tex of textureFiles) writer.add(TEXTURE_MEMBERS + tex.name, {bytes: tex.bytes});
   for (const pal of paletteFiles) writer.add(PALETTE_MEMBERS + pal.name, {bytes: pal.bytes});
   for (const skin of skinFiles) writer.add(SKIN_MEMBERS + skin.name, {bytes: skin.bytes});
+  for (const splash of splashFiles) writer.add(SPLASH_MEMBERS + splash.name, {bytes: splash.bytes});
   return {file: new File(writer.finish(), backupArchiveFilename(BABYZ_BACKUP_FORMAT), {type: "application/zip", lastModified: 0}),
     babies: babies.length, settings: settings.length, photos: photoFiles.length,
     ...(textureFiles.length ? {textures: textureFiles.length} : {}),
     ...(paletteFiles.length ? {palettes: paletteFiles.length} : {}),
     ...(skinFiles.length ? {skins: skinFiles.length} : {}),
+    ...(splashFiles.length ? {splashes: splashFiles.length} : {}),
     leftOut: unreadable};
 }
 
@@ -357,6 +380,22 @@ function listedSkins(list) {
       throw new Error(MALFORMED_SKINS);
     }
     return {entry, name, member: SKIN_MEMBERS + name};
+  });
+}
+
+function listedSplashes(list) {
+  if (!Array.isArray(list) || !list.length || list.length > BABYZ_BACKUP_LIMITS.splashes) {
+    throw new Error(MALFORMED_SPLASHES);
+  }
+  return list.map(entry => {
+    const name = typeof entry?.path === "string" && entry.path.startsWith(SPLASH_PATHS)
+      ? entry.path.slice(SPLASH_PATHS.length)
+      : "";
+    if (!exactKeys(entry, ["id", "path", "size", "ctime", "mtime"]) || !name || /[\\/]/.test(name) || !ID.test(entry.id) ||
+        !Number.isSafeInteger(entry.size) || entry.size < 58 || entry.size > BABYZ_BACKUP_LIMITS.splashBytes) {
+      throw new Error(MALFORMED_SPLASHES);
+    }
+    return {entry, name, member: SPLASH_MEMBERS + name};
   });
 }
 
@@ -478,17 +517,18 @@ async function readBabyzBackup(file, photos, houseFirst, textures = null, skins 
   const withTextures = Object.hasOwn(manifest, "textures");
   const withPalettes = Object.hasOwn(manifest, "palettes");
   const withSkins = Object.hasOwn(manifest, "skins");
+  const withSplashes = Object.hasOwn(manifest, "splashes");
   if (Number.isSafeInteger(manifest.version) && manifest.version > BABYZ_BACKUP_VERSION) {
     throw new Error("This backup was made by a newer Babyz page than this one. Update the page, then restore again.");
   }
   if (!exactKeys(manifest, ["format", "version", ...(withBabies ? ["babies"] : []), ...(withSettings ? ["settings"] : []),
     ...(withPhotos ? ["photos"] : []), ...(withTextures ? ["textures"] : []),
-    ...(withPalettes ? ["palettes"] : []), ...(withSkins ? ["skins"] : [])]) ||
+    ...(withPalettes ? ["palettes"] : []), ...(withSkins ? ["skins"] : []), ...(withSplashes ? ["splashes"] : [])]) ||
       ![1, BABYZ_BACKUP_VERSION].includes(manifest.version) ||
-      (withPhotos || withTextures || withPalettes || withSkins) && manifest.version === 1) {
+      (withPhotos || withTextures || withPalettes || withSkins || withSplashes) && manifest.version === 1) {
     throw new Error("This file is not a supported Babyz backup.");
   }
-  if (!withBabies && !withSettings && !withPhotos && !withTextures && !withPalettes && !withSkins) {
+  if (!withBabies && !withSettings && !withPhotos && !withTextures && !withPalettes && !withSkins && !withSplashes) {
     throw new Error("This backup holds no baby, no room and no photo.");
   }
   const entries = withBabies ? listedBabies(manifest.babies) : [];
@@ -496,9 +536,11 @@ async function readBabyzBackup(file, photos, houseFirst, textures = null, skins 
   const textureList = withTextures ? listedTextures(manifest.textures) : [];
   const paletteList = withPalettes ? listedPalettes(manifest.palettes) : [];
   const skinList = withSkins ? listedSkins(manifest.skins) : [];
+  const splashList = withSplashes ? listedSplashes(manifest.splashes) : [];
   const expected = [...entries.map(entry => babyMember(entry.key)), ...(withSettings ? [BABYZ_BACKUP_SETTINGS_MEMBER] : []),
     ...photoList.map(photo => photo.member), ...textureList.map(tex => tex.member),
-    ...paletteList.map(pal => pal.member), ...skinList.map(skin => skin.member)];
+    ...paletteList.map(pal => pal.member), ...skinList.map(skin => skin.member),
+    ...splashList.map(splash => splash.member)];
   if (expected.length !== members.size || expected.some(member => !members.has(member))) throw new Error(LISTED);
   if (photoList.length && !photos) {
     throw new Error("This backup has photos, which this page cannot keep. Open the page from the game's server, then restore again.");
@@ -512,6 +554,9 @@ async function readBabyzBackup(file, photos, houseFirst, textures = null, skins 
   if (skinList.length && !skins) {
     throw new Error("This backup has Case skins, which this page cannot keep. Open the page from the game's server, then restore again.");
   }
+  if (splashList.length && !textures) {
+    throw new Error("This backup has loading screens, which this page cannot keep. Open the page from the game's server, then restore again.");
+  }
   // Every member is read now, with its SHA-256: a baby and the settings are small, and a photo, texture, palette or Case skin is
   // within its store's own bound.
   const ids = new Map(), bytesOf = new Map(), files = new Map();
@@ -520,7 +565,8 @@ async function readBabyzBackup(file, photos, houseFirst, textures = null, skins 
       member.startsWith(PHOTO_MEMBERS) ? BABYZ_BACKUP_LIMITS.photoBytes :
       member.startsWith(TEXTURE_MEMBERS) ? BABYZ_BACKUP_LIMITS.textureBytes :
       member.startsWith(PALETTE_MEMBERS) ? BABYZ_BACKUP_LIMITS.paletteBytes :
-      member.startsWith(SKIN_MEMBERS) ? BABYZ_BACKUP_LIMITS.skinBytes : BABYZ_BACKUP_LIMITS.babyBytes;
+      member.startsWith(SKIN_MEMBERS) ? BABYZ_BACKUP_LIMITS.skinBytes :
+      member.startsWith(SPLASH_MEMBERS) ? BABYZ_BACKUP_LIMITS.splashBytes : BABYZ_BACKUP_LIMITS.babyBytes;
     if (found.size > limit) throw new Error("This backup holds more than a Babyz page keeps.");
     const bytes = await found.read(), id = await digest(bytes);
     bytesOf.set(member, bytes);
@@ -531,12 +577,14 @@ async function readBabyzBackup(file, photos, houseFirst, textures = null, skins 
   if (textureList.some(({entry, member}) => ids.get(member) !== entry.id)) throw new Error(LISTED);
   if (paletteList.some(({entry, member}) => ids.get(member) !== entry.id)) throw new Error(LISTED);
   if (skinList.some(({entry, member}) => ids.get(member) !== entry.id)) throw new Error(LISTED);
+  if (splashList.some(({entry, member}) => ids.get(member) !== entry.id)) throw new Error(LISTED);
   // The photo store's own checks, in the paths below C:\Petz its entries name.
   const photoEntries = photoList.length ? await photos.entries(photoList.map(({entry}) =>
     ({...entry, path: STORE_PHOTO_PATHS + entry.path.slice(PHOTO_PATHS.length)})), files) : [];
   const textureEntries = textureList.length ? await textures.entries(textureList, bytesOf) : [];
   const paletteEntries = paletteList.length ? await textures.paletteEntries(paletteList, bytesOf) : [];
   const skinEntries = skinList.length ? await skins.entries(skinList, bytesOf) : [];
+  const splashEntries = splashList.length ? await textures.splashEntries(splashList, bytesOf) : [];
   const babies = withBabies ? entries.map(entry => {
     const member = babyMember(entry.key), save = bytesOf.get(member);
     if (save.length !== entry.size || ids.get(member) !== entry.id) throw new Error(LISTED);
@@ -552,7 +600,7 @@ async function readBabyzBackup(file, photos, houseFirst, textures = null, skins 
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
   // Code adoptions are small care records in settings, separate from the native saves.
   const adoptions = checkHousehold(settings ?? [], babies ?? [], houseFirst);
-  return {babies, settings, adoptions, photoEntries, textureEntries, paletteEntries, skinEntries, withBabies, withSettings};
+  return {babies, settings, adoptions, photoEntries, textureEntries, paletteEntries, skinEntries, splashEntries, withBabies, withSettings};
 }
 
 // Restore only the selected adoption. The same roster slot identifies every
@@ -595,7 +643,7 @@ export async function restoreAdoptionFromBackup({file, storage, photos, textures
 // Only a full restore opens the gallery and installs photos and room settings.
 export async function restoreBabyzBackup({file, storage, photos = null, textures = null, skins = null, houseFirst, savedHere, confirm,
   atStart = new Map(babyzEntries(storage)), liveVisits = new Map()}) {
-  const {babies, settings, adoptions, photoEntries, textureEntries, paletteEntries, skinEntries, withBabies, withSettings} =
+  const {babies, settings, adoptions, photoEntries, textureEntries, paletteEntries, skinEntries, splashEntries, withBabies, withSettings} =
     await readBabyzBackup(file, photos, houseFirst, textures, skins);
   // Before Save the starter has no separate ID. A retained baby can already
   // know that starter, including a meeting the browser could not write yet.
@@ -796,13 +844,16 @@ export async function restoreBabyzBackup({file, storage, photos = null, textures
       store.restoreEntries(undo);
     };
   }
-  let localStore = null, addedTextures = 0, addedPalettes = 0, addedSkins = 0;
-  const storeEntries = [...textureEntries, ...paletteEntries, ...skinEntries];
+  let localStore = null, skinStore = null, addedTextures = 0, addedPalettes = 0, addedSkins = 0, addedSplashes = 0;
+  const babyzStoreEntries = [...textureEntries, ...paletteEntries, ...splashEntries];
   try {
-    if (storeEntries.length) {
-      const opener = (textureEntries.length || paletteEntries.length) ? textures : skins;
-      localStore = await opener.open({create: true});
-      await localStore.fits(storeEntries);
+    if (babyzStoreEntries.length) {
+      localStore = await textures.open({create: true});
+      await localStore.fits(babyzStoreEntries);
+    }
+    if (skinEntries.length) {
+      skinStore = await skins.open({create: true});
+      await skinStore.fits(skinEntries);
     }
     if (photoEntries.length) {
       const album = await photos.open({create: true});
@@ -816,11 +867,12 @@ export async function restoreBabyzBackup({file, storage, photos = null, textures
         album.close();
       }
     } else replaceRecords();
-    if (localStore) {
+    if (localStore || skinStore) {
       try {
         if (textureEntries.length) addedTextures = (await localStore.restoreFiles(textureEntries)).imported;
         if (paletteEntries.length) addedPalettes = (await localStore.restoreFiles(paletteEntries)).imported;
-        if (skinEntries.length) addedSkins = (await localStore.restoreFiles(skinEntries)).imported;
+        if (skinEntries.length) addedSkins = (await skinStore.restoreFiles(skinEntries)).imported;
+        if (splashEntries.length) addedSplashes = (await localStore.restoreFiles(splashEntries)).imported;
       } catch (error) {
         rollback?.();
         throw error;
@@ -828,10 +880,12 @@ export async function restoreBabyzBackup({file, storage, photos = null, textures
     }
   } finally {
     localStore?.close();
+    skinStore?.close();
   }
   return {babies: babies?.length ?? 0, settings: settings?.length ?? 0, photos: added,
           ...(addedTextures ? {textures: addedTextures} : {}),
           ...(addedPalettes ? {palettes: addedPalettes} : {}),
           ...(addedSkins ? {skins: addedSkins} : {}),
+          ...(addedSplashes ? {splashes: addedSplashes} : {}),
           ...(adoptions.length ? {adoptions} : {})};
 }

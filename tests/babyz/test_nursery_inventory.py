@@ -1191,11 +1191,11 @@ class NurseryInventoryTests(unittest.TestCase):
         # The pose view that plays the baby in the room plays its voice from the page's script sound bank.
         self.assertEqual(html.count('document.addEventListener("babyz-baby-voice", event => {\n  if (navigator.'
                                     'userActivation?.hasBeenActive !== false) playFoley(heldSounds.script ?? {}, '
-                                    'event.detail);\n});'), 1)
+                                    'event.detail, undefined, "pets");\n});'), 1)
         # Its other soundPlay commands, the poop's farts among them, play from the same bank through its one listener,
         # so a page that holds the pose view (the house page, the Kitchen, the Nursery, a room) plays each once.
         self.assertEqual(html.count('document.addEventListener("babyz-script-sound", event => playFoley('
-                                    'heldSounds.script ?? {}, event.detail));'), 1)
+                                    'heldSounds.script ?? {}, event.detail, undefined, "pets"));'), 1)
         self.assertEqual(html.count(SCRIPT_SOUND_LISTENER), 1)
 
     def test_baby_entry_pose_view_draws_source_frames_with_shared_bounds(self):

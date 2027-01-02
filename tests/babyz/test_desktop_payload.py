@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from server.petz import voice_engine
 from server.shared.browser_i18n import IMPORT as I18N_IMPORT
+from server.shared.crash_reports import CrashReportConfig, CrashReportStore, ReportRejected
 from tools.babyz.desktop_payload import write_babyz_payload
 
 
@@ -132,6 +133,8 @@ class BabyzDesktopPayloadTests(unittest.TestCase):
             self.assertTrue((payload / 'vendor' / 'fflate.js').is_file())
             self.assertTrue((payload / 'vendor' / 'jxl_dec.wasm').is_file())
             self.assertTrue((payload / 'content' / 'voice-aliases.json').is_file())
+            self.assertTrue((payload / 'content' / 'licence.md').is_file())
+            self.assertTrue((payload / 'content' / 'about.md').is_file())
             changelog = json.loads((payload / 'content' / 'changelog.json').read_text(encoding='utf-8'))
             self.assertGreater(len(changelog['entries']), 0)
             self.assertFalse((payload / 'content' / 'ui-en.json').exists())
@@ -198,3 +201,22 @@ class BabyzDesktopPayloadTests(unittest.TestCase):
             (nested_house / 'bundle' / blob_name).write_bytes(b'tampered')
             with self.assertRaisesRegex(ValueError, 'Babyz bundle payload integrity mismatch'):
                 write_babyz_payload(root / 'tampered-bundle-out', nested_house)
+
+    def test_crash_report_store_accepts_babyz_reports_and_requires_game_header(self):
+        with TemporaryDirectory() as temporary:
+            store = CrashReportStore(CrashReportConfig(enabled=True, directory=Path(temporary) / 'reports'))
+            for code, title in (
+                ('RF-1234ABCD', 'Babyz Reframed error report'),
+                ('BUG-89ABCDEF', 'Babyz Reframed bug report'),
+                ('ERR-00112233', 'Babyz Reframed recovered error report'),
+            ):
+                receipt = store.save({
+                    'code': code,
+                    'report': f'{title}\nCode: {code}\nGame: Babyz\nTime: 2026-05-01T12:00:00.000Z\n',
+                })
+                self.assertIn(code, receipt)
+            with self.assertRaises(ReportRejected):
+                store.save({
+                    'code': 'RF-99998888',
+                    'report': 'Babyz Reframed error report\nCode: RF-99998888\nTime: 2026-05-01T12:00:00.000Z\n',
+                })

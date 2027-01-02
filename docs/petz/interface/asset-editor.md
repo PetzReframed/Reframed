@@ -21,6 +21,16 @@ Choose **Help** in the editor or **Help Topics → Petz Reframed → AI Asset Ed
 
 Keep the token private. A client on another device cannot use the loopback address. The browser game and the Docker server have no editor listener.
 
+### MCP Work Folder
+
+Below the connection controls, **MCP Work Folder** configures a dedicated local directory for MCP file exchange and creates an `exports` subfolder inside it automatically. By default it uses `mcp` inside the game installation folder (`mcp/exports` for exports), falling back to `mcp` inside the local desktop application data directory only when the installation directory is read-only.
+
+- **Browse…** opens the system folder picker to choose another work folder (saved in `mcp-settings.json` in the desktop configuration directory).
+- **Open** opens the `exports` subfolder in the system file manager.
+- **Reset** returns to the default `mcp` folder inside the game installation directory.
+
+Only the editor interface can change or pick the work folder. Connected MCP clients can inspect the active paths through `editor_target` (`workFolder`, `exportFolder`, `defaultWorkFolder` and `isDefaultWorkFolder`), read and write relative paths strictly confined inside the work folder (`list_work_files`, `stage_work_file`, `write_work_file` and the `workFile` argument on import and texture tools), and write exports directly into `exports/`.
+
 ## Choose a game
 
 The editor remembers the target. Stop MCP to switch targets, then reconnect. The client can call `editor_target` for the current formats and limits. The tool list changes with the selection. Existing drafts keep their original data. The Test Pen and **Install** always use Reframed.
@@ -104,17 +114,17 @@ The Test Pen and installed standalone Reframed items apply these values when cre
 
 ### Export and install
 
-**Export** downloads the selected file for the chosen game. If it has linked files, choose **Include files** for a ZIP or **File only** for the selected draft. **Install** shows a confirmation before making any change. The client can request a review but cannot confirm it.
+**Export…** packages the selected draft (or all selected drafts) into a `.zip` download for the chosen game and writes a copy into the MCP work folder's `exports` subfolder when available. If a selected draft has required linked files, choose **Include files** to pack them together in the ZIP or **File only** to include only the selected drafts. **Install…** lists every selected draft and its required linked assets for confirmation before making any change. The client can request a review with `request_install` but cannot confirm it.
 
-On Reframed and Petz 5, creating or editing toys, clothes and breeds always produces new standalone files with distinct non-stock names and unused IDs rather than replacing built-in game assets. **Install** adds each file into File Manager without overwriting built-in or existing files.
+On Reframed and Petz 5, creating or editing toys, clothes and breeds always produces new standalone files with distinct non-stock names and unused IDs rather than replacing built-in game assets. **Install** pre-validates all required files before writing, reuses identical dependencies that are already stored in File Manager, and installs new files in dependency order (textures and palettes first, then breeds, clothes and toys with their saved item adjectives, voices, Case skins, songs and custom rooms, and finally pets) without overwriting built-in or conflicting files.
 
 | File | What Install does |
 | --- | --- |
-| Pet (`.pet`) | Adds a copy through the game’s pet importer. Choose a distinct name. |
+| Pet (`.pet`) | Installs required linked breeds, textures, palettes, garments and voices first, imports a copy of the pet, assigns its linked custom voice and turns on **Enable Transparency**, **Textured Irises** or **Enable Palette Swaps** for that pet when required. Choose a distinct pet name. |
 | Breed (`.cat`, `.dog`, `.pig`, `.bunny`) | Adds a new standalone breed to File Manager with its own name and unused ID. Existing breeds stay intact. |
 | Case skin (`.bmp`), music (`.wav`), scene (`.env`) | Adds a new skin, song or custom room through the game’s file handlers without replacing built-in files. |
-| Palette or texture (`.bmp`), sounds (`.pzsound`) | Adds the file to its File Manager category. Assign it there. |
-| Toy (`.toy`), clothing (`.clo`) | Adds a new standalone toy or garment to File Manager with its own name and unused ID, leaving built-in items untouched. Shelves update during play. |
+| Palette or texture (`.bmp`), sounds (`.pzsound`) | Adds the file to its File Manager category, or installs and links it automatically when required by an installed pet, breed or garment. |
+| Toy (`.toy`), clothing (`.clo`) | Adds a new standalone toy or garment (with any saved item adjectives) to File Manager with its own name and unused ID, leaving built-in items untouched. Shelves update during play. |
 
 To reopen a breed, toy or garment exported for Petz 5 or Reframed, extract its file and choose **Open File** in the editor (or pass it through `import_appearance`). Custom names and IDs are preserved. The editor checks all changes against the installed template. Supply loose textures separately through `import_asset` and link them again before a trial. File Manager handles the other files in a bundle.
 
@@ -126,7 +136,7 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 
 | Task | Tools |
 | --- | --- |
-| Check the target and transfer drafts | `editor_target`, `upload_chunk`, `import_asset`, `import_appearance`, `discard_upload`, `export_asset`, `export_bundle` |
+| Check the target and transfer drafts | `editor_target`, `list_work_files`, `stage_work_file`, `write_work_file`, `upload_chunk`, `import_asset`, `import_appearance`, `discard_upload`, `export_asset`, `export_bundle` |
 | Choose a Petz 4 original template | `import_breed_template`, `import_item_template` |
 | Edit a filmstrip or make Petz 4 Playpen wallpaper | `inspect_filmstrip`, `edit_filmstrip`, `create_wallpaper` |
 | Set proportions, personality, voice and palette | `pet_traits`, `pet_set_traits` |
@@ -151,7 +161,9 @@ Each workbench holds up to 32 drafts totaling 32 MiB. The preview holds 12 items
 
 ### Sharing files
 
-Send base64 chunks of up to 384 KiB each. Supply the total byte size on the first call, then use the returned `uploadId` and `nextOffset`. Pending uploads share 16 MiB. Release them with `discard_upload` or stop MCP. To get a draft back, read `export_asset` until `nextOffset` is null and verify the SHA-256 digest. Use `export_bundle` for multiple files. It includes linked breeds, clothing, textures, palettes and voices. Add other dependencies by ID. Install those separately in Reframed. To discard a linked file, first discard the drafts that still use it.
+When the desktop **MCP Work Folder** is available (reported as `workFolder` and `exportFolder` by `editor_target`), clients can exchange files directly inside that folder without base64 chunking. Call `list_work_files` (with optional `exportsOnly: true`) to inspect files in the work folder, pass a relative `workFile` path directly to `import_asset`, `import_appearance`, `import_breed_template`, `import_item_template`, `create_texture` or `edit_texture`, or call `stage_work_file` to load a work-folder file into an `uploadId` for any other authoring tool. Use `write_work_file` to save a draft (`assetId`), staged upload (`uploadId`) or base64 payload (`data`) to a relative path inside the work folder. Both `export_asset` and `export_bundle` automatically write a copy into `exportFolder` on the initial call (returning `exportedPath` and `exportFolder`); pass optional `fileName` to choose the filename in `exports/`, `saveToExportFolder: false` to skip writing to disk, or `includeData: false` to export directly to `exports/` without returning base64 chunks.
+
+You can also transfer bytes in memory with `upload_chunk`: send base64 chunks of up to 384 KiB each, supply the total byte size on the first call, then use the returned `uploadId` and `nextOffset`. Pending uploads share 16 MiB. Release them with `discard_upload` or stop MCP. To read bytes back over MCP, call `export_asset` or `export_bundle` until `nextOffset` is null and verify the SHA-256 digest. `export_bundle` packs one or more drafts into a ZIP and includes required linked breeds, clothing, textures, palettes and voices unless `includeLinked` is set to `false`. In Reframed, **Install** installs those required linked drafts together with the pet or item automatically. To discard a linked file, first discard the drafts that still use it.
 
 ### Colors and textures
 
@@ -299,11 +311,11 @@ For an uninterrupted observation, pass `"lockInput":true` to `pen_run`. This blo
 
 ## Implementation and checks
 
-The [desktop listener](../../../desktop/src/asset_editor.rs) serves one session at a time. The game page polls using a separate private key. Loss of the page expires the session after two minutes. Only the [desktop bundle](../../../desktop/src/asset-editor.js) registers the [authoring tools](../../../desktop/src/editor-workspace.js).
+The [desktop listener](../../../desktop/src/asset_editor.rs) serves one session at a time, and [mcp_work_folder.rs](../../../desktop/src/mcp_work_folder.rs) with [editor-work-folder.js](../../../desktop/src/editor-work-folder.js) confines MCP work-folder reads, writes and exports to the configured folder. The game page polls using a separate private key. Loss of the page expires the session after two minutes. Only the [desktop bundle](../../../desktop/src/asset-editor.js) registers the [authoring tools](../../../desktop/src/editor-workspace.js).
 
 The [editor](../../../desktop/src/asset-editor.js) docks beside the main game window during a trial. The [capture tool](../../../desktop/src/editor-trial.js) reads the game canvas only when the client requests a picture of the active trial. The [scene helper](../../../web/petz/browser-asset-trial-scene.js) creates a temporary Area with Playpen physics and a private background. It switches the active room reference without running normal travel, so only the cursor moves. Ending a trial removes its actors, releases its temporary resources and restores the original view.
 
-The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover staged files and session isolation. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies desktop host responses and checks that the trial uses the original game worker, hides the Case and returns to the previous room without adding a saved pet. Rust tests exercise the actual loopback listener.
+The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) and [install, export and work-folder tests](../../../desktop/tests/editor-install-export-work.test.mjs) cover staged files, session isolation, dependency-ordered installation, ZIP bundle exports and work-folder tools. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies desktop host responses and checks that the trial uses the original game worker, hides the Case and returns to the previous room without adding a saved pet. Rust tests exercise the actual loopback listener.
 
 ## Bugs
 
@@ -327,3 +339,4 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 - [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)
 - [The room shifted sideways after closing the AI Asset Editor](bugs/port/asset-editor-room-return.md)
 - [Reframed JSON and ZIP breeds and items failed to reopen in the AI Asset Editor](bugs/port/editor-reframed-breed-loading.md)
+- [Export failed to download a ZIP and Install omitted required linked assets in the AI Asset Editor](bugs/port/asset-editor-export-and-install.md)

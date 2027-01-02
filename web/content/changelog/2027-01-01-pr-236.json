@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Modernized and fixed the starting tips on the loading screen across Petz Reframed, Oddballz Reframed, and Babyz Reframed, removing outdated URLs, duplicates, and unavailable features while adding tips for Reframed features."
+    }
+  ]
+}

@@ -453,8 +453,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
 <script>
 {play_foley("Kitchen")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
-document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
-document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
+document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot, "pets"));
+document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail, undefined, "pets"));
 {toy_lines}
 </script>{scripts}"""
     modules = (*ROOM_MODULES, BUTTERFLY_MODULE) if visitors else ROOM_MODULES

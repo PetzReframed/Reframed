@@ -798,10 +798,11 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
   // PetzApp::DoWM_KEYDOWN (VA 0x50dbf8) lets Space take a photo without a free hand. Leave focused
   // controls and keyboard toys their own Space, and don't fill the gallery with key repeats under Auto Save.
   doc.addEventListener("keydown", event => {
-    if (event.key !== " " || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey ||
+    const matched = doc.babyzKeybinds ? doc.babyzKeybinds.matches("photo", event) : event.key === " ";
+    if (!matched || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey ||
         event.metaKey || event.shiftKey || event.target !== doc.body || doc.body.isContentEditable ||
         controls.hidden || button.hidden ||
-        doc.querySelector("dialog[open]:not(#babyz-camera), :popover-open, #house-nav:not([hidden])")) return;
+        doc.querySelector("dialog[open]:not(#babyz-camera), [aria-modal='true'], :popover-open, #house-nav:not([hidden])")) return;
     event.preventDefault();
     if (!event.repeat) return press();
   });
@@ -820,14 +821,21 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     ready().then(({settings}) => {
       box.checked = settings.autoSave;
       box.disabled = false;
+      let openingAutoSave = settings.autoSave;
       const refresh = () => { box.checked = settings.autoSave; };
       const save = () => settings.setAutoSave(box.checked);
+      settings.subscribe(refresh);
+      box.addEventListener("change", save);
       if (form) {
-        form.addEventListener("babyz-options-open", refresh);
+        form.addEventListener("babyz-options-open", () => {
+          openingAutoSave = settings.autoSave;
+          refresh();
+        });
+        form.addEventListener("babyz-options-cancel", () => {
+          if (settings.autoSave !== openingAutoSave) settings.setAutoSave(openingAutoSave);
+          refresh();
+        });
         form.addEventListener("submit", save);
-      } else {
-        settings.subscribe(refresh);
-        box.addEventListener("change", save);
       }
     }, () => {});
   }

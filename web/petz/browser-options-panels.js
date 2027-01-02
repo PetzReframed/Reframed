@@ -106,7 +106,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    select.className='nd-combo';select.setAttribute('aria-label',title);Object.assign(select.style,{flex:'1',minWidth:'0'});
    label.appendChild(node('span',title));label.appendChild(select);palettes.appendChild(label);
    p.controls.push({element:select,allowed:()=>fields.enablePaletteSwaps.checked});
-   check(palettes,'unlockPalette');palettes.appendChild(node('p',t('hex.note')));
+   check(palettes,'unlockPalette');check(palettes,'keepItemSystemColors');palettes.appendChild(node('p',t('hex.note')));
    const genes=group('genetics');check(genes,'tweakEyelidColors');genes.appendChild(node('p',t('hex.genesNote')));
    const choice=(name,text)=>{const item=node('option',text);item.value=name;select.appendChild(item);};
    choice('',t('hex.game'));

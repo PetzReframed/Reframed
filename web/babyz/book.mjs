@@ -279,7 +279,8 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       // Without the page's storage only the page's baby is listed.
     }
     // The roster already has the latest name after a rename in another tab.
-    const own = !house && babyName();
+    const currentHouse = typeof house === "function" ? house() : house;
+    const own = !currentHouse && babyName();
     if (own) names.add(own);
     names.delete("");
     return [...names];
@@ -801,8 +802,9 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       if (unsavedCaption && !saveCaption()) return;
       // A single portrait of the active resident needs the same rename checks as
       // a group shot. Prepared pages can still have a book without a roster.
-      const ids = adoptions ?? (house && [house.active]);
-      const pictured = ids && picturedBooks(storage, ids, house);
+      const currentHouse = typeof house === "function" ? house() : house;
+      const ids = adoptions ?? (currentHouse && [currentHouse.active]);
+      const pictured = ids && picturedBooks(storage, ids, currentHouse);
       let owners = pictured ?? [babyName() || typed], caption = NEW_CAPTION;
       if (owners.length > 1) {
         const items = owners.slice().sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
@@ -817,7 +819,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
         owners = [typed];
       }
       function checkNames() {
-        if (pictured && picturedBooks(storage, ids, house).some((owner, index) => owner !== pictured[index])) {
+        if (pictured && picturedBooks(storage, ids, currentHouse).some((owner, index) => owner !== pictured[index])) {
           throw new Error("A baby in this photo was renamed. Choose the books again.");
         }
       }

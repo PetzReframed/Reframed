@@ -47,7 +47,7 @@ test('an upload cannot name itself as a trusted breed or use a different target'
 test('the Petz 4 item catalog lists standalone-capable original names and rejects unrecognized programs',async()=>{
  const {call,drafts}=editor(new Uint8Array(1024));
  const names=new Set();
- for(const [kind,count] of [['toy',102],['clothes',133]]){
+ for(const [kind,count] of [['toy',104],['clothes',133]]){
   const {templates}=await call('list_asset_templates',{kind});
   assert.equal(templates.length,count);
   for(const {name,templateId,importTool} of templates){

@@ -1884,6 +1884,48 @@ test("2D and 3D Petz toy sessions expose worker-safe texture getters and handle 
       if (defaultShot.rgba[i] !== overriddenShot.rgba[i]) differs = true;
     }
     assert.equal(differs, true, "Per-toy Hex options texture override must replace embedded 3D toy BMP");
+
+    // 5. Uploaded 3D toy with an external missing texture surfaces path guidance and resolves live on addCustomTexture.
+    const externalTex3dBytes = buildSyntheticPe32([
+      {
+        type: "LNZ",
+        name: "BALL_EXT",
+        bytes: asciiBytes("[Texture List]\r\n\\Resource\\Textures\\Toys\\missing_coat.bmp 1\r\n[Ballz Info]\r\n20 244 0 0 2 0 -1 0\r\n"),
+      },
+      { type: "BHD", name: "BALL_EXT", bytes: texBhd },
+      { type: "BDT", name: "BALL_EXT0", bytes: texBdts.get(0) },
+    ]);
+    const missingTexToy = await ws.addUploadedPetzToy(32, {
+      bytes: externalTex3dBytes,
+      fileName: "ExternalTexBall.toy",
+    });
+    assert.deepEqual(missingTexToy.textureNames, ["MISSING_COAT"]);
+    assert.deepEqual(missingTexToy.missingTextures, ["MISSING_COAT"]);
+    assert.equal(missingTexToy.textureDetails.length, 1);
+    assert.equal(missingTexToy.textureDetails[0].status, "missing");
+    assert.equal(missingTexToy.textureDetails[0].fileName, "missing_coat.bmp");
+    assert.equal(missingTexToy.textureDetails[0].hintPath, "Resource\\Textures\\Toys\\missing_coat.bmp");
+    assert.ok(
+      missingTexToy.notices.some((msg) => msg.includes("Missing texture: missing_coat.bmp") && msg.includes("Resource\\Textures\\Toys")),
+      `Expected missing texture notice with authored folder hint, got: ${JSON.stringify(missingTexToy.notices)}`
+    );
+    const untexturedShot = (await missingTexToy.render({ clip: 0, view: "front", raw: true })).shots[0];
+    assert.ok(untexturedShot.rgba.some((v, idx) => idx % 4 === 3 && v > 0), "Missing-texture 3D toy must still render shaded balls");
+
+    await ws.addCustomTexture(texB, "missing_coat.bmp");
+    const recoveredShot = (await missingTexToy.render({ clip: 0, view: "front", raw: true })).shots[0];
+    assert.deepEqual(missingTexToy.missingTextures, []);
+    assert.equal(missingTexToy.textureDetails[0].status, "uploaded");
+    assert.equal(
+      missingTexToy.notices.some((msg) => /missing texture/i.test(msg)),
+      false,
+      `Missing texture notice must clear once uploaded, got: ${JSON.stringify(missingTexToy.notices)}`
+    );
+    let recoveredDiffers = untexturedShot.rgba.length !== recoveredShot.rgba.length;
+    for (let i = 0; !recoveredDiffers && i < untexturedShot.rgba.length; i++) {
+      if (untexturedShot.rgba[i] !== recoveredShot.rgba[i]) recoveredDiffers = true;
+    }
+    assert.equal(recoveredDiffers, true, "Live addCustomTexture must re-texture the 3D toy on next render");
   } finally {
     ws.dispose();
   }

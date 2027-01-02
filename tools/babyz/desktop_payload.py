@@ -84,7 +84,8 @@ def write_babyz_payload(root: Path, house: Path, bundle: Path | None = None) -> 
                     ignore=shutil.ignore_patterns('__pycache__'))
     content = root / 'content'
     content.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(WEB_ROOT / 'content' / 'voice-aliases.json', content / 'voice-aliases.json')
+    for filename in ('voice-aliases.json', 'licence.md', 'about.md'):
+        shutil.copyfile(WEB_ROOT / 'content' / filename, content / filename)
     _write_json(content / 'changelog.json', {'entries': read_changelog(game_root('petz'))})
 
     _write_json(root / 'api/voice-engine', write_desktop_voice(root))

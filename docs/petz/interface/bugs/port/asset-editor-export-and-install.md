@@ -1,0 +1,14 @@
+# Export failed to download a ZIP and Install omitted required linked assets in the AI Asset Editor
+
+[AI Asset Editor](../../asset-editor.md)
+
+Exporting or installing drafts from the AI Asset Editor failed in two ways:
+
+- Choosing **Export…** on desktop cancelled or dropped the download, and single drafts without linked files exported raw files instead of a `.zip` package while multi-select disabled **Export…**. In [main.rs](../../../../../desktop/src/main.rs), `on_navigation` rejected every non-`http` scheme including same-origin `blob:` URLs, and `WebviewWindowBuilder` had no `on_download` handler (causing WKWebView and WebKitGTK to cancel downloads).
+- Choosing **Install…** installed only the single selected draft and asked the player to install linked files separately. Installing a pet before its custom breed left the imported pet unloaded, custom voices built with action rows stayed silent until assigned per pet, and pets using keyed transparent textures (`253`) or textured irises kept those per-pet Hex Options disabled.
+
+[main.rs](../../../../../desktop/src/main.rs) now permits same-origin `blob:` navigations and enables WebView downloads for same-origin `http:` and `blob:` URLs, and [native-application-page.js](../../../../../web/petz/native-application-page.js) serves `.zip` downloads with `application/zip`. [asset-editor.js](../../../../../desktop/src/asset-editor.js) and [editor-transfer.js](../../../../../desktop/src/editor-transfer.js) package single and multi-draft exports as `.zip` archives (with **Include files** or **File only** when linked assets are present) and also save exported copies into an `exports` subfolder inside a configurable **MCP Work Folder** ([mcp_work_folder.rs](../../../../../desktop/src/mcp_work_folder.rs), [editor-work-folder.js](../../../../../desktop/src/editor-work-folder.js)) defaulting to `mcp` inside the game installation folder.
+
+[editor-workspace.js](../../../../../desktop/src/editor-workspace.js) and [editor-install.js](../../../../../desktop/src/editor-install.js) now collect all required linked and referenced session drafts (breeds, loose textures, palettes, garments with item adjectives and voice packs), pre-validate conflicts before writing, install and sync files in dependency order before importing pets, reuse identical dependencies already stored in File Manager, bind custom voices to the pet and enable required per-pet Hex Options (`enableTransparency`, `texturedIrises` and `enablePaletteSwaps`).
+
+The [desktop unit tests](../../../../../desktop/tests/editor-install-export-work.test.mjs) and Rust unit tests in [main.rs](../../../../../desktop/src/main.rs) and [mcp_work_folder.rs](../../../../../desktop/src/mcp_work_folder.rs) verify WebView download filtering, work-folder confinement and defaults, ZIP export bundles and dependency-ordered installation.

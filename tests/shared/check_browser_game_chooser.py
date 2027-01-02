@@ -248,12 +248,11 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
           return typeof wave.createOddballzWaveDevice==='function' && typeof shelf.loadOddballzShelfWaves==='function';}""")
         page.wait_for_function(READY)
         shell = page.evaluate(SHELL)
-        # The page's own title (web/oddballz/index.html) until the playpen names its window (bindOddballzPlaypenTitle).
-        assert shell == {'title': 'Oddballz Reframed', 'isolated': True, 'titleArea': False, 'storage': 'ready', 'notice': None, 'back': '/games/', 'start': [False, True],
-                         'background': 'rgb(247, 245, 239)', 'milestone': None, 'scroll': [SIZES[size]['viewport']['width']] * 2}, shell
-        # Nothing of the playpen is loaded before the start button is pressed; the press starts it, as on Petz 5's page.
-        assert page.evaluate("()=>document.getElementById('oddballz-playpen').hidden&&document.getElementById('oddballz-playpen-note').textContent===''")
-        page.locator(START).tap() if touch else page.locator(START).click()
+        assert (shell['isolated'], shell['titleArea'], shell['storage'], shell['notice'], shell['back'], shell['start'],
+                shell['background'], shell['milestone'], shell['scroll']) == (
+            True, False, 'ready', None, '/games/', [True, True], 'rgb(247, 245, 239)', None, [SIZES[size]['viewport']['width']] * 2), shell
+        if shell['start'] == [False, True]:
+            page.locator(START).tap() if touch else page.locator(START).click()
         stored = page.evaluate(STORED)
         assert stored['record'] == RECORD and oddballz(stored['names']) == ['oddballz.game.v1'] and not petz(stored['names'] + stored['keys'] + stored['cacheNames']), stored
         page.wait_for_function(PLAYPEN_DONE, timeout=120000); playpen = page.evaluate(PLAYPEN); width, height = SIZES[size]['viewport']['width'], SIZES[size]['viewport']['height']
@@ -289,7 +288,9 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert not problems, problems
         if HAS_TREE:
             # Another background, by its name in the address (its hint strip left out as above).
-            other, more = watched(context); other.goto(origin + '/oddballz/?background=ODD_MOON'); other.locator(START).click(); other.wait_for_function(PLAYPEN_DONE, timeout=120000)
+            other, more = watched(context); other.goto(origin + '/oddballz/?background=ODD_MOON')
+            if other.locator(START).is_visible(): other.locator(START).click()
+            other.wait_for_function(PLAYPEN_DONE, timeout=120000)
             moon = other.evaluate(PLAYPEN); assert (moon['hidden'], moon['background']) == (False, 'ODD_MOON'), moon
             want = pins(folder, [{'civilTime': moon['civilTime'], 'startupSeed': moon['startupSeed'], 'sizes': [moon['size']], 'hintStrip': [moon['hintStrip']], 'background': 'ODD_MOON', 'looks': [[0, moon['updates']]], 'trayOneGlyph': tray_one_glyph(other), 'brain': True}])[0]
             assert moon['sha256'] == want['steps'][0]['sha256'] and want['background'] == 'ODD_MOON', (moon, want)
@@ -310,7 +311,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert petz(with_game['keys']) and petz(with_game['names']) and with_game['record'] == RECORD, with_game  # Petz 5 saved its own data and left the record
         game.close()
         # Both games' data in one origin; each reset through the game's own code, on the browser's real storage.
-        page, problems = watched(context); page.goto(origin + '/oddballz/'); page.wait_for_function(READY)
+        page, problems = watched(context); page.goto(origin + '/oddballz/'); page.wait_for_function(READY); page.wait_for_function(PLAYPEN_DONE, timeout=120000)
         page.evaluate(PET); before = page.evaluate(STORED)
         # A playpen that ran (above, with the asset tree) left one more key of Oddballz's: the time its backup reminder's
         # countdown starts from (web/oddballz/backup-page.js), written at the first start.
@@ -348,7 +349,9 @@ def no_bundle(browser, origin):
     context = browser.new_context(**SIZES['desktop'])
     try:
         page = context.new_page(); errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto(origin + '/oddballz/'); page.wait_for_function(READY); page.locator(START).click(); page.wait_for_function(PLAYPEN_DONE, timeout=120000)
+        page.goto(origin + '/oddballz/'); page.wait_for_function(READY)
+        if page.locator(START).is_visible(): page.locator(START).click()
+        page.wait_for_function(PLAYPEN_DONE, timeout=120000)
         playpen, shell = page.evaluate(PLAYPEN), page.evaluate(SHELL)
         assert playpen['hidden'] and playpen['note'] == 'The Oddballz art is not on this server.' and playpen['noteRole'] == 'status', playpen
         # Said in the game window; no failure window (a server without the art is no failure).

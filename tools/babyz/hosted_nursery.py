@@ -98,13 +98,14 @@ def _page_modules(imports, asset):
 START_PAGE_STYLE = """
 :root { color-scheme:light }
 body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,sans-serif }
-#babyz-start-host[data-mounting=true] { position:fixed; inset:0; z-index:9999; background:#f7f5ef }
-#babyz-start-host > main { max-width:min(1056px, 100vw) !important; box-sizing:border-box; padding:16px !important; margin:0 auto !important }
+#babyz-start-host, #babyz-start-host[data-mounting=true] { position:fixed; inset:0; z-index:9999; background:#285b60; overflow:hidden }
+#babyz-start-host > main { max-width:none !important; width:100% !important; height:100vh !important; height:100dvh !important;
+  box-sizing:border-box; padding:0 !important; margin:0 !important }
 #babyz-start-host [data-game-view] { overflow:hidden !important; position:relative;
-  width:min(1024px, 100%, calc((100dvh - 32px) * var(--room-aspect, 1024 / 768))) !important;
-  aspect-ratio:var(--room-aspect, 1024 / 768); margin:0 auto !important;
+  width:100% !important; height:100% !important; aspect-ratio:auto !important; margin:0 !important;
   border:0; box-sizing:border-box }
 #babyz-start-host [data-game-view] > div:first-child { width:100% !important; height:calc(100% + 26px) !important }
+#babyz-start-host [data-game-view] > div:nth-child(2) { top:22px !important }
 #babyz-start-host :is(#house-toolbar, [data-idle-bar]) { position:absolute; left:0; top:0; right:0; z-index:10001;
   display:flex; align-items:stretch; height:22px; padding:0; box-sizing:border-box;
   background:ButtonFace; color:ButtonText; border:0;
@@ -131,25 +132,18 @@ body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,san
   pointer-events:none; z-index:10000 }
 #babyz-start-host #babyz-photos > p, #babyz-start-host #babyz-photos > button, #babyz-start-host #babyz-photos [data-browser-options] > * { pointer-events:auto }
 @media (max-width:1055px) {
-  html:not([data-reframed-desktop=true]) #babyz-start-host > main { padding:8px !important }
-  html:not([data-reframed-desktop=true]) #babyz-start-host [data-game-view] {
-    width:min(100%, calc((100dvh - 16px) * var(--room-aspect, 1024 / 768))) !important }
   html:not([data-reframed-desktop=true]) #babyz-start-host .house-menu > button { min-height:44px }
 }
 html[data-reframed-desktop=true], html[data-reframed-desktop=true] body {
-  height:100dvh; overflow:hidden; background:#202020 }
+  height:100dvh; overflow:hidden; background:#285b60 }
 html[data-reframed-desktop=true] #babyz-start-host,
 html[data-reframed-desktop=true] #babyz-start-host[data-mounting=true] {
-  position:fixed; inset:0; background:#202020 }
+  position:fixed; inset:0; background:#285b60 }
 html[data-reframed-desktop=true] #babyz-start-host > main {
   position:fixed; inset:0; max-width:none !important; width:100% !important; height:100% !important;
-  padding:0 !important; margin:0 !important; display:flex; align-items:center; justify-content:center;
-  background:#202020 }
+  padding:0 !important; margin:0 !important; background:#285b60 }
 html[data-reframed-desktop=true] #babyz-start-host [data-game-view] {
-  --desktop-room-width:min(100vw, calc((100dvh - 22px) * var(--room-w, 1024) / var(--room-h, 768)));
-  width:var(--desktop-room-width) !important;
-  height:calc(22px + var(--desktop-room-width) * var(--room-h, 768) / var(--room-w, 1024)) !important;
-  aspect-ratio:auto !important; margin:0 !important }
+  width:100% !important; height:100% !important; aspect-ratio:auto !important; margin:0 !important }
 html[data-reframed-desktop=true] #babyz-start-host [data-game-view] > div:nth-child(2) { top:22px !important }
 """
 

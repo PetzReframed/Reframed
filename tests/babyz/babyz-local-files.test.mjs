@@ -1305,7 +1305,7 @@ test("Textures keeps 8-bit and 16-bit bitmaps, routes a baby's listed textures o
     const {view} = page;
     await page.open();
     assert.deepEqual(view.all("[data-local-files-folder]").map(node => node.dataset.localFilesFolder),
-      ["babies", "grandma", "photos", "books", "textures", "palettes", "skinz"]);
+      ["babies", "grandma", "photos", "books", "textures", "palettes", "skinz", "splash"]);
 
     // Direct upload into Textures accepts both 8-bit indexed and 16-bit XRGB1555 bitmaps, and refuses non-bitmaps.
     const braidBmp = bitmapFile({width: 8, height: 8, bits: 8, seed: 3});
@@ -1465,9 +1465,16 @@ test("Skinz keeps 800x600 24-bit bitmaps and converts PNGs, ticks the active ski
     ]);
 
     // Tick Ocean.bmp (converted from Ocean.png), download it, then delete it and verify fallback to Default.
+    const readPetzSkinPath = () => {
+      const reg = JSON.parse(storage.getItem("petz-native.application.v1:80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4.00.00"));
+      const bytes = reg.values.find(v => v.name === "CASE SKINNAME").bytes;
+      return String.fromCharCode(...bytes.slice(0, bytes.indexOf(0)));
+    };
     view.row("Ocean.bmp").querySelector("[data-local-files-check]").click();
     view.row("Ocean.bmp").click();
     assert.equal(storage.getItem("babyz:petz-case-skin"), "custom:ocean.bmp");
+    assert.equal(readPetzSkinPath(), "C:\\Petz\\Skinz\\ocean.bmp");
+    assert.equal(JSON.parse(storage.getItem("petz-local-files.active")), 2);
     assert.equal(skinChanges.at(-1), "custom:ocean.bmp");
 
     view.button("Download").click();
@@ -1481,4 +1488,5 @@ test("Skinz keeps 800x600 24-bit bitmaps and converts PNGs, ticks the active ski
     await localFilesIdle(view);
     assert.equal(view.row("Ocean.bmp"), null);
     assert.equal(storage.getItem("babyz:petz-case-skin"), "Default");
+    assert.equal(readPetzSkinPath(), "\\Skinz\\default.bmp");
   });

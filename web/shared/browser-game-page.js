@@ -1,4 +1,5 @@
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
+import {LOADING_PICTURE_CACHE,cacheCustomLoadingScreen,normalizeSelectedLoadingScreen,readCachedCustomLoadingScreen} from './browser-loading-picture.js';
 // The game page both games show (Petz 5: petz/native-application-page.js; Oddballz: oddballz/app.js): the page's column,
 // the game view with the 1024 by 768 game area in it, the start button with the game's icon over the middle of the game
 // area, the loading line that takes its place, and the notices over the game. What a game does when its start button is
@@ -66,7 +67,7 @@ export function fillBrowserGamePage(page,viewport,set=(node,styles)=>Object.assi
  set(viewport,{overflow:'hidden',height:'100%',marginBottom:'0'});
 }
 const decodedLoadingPictures=new Map();
-const LOADING_PICTURE_CACHE='reframed-loading-pictures-v1';
+const SPLASH_TIP_INTERVAL_MS=4200;
 
 // Builds a standard bottom-up 24-bit BMP Blob from decoded RGBA pixels without main-thread PNG compression overhead.
 function rgbaToBmpBlob(image,BlobCtor){
@@ -188,7 +189,66 @@ function paintLoadingPicture(canvas,url,view,loadPictureKeeper,onReady=null,onFa
  }).catch(()=>{onFallback?.();});
 }
 
-export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,loadLabel='Load',loadPictureKeeper=null,fill=false}){
+function drawCustomSplashImage(canvas,ctx,img){
+ const targetW=812,targetH=792;
+ canvas.width=targetW;canvas.height=targetH;
+ ctx.fillStyle='#285b60';ctx.fillRect(0,0,targetW,targetH);
+ const iw=img.naturalWidth,ih=img.naturalHeight;
+ if(iw>0&&ih>0){
+  const aspect=iw/ih,splashAspect=targetW/targetH;
+  if(Math.abs(aspect-splashAspect)<=0.045){
+   ctx.drawImage(img,0,0,targetW,targetH);
+  }else{
+   const safeH=732,scale=Math.min(targetW/iw,safeH/ih),dw=Math.round(iw*scale),dh=Math.round(ih*scale);
+   ctx.drawImage(img,Math.round((targetW-dw)/2),Math.round((safeH-dh)/2),dw,dh);
+  }
+ }
+ canvas.dataset.loaded='true';
+}
+
+function paintCustomLoadingPicture(canvas,customLoading,view,onReady=null,onFallback=null){
+ const game=customLoading?.game,selected=normalizeSelectedLoadingScreen(customLoading?.name);
+ if(!game||!selected||typeof canvas?.getContext!=='function'){onFallback?.();return;}
+ void (async()=>{
+  let blob=await readCachedCustomLoadingScreen(view,game,selected);
+  if(!blob&&typeof customLoading.loadBytes==='function'){
+   const bytes=await customLoading.loadBytes(selected);
+   if(bytes instanceof Uint8Array&&bytes.length>54){
+    await cacheCustomLoadingScreen(view,game,selected,bytes);
+    const BlobCtor=view?.Blob??globalThis.Blob;
+    if(typeof BlobCtor==='function')blob=new BlobCtor([bytes],{type:'image/bmp'});
+   }
+  }
+  if(!blob||typeof view?.URL?.createObjectURL!=='function'||typeof view?.Image!=='function'){onFallback?.();return;}
+  const ctx=canvas.getContext('2d');
+  if(!ctx){onFallback?.();return;}
+  const blobUrl=view.URL.createObjectURL(blob);
+  view.addEventListener?.('pagehide',()=>{try{view.URL.revokeObjectURL?.(blobUrl);}catch{}},{once:true});
+  let finished=false;
+  const finish=img=>{
+   if(finished)return;finished=true;
+   if(img&&img.naturalWidth>0&&img.naturalHeight>0){
+    drawCustomSplashImage(canvas,ctx,img);
+    canvas.dataset.customLoading=selected;
+    if(typeof onReady==='function')onReady(blobUrl);
+   }else{
+    try{view.URL.revokeObjectURL?.(blobUrl);}catch{}
+    onFallback?.();
+   }
+  };
+  const img=new view.Image();
+  img.onload=()=>finish(img);img.onerror=()=>finish(null);img.src=blobUrl;
+  if(typeof img.decode==='function')void img.decode().then(()=>finish(img),()=>finish(null));
+ })().catch(()=>{onFallback?.();});
+}
+
+function fitSplashTipFont(label,text){
+ const len=String(text??'').length;
+ const px=len>78?8.5:len>68?9.5:len>58?10:11;
+ label.style.fontSize=px===11?'':`${px}px`;
+}
+
+export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,loadLabel='Load',loadPictureKeeper=null,loadingTips=null,loadingTipStorage=null,loadingTipKey=null,customLoading=null,fill=false}){
  const view=doc.defaultView;
  suppressBrowserContextMenu(view);
  const page=doc.createElement('main'),start=doc.createElement('button'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
@@ -230,17 +290,69 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
   bar.append(barFill);progress.append(picture,bar);
   if(loadingBarBottom)progress.style.setProperty?.('--loading-bar-bottom',loadingBarBottom);
   if(loadingBarInset)progress.style.setProperty?.('--loading-bar-inset',loadingBarInset);
-  paintLoadingPicture(picture,loadingPicture,view,loadPictureKeeper,blobUrl=>{
+  const onSplashReady=blobUrl=>{
    if(start.dataset.runSplashLoaded==='true')return;
    start.style.setProperty?.('--run-splash-image',`url(${blobUrl})`);
    start.dataset.runSplashLoaded='true';
-  },()=>{
+  };
+  const onSplashFallback=()=>{
    if(!start.dataset.runSplashLoaded)start.dataset.runSplashLoaded='fallback';
-  });
+  };
+  const paintDefault=()=>paintLoadingPicture(picture,loadingPicture,view,loadPictureKeeper,onSplashReady,onSplashFallback);
+  if(normalizeSelectedLoadingScreen(customLoading?.name)){
+   paintCustomLoadingPicture(picture,customLoading,view,onSplashReady,paintDefault);
+  }else paintDefault();
+ }
+ const tips=Array.isArray(loadingTips)&&loadingTips.length?loadingTips:null;
+ let tipIndex=-1,tipTimer=null;
+ function stopTipTimer(){
+  if(tipTimer!==null){view?.clearInterval?.(tipTimer);tipTimer=null;}
+ }
+ function nextSplashTip(){
+  if(!tips)return '';
+  if(tipIndex<0){
+   let stored=NaN;
+   if(loadingTipStorage&&loadingTipKey){
+    try{stored=Number.parseInt(loadingTipStorage.getItem(loadingTipKey)??'',10);}catch{}
+   }
+   if(Number.isInteger(stored)&&stored>=0&&stored<tips.length){
+    tipIndex=stored;
+   }else{
+    tipIndex=Math.floor(Math.random()*tips.length)%tips.length;
+   }
+   if(loadingTipStorage&&loadingTipKey){
+    try{loadingTipStorage.setItem(loadingTipKey,String((tipIndex+1)%tips.length));}catch{}
+   }
+  }else{
+   tipIndex=(tipIndex+1)%tips.length;
+   if(loadingTipStorage&&loadingTipKey){
+    try{loadingTipStorage.setItem(loadingTipKey,String((tipIndex+1)%tips.length));}catch{}
+   }
+  }
+  return tips[tipIndex];
+ }
+ function ensureTipTimer(){
+  if(!tips||tipTimer!==null||typeof view?.setInterval!=='function')return;
+  tipTimer=view.setInterval(()=>{
+   if(progress.hidden||progress.dataset.loadingMode!=='splash'){stopTipTimer();return;}
+   const tip=nextSplashTip();
+   label.textContent=tip;fitSplashTipFont(label,tip);
+  },SPLASH_TIP_INTERVAL_MS);
+  tipTimer?.unref?.();
  }
  function setLoading(text,{splash=Boolean(loadingPicture),fraction=null,bottom=false}={}){
   const useSplash=Boolean(splash&&loadingPicture);
-  label.textContent=text;
+  if(useSplash&&tips){
+   const wasSplash=!progress.hidden&&progress.dataset.loadingMode==='splash'&&tipIndex>=0;
+   if(!wasSplash)stopTipTimer();
+   const tip=wasSplash?tips[tipIndex]:nextSplashTip();
+   label.textContent=tip;fitSplashTipFont(label,tip);
+   progress.dataset.loadingStatus=text;
+  }else{
+   stopTipTimer();
+   label.textContent=text;label.style.fontSize='';
+   delete progress.dataset.loadingStatus;
+  }
   progress.dataset.loadingMode=useSplash?'splash':'compact';
   if(typeof fraction==='number'&&Number.isFinite(fraction)){
    progress.dataset.loadingProgress='determinate';
@@ -252,6 +364,7 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
   overlay.style.zIndex=useSplash?'1':'20';
   overlay.style.justifyContent=!useSplash&&bottom?'flex-end':'center';
   progress.hidden=false;
+  if(useSplash&&tips)ensureTipTimer();
  }
  // The page's CSP blocks <style> elements, so the rules are a constructed sheet adopted by the document.
  // On a small screen the rows of the File, Options, Web and Help menus are 44-pixel touch targets (the bar itself keeps its height).

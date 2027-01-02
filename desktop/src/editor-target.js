@@ -38,7 +38,7 @@ function hexOptions(target){
   transparency:'For cutouts use a transparent grid symbol or alpha below alphaThreshold. The result is fully clear (253) or opaque. Use mode 0 to preserve color bands or 10–149 to remap one band. Mode 1 is for opaque textures only.',
   eyes:'For solid colors use appearance.irises. To texture an eye, use its pet_inspect eyes.left.iris or eyes.right.iris ball number in changes with field texture. Check each age and the blink separately.',
   trial:'Use pen_run.hexOptions to test enableTransparency, texturedIrises and enablePaletteSwaps, then pen_watch. Check iris textures in live play. The Test Pen uses Reframed and never saves these switches.',
-  files:'Use validate_asset then export_bundle for linked assets. Install adds one file at a time. '+(reframed?'In File Manager use Textures for loose BMPs and Palettes for palettes.':'Use Art/Textures for loose textures and Resource/Palettes for palette files.')
+  files:'Use validate_asset then export_bundle for linked assets. Install adds the draft and its required linked assets together. '+(reframed?'In File Manager use Textures for loose BMPs and Palettes for palettes.':'Use Art/Textures for loose textures and Resource/Palettes for palette files.')
  };
 }
 
@@ -78,6 +78,7 @@ export function profile(target){
   notes[1]='Only compatible pets can be exported. Unsupported breeds, clothing and litters are refused. Petz 5 modules, Case skins and playscenes cannot be used in Petz 4.';
  }
  notes.push('For toys and clothing, use inspect_item_adjectives and edit_item_adjectives to match the design. Use save_draft for each finished asset to keep it in File Manager. Raw item exports omit adjective overrides.');
+ notes.push('Use the MCP work folder reported by editor_target (workFolder and exportFolder): list_work_files lists files in the work and exports folders, stage_work_file stages a work file into an uploadId without base64 transfer (or pass workFile directly to import_asset, import_appearance, create_texture, edit_texture, import_breed_template or import_item_template), write_work_file writes work files, and export_bundle / export_asset save exported ZIP bundles and files directly into exportFolder.');
  notes.push('Pass sessionId on session tools to target a specific workbench session, use list_sessions and switch_session to inspect or change sessions, or use move_drafts to move active drafts or Recycle Bin items into another session. If the active session changes in the editor between calls without sessionId, the editor stops and reports both sessions before making changes.');
  return {target,game:targetNames[target],files,notes,hexOptions:hexOptions(target),limits:{drafts:32,draftBytes:32*1024*1024,chunkBytes:384*1024,uploadBytes:16*1024*1024,textureSide:256,transparentIndex:253}};
 }
@@ -92,7 +93,7 @@ export function forTarget(tools,target){
   ?!['import_appearance','pet_dress','pet_outfit','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
   :!['import_breed_template','import_item_template','create_wallpaper'].includes(tool.name));
  return result.map(tool=>{
-  if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for the active session, formats, limits and hexOptions. Learn how to create and apply palettes, transparent textures and iris textures for this game. The player selects the target before starting MCP.'};
+  if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for the active session, MCP workFolder and exportFolder paths, formats, limits and hexOptions. Learn how to create and apply palettes, transparent textures and iris textures for this game. The player selects the target before starting MCP.'};
   if(target==='petz4'&&tool.name==='list_asset_templates')return {...tool,description:'List supported original Petz 4 file names. Supply a matching unmodified file through upload_chunk and the listed import tool. Editing a Petz 4 toy or garment always creates a new standalone file with its own name and ID.'};
   if(target==='petz4'&&tool.name==='inspect_toy_sprites'){
    const copy=structuredClone(tool);
@@ -131,7 +132,7 @@ export function forTarget(tools,target){
    copy.description='Pass a compatible toy draft as assetId to play with the toy by itself and get a game PNG. Or pass a pet as assetId and optionally a toy draft as toyId. Use pen_watch for later frames. Linked palettes, voices and textures follow the pet. Use hexOptions for temporary display switches. The Test Pen uses Reframed behavior and never executes uploaded programs.';
    return copy;
   }
-  if(target==='petz4'&&tool.name==='import_asset')return {...tool,description:'Stage a checked pet, palette, texture, voice or song. Supply data or uploadId. Use kind toy with a .toy filename for a read-only preview and pen_run trial. Only pets have an embedded filename.',
+  if(target==='petz4'&&tool.name==='import_asset')return {...tool,description:'Stage a checked pet, palette, texture, voice or song. Supply data, uploadId or workFile. Use kind toy with a .toy filename for a read-only preview and pen_run trial. Only pets have an embedded filename.',
    inputSchema:{...tool.inputSchema,properties:{...tool.inputSchema.properties,kind:{type:'string',enum:tool.inputSchema.properties.kind.enum.filter(k=>Object.hasOwn(files,k))}}}};
   if(target==='petz4'&&tool.name==='pen_place')return {...tool,description:'Arrange staged drafts in the Reframed still preview. Use pen_run for the in-game toy. For Petz 4 filmstrips supply resource and frame from inspect_filmstrip, without sequence.'};
   const kind=tool.inputSchema.properties?.kind;

@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createUiAvailability,menuControlKey,loadUiConfiguration,guardUiCommands} from '../../web/shared/ui-availability.js';
 import {createBrowserApplicationMenuPlatform} from '../../web/shared/browser-application-menu-platform.js';
+import {PETZ_LOADING_TIPS} from '../../web/shared/browser-loading-tips.js';
 import {mountNativeApplicationPage} from '../../web/petz/native-application-page.js';
 import {dom} from './browser-application-dom-fixture.mjs';
 // Every button under an element, including the Run overlay inside the game frame.
@@ -60,7 +61,7 @@ test('File Save Petz dispatches the page callback once and all policy aliases bl
 test('the loading indicator follows policy during resource loading and hides on startup failure',async()=>{
  const mount=config=>{const {view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:config}),find=e=>e.role==='status'&&e['aria-live']?e:(e.children??[]).map(find).find(Boolean),progress=find(root),[ring,label]=progress.children;return{session,progress,ring,label};};
  for(const config of [{},{hidden:['toolbar.loading_indicator']},{disabled:['toolbar.loading_indicator']}]){
-  const f=mount(config);assert.equal(f.progress.hidden,true);const pending=f.session.start();assert.equal(f.session.snapshot().phase,'loading');assert.equal(f.progress.hidden,false);assert.equal(f.label.textContent,'Loading game engine and files…');assert.equal(f.ring.hidden,Boolean(config.hidden));assert.equal(f.ring.dataset.uiControl,'toolbar.loading_indicator');
+  const f=mount(config);assert.equal(f.progress.hidden,true);const pending=f.session.start();assert.equal(f.session.snapshot().phase,'loading');assert.equal(f.progress.hidden,false);assert.equal(f.progress.dataset.loadingStatus,'Loading game engine and files…');assert.ok(PETZ_LOADING_TIPS.includes(f.label.textContent));assert.equal(f.ring.hidden,Boolean(config.hidden));assert.equal(f.ring.dataset.uiControl,'toolbar.loading_indicator');
   await pending;assert.equal(f.session.snapshot().phase,'failed','this unit has no IndexedDB/native engine owner');assert.equal(f.progress.hidden,true);assert.equal(f.session.snapshot().loading,null);
  }
  const restricted=mount({hidden:['toolbar']});await restricted.session.start();assert.equal(restricted.session.snapshot().phase,'idle');assert.equal(restricted.progress.hidden,true);
@@ -126,13 +127,15 @@ test('packaged Petz begins loading while the audio device awaits its first gestu
  assert.equal(session.snapshot().phase,'loading');assert.equal(audio.contexts.length,1);
  assert.equal(audio.contexts[0].resumed,1);assert.ok(buttons(root).find(button=>button.textContent==='Run').disabled);
 });
-test('PETZ_SKIP_PREGAME waits for audio and retries a rejected activation without duplicate startup',async()=>{
- const {audio,view}=audioView(),{root}=dom(view);let rejected=true;view.AudioContext.prototype.resume=function(){this.resumed++;if(rejected)return Promise.reject(Error('activation denied'));this.state='running';return Promise.resolve();};
- const session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true}});assert.equal(session.snapshot().phase,'awaiting-audio');assert.equal(audio.contexts.length,1);assert.equal(audio.contexts[0].resumed,0);
- const run=buttons(root).find(x=>x.textContent==='Start game');assert.equal(run.disabled,false);assert.equal(run.hidden,false);
+test('PETZ_SKIP_PREGAME begins loading while audio retries a rejected activation without duplicate startup',async()=>{
+ let finishFetch;const {audio,view}=audioView();view.fetch=()=>new Promise((_,reject)=>{finishFetch=reject;});
+ const {root}=dom(view);let rejected=true;view.AudioContext.prototype.resume=function(){this.resumed++;if(rejected)return Promise.reject(Error('activation denied'));this.state='running';return Promise.resolve();};
+ const session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true}});assert.equal(session.snapshot().phase,'loading');assert.equal(audio.contexts.length,1);assert.equal(audio.contexts[0].resumed,1);
+ const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,true);
  const resume=audio.listeners.filter(x=>['pointerdown','pointerup','keydown'].includes(x.type));assert.deepEqual(resume.map(x=>[x.type,x.options]),[['pointerdown',{capture:true}],['pointerup',{capture:true}],['keydown',{capture:true}]]);
- await session.start();await new Promise(resolve=>setImmediate(resolve));assert.equal(session.snapshot().phase,'awaiting-audio');assert.equal(audio.contexts[0].resumed,1);
- rejected=false;resume.find(x=>x.type==='pointerup').fn();await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.contexts[0].resumed,2);assert.equal(audio.contexts.length,1);assert.notEqual(session.snapshot().phase,'awaiting-audio');
+ void session.start();await new Promise(resolve=>setImmediate(resolve));assert.equal(session.snapshot().phase,'loading');assert.equal(audio.contexts[0].resumed,1);assert.equal(audio.contexts.length,1);
+ rejected=false;resume.find(x=>x.type==='pointerup').fn();await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.contexts[0].resumed,2);assert.equal(audio.contexts[0].state,'running');assert.equal(audio.contexts.length,1);
+ finishFetch?.(Error('offline'));
 });
 test('PETZ_SKIP_PREGAME respects a restricted Run control',()=>{
  const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true,disabled:['toolbar.start']}});

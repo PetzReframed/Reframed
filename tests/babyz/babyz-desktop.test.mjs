@@ -195,8 +195,10 @@ test('desktop File > Exit flushes before closing and blocks close on a save erro
   assert.deepEqual(f.navigations, ['/__desktop/close']);
 });
 
-test('desktop Options adds Online Options and Check for Updates and retries after a failed module load', async () => {
+test('desktop Options adds Online Options and places Check for Updates in Help when present', async () => {
   const f = makeHouseFixture();
+  const helpMenu = new Element('div', 'house-help-menu');
+  f.body.append(helpMenu);
   let loads = 0, opened = [];
   const load = async name => {
     loads++;
@@ -217,6 +219,8 @@ test('desktop Options adds Online Options and Check for Updates and retries afte
   const online = f.doc.getElementById('babyz-desktop-online');
   const updates = f.doc.getElementById('babyz-desktop-updates');
   assert.ok(online && updates);
+  assert.equal(online.parentElement, f.settings);
+  assert.equal(updates.parentElement, helpMenu);
 
   f.settings.popoverOpen = true;
   online.click();
@@ -232,9 +236,9 @@ test('desktop Options adds Online Options and Check for Updates and retries afte
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(opened, ['online', 'online']);
 
-  f.settings.popoverOpen = true;
+  helpMenu.popoverOpen = true;
   updates.click();
-  assert.equal(f.settings.popoverOpen, false);
+  assert.equal(helpMenu.popoverOpen, false);
   assert.deepEqual(f.navigations, ['/__desktop/check-for-updates']);
 });
 

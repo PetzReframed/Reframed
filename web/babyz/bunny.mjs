@@ -536,7 +536,7 @@ export function bindBunny(scene, _rand15, options = {}) {
   });
 
   doc?.addEventListener?.("babyz-voice-word", ({detail}) => {
-    if (!inYard || closed) return;
+    if (!inYard || closed || doc?.documentElement?.dataset?.babyzDisableBunny === "true") return;
     const concept = detail?.concept;
     const text = String(detail?.text ?? "");
     if (concept === 102 || /\b(bunny|rabbit|ba[\s-]*nee)\b/i.test(text)) {
@@ -789,6 +789,10 @@ export function bindBunny(scene, _rand15, options = {}) {
     leave,
     update(now) {
       if (closed || scene.closest?.("[hidden]")) return;
+      if (doc?.documentElement?.dataset?.babyzDisableBunny === "true") {
+        if (inYard || state.present) leave();
+        return;
+      }
       if (!inYard) {
         inYard = true;
         spawnAtFrame = now + REVISIT_DELAY_FRAMES;

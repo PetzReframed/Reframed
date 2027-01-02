@@ -2141,3 +2141,50 @@ test("Image Maker renders hexed full-age Babyz saves with diverging caches, 16-b
     adapter.dispose();
   }
 });
+
+test("Babyz Image Maker sessions emit structured missing-texture and missing-palette warnings across appearance and worn .clo items and clear them when resolved or unequipped", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const sharedTextures = new Map();
+  let texVersion = 1;
+  const adapter = createBabyzAdapter({
+    fetch,
+    resolveCustomTexture: stem => sharedTextures.get(stem) ?? null,
+    getCustomTextureVersion: () => texVersion,
+  });
+
+  try {
+    // Load the hexed full-age save while its 3 custom textures are still missing.
+    const saveBytes = buildHexedFullAgeBabySaveBytes(env.palette768);
+    const session = await adapter.addUploadedBaby(210, {
+      bytes: saveBytes,
+      fileName: `${UPLOADED_BABY_ROLE.fileStem}.baby`,
+    });
+    assert.deepEqual(session.missingTextures, ["BROW_8BIT", "CURL_16BIT", "WING_8BIT"]);
+    const curlDetail = session.textureDetails.find(d => d.stem === "CURL_16BIT");
+    assert.deepEqual(curlDetail, {
+      stem: "CURL_16BIT",
+      fileName: "curl_16bit.bmp",
+      hintPath: "Resource\\Babyz\\curl_16bit.bmp",
+      status: "missing",
+      sources: ["appearance"],
+    });
+    assert.ok(
+      session.notices.some(msg => msg.includes("curl_16bit.bmp (in Resource\\Babyz)") && msg.includes("Babyz Resource\\Textures")),
+      `Expected Babyz missing-texture notice with folder hint, got ${JSON.stringify(session.notices)}`,
+    );
+
+    // Supply the three appearance textures -> warnings clear live on next render.
+    const texBmp = build8BitBmp(16, 16, env.palette768, () => 60);
+    for (const stem of ["CURL_16BIT", "WING_8BIT", "BROW_8BIT"]) {
+      sharedTextures.set(stem, { stem, name: `${stem.toLowerCase()}.bmp`, source: "localFiles", bytes: texBmp });
+    }
+    texVersion++;
+    const resolvedRender = await session.render({ clip: 0, view: "front", blink: false });
+    assert.deepEqual(session.missingTextures, []);
+    assert.deepEqual(resolvedRender.notices, []);
+    assert.equal(session.textureDetails.find(d => d.stem === "CURL_16BIT")?.status, "localFiles");
+  } finally {
+    adapter.dispose();
+  }
+});

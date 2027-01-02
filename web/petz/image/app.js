@@ -509,16 +509,71 @@ function showMessage(text, isError = false) {
   status.hidden = false;
 }
 
+function openHexOptionsForEntry(petId, { openTexturePicker = false } = {}) {
+  const target = pets.find(item => item.id === petId) ?? activePet();
+  if (target && target.id !== activePetId) {
+    selectActivePet(target.id);
+  }
+  if (!hex.hidden) {
+    hex.open = true;
+    hex.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }
+  if (openTexturePicker && !hexTexturesRow?.hidden && texturesInput) {
+    texturesInput.click();
+  }
+}
+
 function showNotices(items) {
   const seen = new Set();
-  const list = [];
-  for (const item of items) {
-    if (!item || seen.has(item)) continue;
-    seen.add(item);
-    list.push(item);
+  const rows = [];
+  for (const raw of items ?? []) {
+    const item = typeof raw === "string" ? { text: raw } : raw;
+    const text = String(item?.text ?? "").trim();
+    if (!text) continue;
+    const dedupeKey = `${item?.petId ?? ""}|${text}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    rows.push({
+      text,
+      petId: item?.petId ?? null,
+      missingTextures: Boolean(item?.missingTextures),
+      needsHex: Boolean(item?.needsHex),
+    });
   }
-  notice.textContent = list.join(" ");
-  notice.hidden = !list.length;
+  if (!rows.length) {
+    notice.replaceChildren();
+    notice.hidden = true;
+    return;
+  }
+  notice.replaceChildren(...rows.map(item => {
+    const row = document.createElement("div");
+    row.className = "notice-row";
+    const textSpan = document.createElement("span");
+    textSpan.className = "notice-text";
+    textSpan.textContent = item.text;
+    row.append(textSpan);
+
+    if (item.missingTextures || item.needsHex) {
+      const actions = document.createElement("span");
+      actions.className = "notice-actions";
+      if (item.missingTextures) {
+        const addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.textContent = "Add missing textures…";
+        addBtn.onclick = () => openHexOptionsForEntry(item.petId, { openTexturePicker: true });
+        actions.append(addBtn);
+      }
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = item.missingTextures ? "link-button" : "";
+      openBtn.textContent = "Open Hex options";
+      openBtn.onclick = () => openHexOptionsForEntry(item.petId, { openTexturePicker: false });
+      actions.append(openBtn);
+      row.append(actions);
+    }
+    return row;
+  }));
+  notice.hidden = false;
 }
 
 function formatBytes(size) {
@@ -1053,24 +1108,74 @@ function updateDimensionsAndScale() {
   }
 }
 
+function entryTextureDetails(entry) {
+  if (entry?.lastTextureDetails?.length) return entry.lastTextureDetails;
+  if (entry?.fullRender?.textureDetails?.length) return entry.fullRender.textureDetails;
+  if (entry?.sessionInfo?.textureDetails?.length) return entry.sessionInfo.textureDetails;
+  const fallbackNames = entry?.lastTextureNames?.length
+    ? entry.lastTextureNames
+    : entry?.fullRender?.textureNames?.length
+      ? entry.fullRender.textureNames
+      : (entry?.sessionInfo?.textureNames ?? []);
+  const fallbackMissing = new Set(
+    entry?.lastMissingTextures?.length
+      ? entry.lastMissingTextures
+      : entry?.fullRender?.missingTextures?.length
+        ? entry.fullRender.missingTextures
+        : (entry?.sessionInfo?.missingTextures ?? []),
+  );
+  return fallbackNames.map(stem => ({
+    stem,
+    fileName: `${stem}.bmp`,
+    hintPath: "",
+    status: fallbackMissing.has(stem) ? "missing" : "bundled",
+    sources: [],
+  }));
+}
+
+function entryMissingTextureDetails(entry) {
+  return entryTextureDetails(entry).filter(d => d && d.status === "missing");
+}
+
+function isHexActionableNotice(text) {
+  return /^Missing textures?:|^Add .+ under Hex options|^Using .+ until you add the breed file/i.test(
+    String(text ?? "").trim(),
+  );
+}
+
+function entryHasAssetWarning(entry) {
+  if (!entry?.sessionInfo) return false;
+  if (entryMissingTextureDetails(entry).length > 0) return true;
+  const notices = entry.render?.notices ?? entry.sessionInfo?.notices ?? [];
+  return notices.some(isHexActionableNotice);
+}
+
 function collectNotices() {
   const notices = [];
   for (const entry of pets) {
+    const caps = entryHexCapabilities(entry);
     for (const item of entry.render?.notices ?? entry.sessionInfo?.notices ?? []) {
-      notices.push(pets.length > 1 ? `${entry.name}: ${item}` : item);
+      const isMissingTex = /^Missing textures?:/i.test(item);
+      const needsHex = isHexActionableNotice(item);
+      notices.push({
+        text: pets.length > 1 ? `${entry.name}: ${item}` : item,
+        petId: entry.id,
+        missingTextures: Boolean(isMissingTex && caps.textures),
+        needsHex: Boolean(needsHex && (caps.textures || caps.palette || caps.breed)),
+      });
     }
     if (entry.render?.truncated) {
       const anyRawClipped = (entry.chain ?? []).some(step => step.fullRender?.truncated);
       const totalCapped = (entry.render.frameCount ?? 0) >= IMAGE_LIMITS.maxChainFrames;
       if (anyRawClipped && !totalCapped && (entry.chain?.length ?? 1) === 1) {
-        notices.push(`${entry.name}: clipped to ${IMAGE_LIMITS.maxFrames} frames.`);
+        notices.push({ text: `${entry.name}: clipped to ${IMAGE_LIMITS.maxFrames} frames.`, petId: entry.id });
       } else {
-        notices.push(`${entry.name}: chain capped at ${IMAGE_LIMITS.maxChainFrames} frames.`);
+        notices.push({ text: `${entry.name}: chain capped at ${IMAGE_LIMITS.maxChainFrames} frames.`, petId: entry.id });
       }
     }
   }
   if (backgroundSelect.value === "image" && bgImage?.scaled) {
-    notices.push(`Background picture was scaled to ${bgImage.width} × ${bgImage.height} px.`);
+    notices.push({ text: `Background picture was scaled to ${bgImage.width} × ${bgImage.height} px.` });
   }
   showNotices(notices);
 }
@@ -1146,22 +1251,32 @@ function renderPetList() {
   petList.replaceChildren(...pets.map((entry, index) => {
     const isSelected = entry.id === activePetId;
     const partner = linkedPartnerOf(entry);
+    const missingDetails = entryMissingTextureDetails(entry);
+    const hasWarn = !entry.error && !entry.loading && !entry.renderDirty && entryHasAssetWarning(entry);
     const li = document.createElement("li");
     li.dataset.petId = String(entry.id);
     if (isSelected) li.classList.add("selected");
     if (partner) li.classList.add("linked");
+    if (hasWarn) li.classList.add("has-warning");
 
     const selectBtn = document.createElement("button");
     selectBtn.type = "button";
     selectBtn.className = "pet-select";
     selectBtn.setAttribute("role", "tab");
     selectBtn.setAttribute("aria-selected", String(isSelected));
-    const badge = entry.error ? " (!)" : (entry.loading || entry.renderDirty) ? "…" : (partner ? " ⇄" : "");
+    const badge = entry.error
+      ? " (!)"
+      : (entry.loading || entry.renderDirty)
+        ? "…"
+        : `${partner ? " ⇄" : ""}${hasWarn ? " ⚠" : ""}`;
     const sourceLabel = entry.file?.name ?? entry.sourceName ?? entry.name;
     const baseTitle = entry.sessionInfo?.species
       ? `${sourceLabel} (${entry.sessionInfo.species})`
       : sourceLabel;
-    selectBtn.title = partner ? `${baseTitle} — linked with ${partner.name}` : baseTitle;
+    const warnSuffix = missingDetails.length
+      ? ` — missing textures: ${missingDetails.map(d => d.fileName).join(", ")}`
+      : (hasWarn ? " — check Hex options" : "");
+    selectBtn.title = `${partner ? `${baseTitle} — linked with ${partner.name}` : baseTitle}${warnSuffix}`;
     const num = document.createElement("span");
     num.className = "pet-tab-num";
     num.textContent = String(index + 1);
@@ -1340,7 +1455,7 @@ function inferredEntryGame(entry) {
   if (entry?.catalogSpec?.game) return entry.catalogSpec.game;
   const fname = entry?.file?.name ?? "";
   if (/\.baby$/i.test(fname)) return "babyz";
-  if (/\.ini$/i.test(fname)) return "oddballz";
+  if (/\.(?:ini|egg\.json)$/i.test(fname)) return "oddballz";
   return "petz";
 }
 
@@ -1603,13 +1718,17 @@ function setPaletteUploadStatus(text, isError = false, target = activePaletteSta
   el.classList.toggle("error", isError);
 }
 
+function isSupportedPaletteFileName(fileName) {
+  return /\.(?:bmp|palette\.json|act)$/i.test(String(fileName ?? "").trim());
+}
+
 function uploadPaletteFiles(fileList, target = "cloth") {
   const files = [...(fileList ?? [])].filter(Boolean);
   if (!files.length) return;
   activePaletteStatusTarget = target;
   for (const file of files) {
-    if (!/\.bmp$/i.test(file.name)) {
-      setPaletteUploadStatus("Choose a 256-color .bmp palette file.", true, target);
+    if (!isSupportedPaletteFileName(file.name)) {
+      setPaletteUploadStatus("Choose a .palette.json, .bmp, or .act palette file.", true, target);
       continue;
     }
     setPaletteUploadStatus(`Loading ${file.name}…`, false, target);
@@ -1756,9 +1875,17 @@ function ensureLocalStorePalettes() {
         if (!globalThis.indexedDB) return;
         const { openOddballzLocalFilesStore } = await import("../../oddballz/local-files-runtime.js");
         store = await openOddballzLocalFilesStore({ indexedDB: globalThis.indexedDB, create: false });
-        const { files } = await store.loadFiles({ folders: ["colours"] });
+        const { files } = await store.loadFiles({ folders: ["colours", "coats"] });
+        const textureEntries = [];
+        const textureTransfers = [];
         for (const row of files ?? []) {
           if (!(row?.bytes instanceof Uint8Array)) continue;
+          if (row.folder === "coats") {
+            const copy = row.bytes.slice();
+            textureEntries.push({ fileName: row.name, bytes: copy });
+            textureTransfers.push(copy.buffer);
+            continue;
+          }
           const copy = row.bytes.slice();
           ensureWorker().postMessage(
             {
@@ -1769,6 +1896,17 @@ function ensureLocalStorePalettes() {
               bytes: copy,
             },
             [copy.buffer],
+          );
+        }
+        if (textureEntries.length) {
+          ensureWorker().postMessage(
+            {
+              type: "addCustomTextures",
+              id: ++requestSeq,
+              source: "localFiles",
+              entries: textureEntries,
+            },
+            textureTransfers,
           );
         }
       } catch {
@@ -1788,11 +1926,25 @@ function ensureLocalStorePalettes() {
         const { babyzTextureStore } = await import("../../babyz/textures.mjs");
         store = await babyzTextureStore({ indexedDB: globalThis.indexedDB }).open({ create: false });
         if (!store) return;
-        const { files } = await store.loadFiles({ folders: ["textures"] });
+        const { files } = await store.loadFiles({ folders: ["textures", "palettes"] });
         const textureEntries = [];
         const textureTransfers = [];
         for (const row of files ?? []) {
           if (!(row?.bytes instanceof Uint8Array)) continue;
+          if (row.folder === "palettes") {
+            const copy = row.bytes.slice();
+            ensureWorker().postMessage(
+              {
+                type: "addCustomPalette",
+                id: ++requestSeq,
+                fileName: row.name,
+                source: "localFiles",
+                bytes: copy,
+              },
+              [copy.buffer],
+            );
+            continue;
+          }
           const copy = row.bytes.slice();
           textureEntries.push({ fileName: row.name, bytes: copy });
           textureTransfers.push(copy.buffer);
@@ -1831,7 +1983,19 @@ function formatItemPaletteSummary(entry) {
 
 function updateHexScopeText(entry) {
   if (!entry) {
+    hex.classList.remove("has-warning");
     hexScope.textContent = "Breed, palette & textures";
+    return;
+  }
+  const missingCount = entryMissingTextureDetails(entry).length;
+  const hasWarn = entryHasAssetWarning(entry);
+  hex.classList.toggle("has-warning", hasWarn);
+  if (missingCount > 0) {
+    hexScope.textContent = `⚠ ${missingCount} missing ${missingCount === 1 ? "texture" : "textures"}`;
+    return;
+  }
+  if (hasWarn) {
+    hexScope.textContent = `⚠ Check files for ${entry.name}`;
     return;
   }
   const showFileHex = entry.sessionInfo
@@ -1849,7 +2013,7 @@ function updateHexScopeText(entry) {
   const caps = entryHexCapabilities(entry);
   const activeHexPalName = caps.palette && !entry.sessionInfo?.supportsItemPalette
     ? (sessionPalettes.find(p => p.id === entry.coatPalette)?.name ??
-        (entry.hex?.palette?.name ? entry.hex.palette.name.replace(/\.bmp$/i, "") : ""))
+        (entry.hex?.palette?.name ? entry.hex.palette.name.replace(/\.(?:bmp|palette\.json|act)$/i, "") : ""))
     : "";
   hexScope.textContent = activeHexPalName
     ? `For ${entry.name} · ${activeHexPalName}`
@@ -2703,7 +2867,22 @@ function syncHexControls(entry) {
     }
   }
   if (hexTexturesRow) hexTexturesRow.hidden = !caps.textures;
-  if (hexTexturesHelp) hexTexturesHelp.hidden = !caps.textures;
+  if (hexTexturesHelp) {
+    hexTexturesHelp.hidden = !caps.textures;
+    if (caps.textures) {
+      const activeGame = inferredEntryGame(entry);
+      if (activeGame === "oddballz") {
+        hexTexturesHelp.textContent =
+          "Drop .bmp files here or choose Textures… matching [Texture List] (from the download or your Oddballz art\\textures folder; textures in Oddballz File Manager → Textures load automatically).";
+      } else if (activeGame === "babyz") {
+        hexTexturesHelp.textContent =
+          "Drop .bmp files here or choose Textures… matching [Texture List] (from the download or your Babyz Resource\\Textures folder; textures in Babyz File Manager → Textures load automatically).";
+      } else {
+        hexTexturesHelp.textContent =
+          "Drop .bmp files here or choose Textures… matching [Texture List] (from the download or your Petz Resource\\Textures folder; textures in Petz File Manager → Textures load automatically).";
+      }
+    }
+  }
   if (hexIrisesRow) hexIrisesRow.hidden = !caps.irises;
   if (hexTransparentRow) hexTransparentRow.hidden = !caps.transparency;
 
@@ -2795,19 +2974,93 @@ function syncHexControls(entry) {
   }
 
   if (hexTextureNamesEl) {
-    const names = entry?.lastTextureNames?.length
-      ? entry.lastTextureNames
-      : entry?.fullRender?.textureNames?.length
-        ? entry.fullRender.textureNames
-        : (entry?.sessionInfo?.textureNames ?? []);
-    if (caps.textures && names.length) {
-      const preview = names.slice(0, 10).join(", ") + (names.length > 10 ? "…" : "");
-      hexTextureNamesEl.textContent = `Textures on this item: ${preview}`;
-      hexTextureNamesEl.title = names.join(", ");
+    const details = entry ? entryTextureDetails(entry) : [];
+    if (caps.textures && details.length) {
+      const missing = details.filter(d => d.status === "missing");
+      const loaded = details.filter(d => d.status !== "missing");
+      const frag = document.createDocumentFragment();
+
+      if (missing.length) {
+        const group = document.createElement("div");
+        group.className = "hex-tex-group is-missing";
+        const heading = document.createElement("div");
+        heading.className = "hex-tex-heading";
+        heading.textContent = `Missing (${missing.length}) — add matching .bmp ${missing.length === 1 ? "file" : "files"}:`;
+        const list = document.createElement("ul");
+        list.className = "hex-tex-missing-list";
+        for (const item of missing) {
+          const li = document.createElement("li");
+          li.className = "hex-tex-missing-item";
+          const fileEl = document.createElement("span");
+          fileEl.className = "hex-tex-file";
+          fileEl.textContent = item.fileName || `${item.stem}.bmp`;
+          li.append(fileEl);
+          const nonDefaultSources = (item.sources ?? []).filter(
+            s => s && s !== "coat" && s !== "appearance" && s !== "toy",
+          );
+          for (const src of nonDefaultSources) {
+            const srcBadge = document.createElement("span");
+            srcBadge.className = "hex-tex-source";
+            srcBadge.textContent = src;
+            li.append(srcBadge);
+          }
+          if (item.hintPath) {
+            const pathEl = document.createElement("span");
+            pathEl.className = "hex-tex-path";
+            pathEl.textContent = item.hintPath;
+            pathEl.title = `[Texture List] path: ${item.hintPath}`;
+            li.append(pathEl);
+          }
+          list.append(li);
+        }
+        group.append(heading, list);
+        frag.append(group);
+      }
+
+      if (loaded.length) {
+        const group = document.createElement("div");
+        group.className = "hex-tex-group";
+        const heading = document.createElement("div");
+        heading.className = "hex-tex-heading";
+        heading.textContent = `Loaded on this item (${loaded.length}):`;
+        const list = document.createElement("div");
+        list.className = "hex-tex-loaded-list";
+        const limit = 16;
+        for (const item of loaded.slice(0, limit)) {
+          const pill = document.createElement("span");
+          const isCustom = item.status === "uploaded" || item.status === "localFiles";
+          pill.className = "hex-tex-loaded-pill" + (isCustom ? " is-custom" : "");
+          const originLabel = item.status === "uploaded"
+            ? "uploaded"
+            : item.status === "localFiles"
+              ? "File Manager"
+              : "bundled";
+          pill.textContent = isCustom
+            ? `${item.fileName || `${item.stem}.bmp`} · ${originLabel}`
+            : (item.fileName || item.stem);
+          const tipParts = [`${item.fileName || `${item.stem}.bmp`} (${originLabel})`];
+          if (item.sources?.length) tipParts.push(item.sources.join(", "));
+          if (item.hintPath) tipParts.push(item.hintPath);
+          pill.title = tipParts.join(" — ");
+          list.append(pill);
+        }
+        if (loaded.length > limit) {
+          const more = document.createElement("span");
+          more.className = "hex-tex-loaded-pill";
+          more.textContent = `+${loaded.length - limit} more`;
+          more.title = loaded.slice(limit).map(d => d.fileName || d.stem).join(", ");
+          list.append(more);
+        }
+        group.append(heading, list);
+        frag.append(group);
+      }
+
+      hexTextureNamesEl.replaceChildren(frag);
+      hexTextureNamesEl.title = details.map(d => d.fileName || d.stem).join(", ");
       hexTextureNamesEl.hidden = false;
     } else {
       hexTextureNamesEl.hidden = true;
-      hexTextureNamesEl.textContent = "";
+      hexTextureNamesEl.replaceChildren();
       hexTextureNamesEl.removeAttribute("title");
     }
   }
@@ -3656,6 +3909,7 @@ function ensureWorker() {
         entry.error = null;
         entry.lastTextureNames = data.textureNames ?? [];
         entry.lastMissingTextures = data.missingTextures ?? [];
+        entry.lastTextureDetails = data.textureDetails ?? [];
         const pendingKeys = entry.pendingStepKeys ?? new Map();
         entry.pendingStepKeys = null;
         for (const res of data.stepResults ?? []) {
@@ -3665,6 +3919,7 @@ function ensureWorker() {
             ...res,
             textureNames: entry.lastTextureNames,
             missingTextures: entry.lastMissingTextures,
+            textureDetails: entry.lastTextureDetails,
           };
           if (pendingKeys.has(step.id)) {
             step.renderKey = pendingKeys.get(step.id);
@@ -3717,6 +3972,7 @@ function ensureWorker() {
         entry.error = null;
         entry.lastTextureNames = data.textureNames ?? [];
         entry.lastMissingTextures = data.missingTextures ?? [];
+        entry.lastTextureDetails = data.textureDetails ?? [];
         const activeStep = activeChainStep(entry);
         if (activeStep) activeStep.fullRender = data;
         entry.fullRender = data;
@@ -3844,7 +4100,13 @@ function ensureWorker() {
     }
     if (data.type === "customPaletteAdded") {
       sessionPalettes = Array.isArray(data.palettes) ? data.palettes : sessionPalettes;
-      for (const p of pets) invalidateEntryStepRenders(p);
+      for (const p of pets) {
+        invalidateEntryStepRenders(p);
+        const pNotices = p.render?.notices ?? p.sessionInfo?.notices ?? [];
+        if (p.sessionInfo && pNotices.some(msg => /^Add .+ under Hex options/i.test(msg))) {
+          requestPetRender(p, 0);
+        }
+      }
       const hexTargetPetId = pendingHexPalettePetById.get(data.id) ?? null;
       pendingHexPalettePetById.delete(data.id);
       const cur = activePet();
@@ -3887,41 +4149,26 @@ function ensureWorker() {
       for (const other of pets) {
         if (!other.sessionInfo) continue;
         const excluded = other.hex?.excludedStems ?? new Set();
-        const game = other.sessionInfo.game ?? "petz";
+        const baseMissing = (other.sessionInfo.missingTextures ?? []).filter(s => !excluded.has(s));
+        const renderMissing = ((other.lastMissingTextures ?? other.fullRender?.missingTextures) ?? []).filter(s => !excluded.has(s));
+        const knownNames = new Set([
+          ...(other.sessionInfo.textureNames ?? []),
+          ...((other.lastTextureNames ?? other.fullRender?.textureNames) ?? []),
+          ...entryTextureDetails(other).map(d => d.stem),
+          ...((other.sessionInfo.paintConfig?.patterns ?? []).map(p => String(p.stem ?? "").toUpperCase())),
+        ].filter(s => s && !excluded.has(s)));
         if (addedStems.size > 0) {
-          const baseMissing = (other.sessionInfo.missingTextures ?? []).filter(s => !excluded.has(s));
-          const renderMissing = ((other.lastMissingTextures ?? other.fullRender?.missingTextures) ?? []).filter(s => !excluded.has(s));
-          const knownNames = new Set([
-            ...(other.sessionInfo.textureNames ?? []),
-            ...((other.lastTextureNames ?? other.fullRender?.textureNames) ?? []),
-            ...((other.sessionInfo.paintConfig?.patterns ?? []).map(p => String(p.stem ?? "").toUpperCase())),
-          ].filter(s => s && !excluded.has(s)));
-          if (game === "petz") {
-            const isPetzToy = other.sessionInfo.kind === "toy";
-            const needsBaseRebuild = baseMissing.some(stem => addedStems.has(stem)) ||
-              (isPetzToy && [...addedStems].some(stem => knownNames.has(stem)));
-            const needsClothRefresh = !needsBaseRebuild && renderMissing.some(stem => addedStems.has(stem));
-            if (needsBaseRebuild) {
-              rebuildPet(other);
-            } else if (needsClothRefresh) {
-              invalidateEntryStepRenders(other);
-              requestPetRender(other, 0);
-            }
-          } else {
-            const matchesAny =
-              baseMissing.some(stem => addedStems.has(stem)) ||
-              renderMissing.some(stem => addedStems.has(stem)) ||
-              [...addedStems].some(stem => knownNames.has(stem));
-            if (matchesAny) {
-              invalidateEntryStepRenders(other);
-              requestPetRender(other, 0);
-            }
-          }
-        } else if (game === "babyz" || game === "oddballz") {
-          if ((other.sessionInfo.textureNames ?? []).length || (other.sessionInfo.paintConfig?.patterns ?? []).length) {
+          const matchesAny =
+            baseMissing.some(stem => addedStems.has(stem)) ||
+            renderMissing.some(stem => addedStems.has(stem)) ||
+            [...addedStems].some(stem => knownNames.has(stem));
+          if (matchesAny) {
             invalidateEntryStepRenders(other);
             requestPetRender(other, 0);
           }
+        } else if (knownNames.size > 0) {
+          invalidateEntryStepRenders(other);
+          requestPetRender(other, 0);
         }
       }
       if (!data.silent && data.errors?.length) {
@@ -4076,6 +4323,7 @@ function rebuildPet(entry) {
   entry.keptFrameIndices = null;
   entry.lastTextureNames = [];
   entry.lastMissingTextures = [];
+  entry.lastTextureDetails = [];
   invalidateEntryStepRenders(entry, { clearFullRender: true });
   entry.error = null;
   entry.loading = true;
@@ -4289,6 +4537,7 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     error: null,
     lastTextureNames: [],
     lastMissingTextures: [],
+    lastTextureDetails: [],
     fullRender: null,
     keptFrameIndices: null,
     render: null,
@@ -5654,31 +5903,35 @@ function addPets(fileList) {
   const clothFiles = [];
   const breedFiles = [];
   const bmpFiles = [];
-  const jsonFiles = [];
+  const paletteOnlyFiles = [];
+  const jsonPoseFiles = [];
   const sceneFiles = [];
   for (const file of files) {
-    if (/\.clo$/i.test(file.name)) clothFiles.push(file);
-    else if (/\.(?:cat|dog|bunny|pig)$/i.test(file.name)) breedFiles.push(file);
+    if (/\.clo(?:\.json|\.zip)?$/i.test(file.name)) clothFiles.push(file);
+    else if (/\.(?:cat|dog|bunny|pig)(?:\.json|\.zip)?$/i.test(file.name)) breedFiles.push(file);
+    else if (/\.palette\.json$/i.test(file.name) || /\.act$/i.test(file.name)) paletteOnlyFiles.push(file);
     else if (/\.bmp$/i.test(file.name)) bmpFiles.push(file);
-    else if (/\.json$/i.test(file.name)) jsonFiles.push(file);
+    else if (/\.(?:pet\.json|baby\.json|egg\.json|toy\.json|toy\.zip)$/i.test(file.name)) sceneFiles.push(file);
+    else if (/\.json$/i.test(file.name)) jsonPoseFiles.push(file);
     else sceneFiles.push(file);
   }
   if (clothFiles.length) uploadClothFiles(clothFiles);
+  if (paletteOnlyFiles.length) uploadPaletteFiles(paletteOnlyFiles, "hex");
   if (bmpFiles.length) uploadSessionTextures(bmpFiles, { alsoRegisterPalettes: true });
-  if (jsonFiles.length && !sceneFiles.length && activePet()?.sessionInfo) {
-    void importPoseJsonFile(jsonFiles[0]);
-    if (!clothFiles.length && !bmpFiles.length && !breedFiles.length) return;
+  if (jsonPoseFiles.length && !sceneFiles.length && activePet()?.sessionInfo) {
+    void importPoseJsonFile(jsonPoseFiles[0]);
+    if (!clothFiles.length && !paletteOnlyFiles.length && !bmpFiles.length && !breedFiles.length) return;
   }
 
   let lastAdded = null;
   const addedHexEntries = [];
   for (const file of sceneFiles) {
     if (pets.length >= IMAGE_LIMITS.maxPets) break;
-    const isHexCharacter = /\.(?:pet|baby|ini)$/i.test(file.name);
+    const isHexCharacter = /\.(?:pet(?:\.json)?|baby(?:\.json)?|ini|egg\.json)$/i.test(file.name);
     const entry = createSceneEntry({
       file,
       sourceName: file.name,
-      name: file.name.replace(/\.(?:pet|baby|ini|toy)$/i, "") || "Pet",
+      name: file.name.replace(/\.(?:pet(?:\.json)?|baby(?:\.json)?|ini|egg\.json|toy(?:\.json|\.zip)?)$/i, "") || "Pet",
       expectedSupportsHex: isHexCharacter,
     });
     if (isHexCharacter) addedHexEntries.push(entry);
@@ -6365,7 +6618,7 @@ paletteInput.onchange = () => {
   entry.hex.palette = primaryFile;
   entry.coatPalette = "";
   for (const file of chosenFiles) {
-    if (!/\.bmp$/i.test(file.name)) continue;
+    if (!isSupportedPaletteFileName(file.name)) continue;
     activePaletteStatusTarget = "hex";
     const id = ++requestSeq;
     pendingPalettePayloads.set(id, { file });
@@ -6397,10 +6650,12 @@ hex.ondrop = event => {
   const entry = activePet();
   const files = [...(event.dataTransfer?.files ?? [])].filter(Boolean);
   if (!files.length) return;
-  const breeds = files.filter(f => /\.(?:cat|dog|bunny|pig)$/i.test(f.name));
+  const breeds = files.filter(f => /\.(?:cat|dog|bunny|pig)(?:\.json|\.zip)?$/i.test(f.name));
+  const paletteOnly = files.filter(f => /\.(?:palette\.json|act)$/i.test(f.name));
   const bmps = files.filter(f => /\.bmp$/i.test(f.name));
   if (!entry) {
-    if (bmps.length) uploadSessionTextures(bmps);
+    if (paletteOnly.length) uploadPaletteFiles(paletteOnly, "hex");
+    if (bmps.length) uploadSessionTextures(bmps, { alsoRegisterPalettes: true });
     return;
   }
   const caps = entryHexCapabilities(entry);
@@ -6408,6 +6663,23 @@ hex.ondrop = event => {
   if (breeds.length && caps.breed) {
     entry.hex.breed = breeds[0];
     changed = true;
+  }
+  if (paletteOnly.length) {
+    if (entry.sessionInfo?.supportsItemPalette) {
+      uploadPaletteFiles(paletteOnly, "toy");
+    } else if (caps.palette) {
+      entry.hex.palette = paletteOnly[0];
+      entry.coatPalette = "";
+      for (const file of paletteOnly) {
+        activePaletteStatusTarget = "hex";
+        const id = ++requestSeq;
+        pendingPalettePayloads.set(id, { file });
+        if (file === paletteOnly[0]) pendingHexPalettePetById.set(id, entry.id);
+        ensureWorker().postMessage({ type: "addCustomPalette", id });
+      }
+      syncBodyPaintControls(entry);
+      changed = true;
+    }
   }
   if (bmps.length && caps.textures) {
     attachTexturesToPet(entry, bmps, { alsoRegisterPalettes: Boolean(caps.palette) });
@@ -6459,7 +6731,7 @@ resetHex.onclick = () => {
   );
   entry.itemPalette = { palette: "", addballz: ":same" };
   if (toyPaletteStatus) {
-    toyPaletteStatus.textContent = "256-color BMP";
+    toyPaletteStatus.textContent = ".palette.json, .bmp or .act";
     toyPaletteStatus.classList.remove("error");
   }
   breedInput.value = paletteInput.value = texturesInput.value = "";

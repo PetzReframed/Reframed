@@ -114,18 +114,48 @@ export function bindBabyzDesktop(doc, {win = doc?.defaultView ?? null, load = lo
         const online = doc.createElement('button');
         online.type = 'button';
         online.id = 'babyz-desktop-online';
-        online.textContent = 'Online Options…';
+        online.textContent = 'Online Options...';
         online.addEventListener('click', () => {
           const currentMenu = doc.getElementById('house-settings');
           if (currentMenu?.matches?.(':popover-open')) currentMenu.hidePopover?.();
           onlinePanel ??= Promise.all([load('browser-online-options.js'), load('browser-i18n.js')])
-            .then(([{createBrowserOnlineOptions}, {createBrowserI18n}]) =>
-              createBrowserOnlineOptions({
-                container: doc.body,
-                i18n: createBrowserI18n(),
+            .then(([onlineMod, {createBrowserI18n}]) => {
+              const i18n = createBrowserI18n();
+              let reports = null;
+              if (typeof onlineMod.createBrowserReportSetting === 'function') {
+                let rawStorage = null;
+                try {
+                  rawStorage = win.localStorage ?? null;
+                } catch {
+                  rawStorage = null;
+                }
+                const prefStorage = rawStorage
+                  ? {
+                      getItem: key => rawStorage.getItem('babyz:' + key) ?? rawStorage.getItem('babyz.' + key),
+                      setItem(key, value) {
+                        rawStorage.setItem('babyz:' + key, value);
+                        rawStorage.removeItem?.('babyz.' + key);
+                      },
+                      removeItem(key) {
+                        rawStorage.removeItem?.('babyz:' + key);
+                        rawStorage.removeItem?.('babyz.' + key);
+                      },
+                    }
+                  : null;
+                reports = onlineMod.createBrowserReportSetting({
+                  storage: prefStorage,
+                  desktop: true,
+                  defaultServer: onlineMod.PUBLIC_REHOME_ORIGIN,
+                  i18n,
+                });
+              }
+              return onlineMod.createBrowserOnlineOptions({
+                container: doc.getElementById('babyz-house') ?? doc.body,
+                i18n,
+                ...(reports ? {reports} : {}),
                 desktopFetch: win.fetch.bind(win),
-              }),
-            )
+              });
+            })
             .catch(error => {
               onlinePanel = null;
               report(error);
@@ -135,18 +165,25 @@ export function bindBabyzDesktop(doc, {win = doc?.defaultView ?? null, load = lo
         });
         settingsMenu.appendChild(online);
       }
-      if (!doc.getElementById('babyz-desktop-updates')) {
-        const updates = doc.createElement('button');
+    }
+
+    const updatesHost = doc.getElementById('house-help-menu') ?? settingsMenu;
+    if (updatesHost) {
+      let updates = doc.getElementById('babyz-desktop-updates');
+      if (!updates) {
+        updates = doc.createElement('button');
         updates.type = 'button';
         updates.id = 'babyz-desktop-updates';
         updates.textContent = 'Check for Updates';
         updates.addEventListener('click', () => {
-          const currentMenu = doc.getElementById('house-settings');
-          if (currentMenu?.matches?.(':popover-open')) currentMenu.hidePopover?.();
+          for (const id of ['house-help-menu', 'house-settings']) {
+            const currentMenu = doc.getElementById(id);
+            if (currentMenu?.matches?.(':popover-open')) currentMenu.hidePopover?.();
+          }
           checkDesktopUpdates(win);
         });
-        settingsMenu.appendChild(updates);
       }
+      if (updates.parentElement !== updatesHost) updatesHost.appendChild(updates);
     }
 
     const gamesLink = doc.getElementById('house-web-games');

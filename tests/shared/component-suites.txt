@@ -712,6 +712,7 @@ tests/shared/browser-options-panel-bounds.test.mjs
 tests/oddballz/oddballz-local-files-window.test.mjs
 tests/oddballz/oddballz-palettes.test.mjs
 tests/oddballz/oddballz-shelf-toy-pictures.test.mjs
+tests/oddballz/oddballz-textures.test.mjs
 tests/shared/browser-backup-core.test.mjs
 tests/shared/browser-game-files.test.mjs
 tests/oddballz/oddballz-backup.test.mjs
@@ -827,3 +828,4 @@ tests/oddballz/oddballz-toy-options-page.test.mjs
 tests/oddballz/oddballz-atomic-ball.test.mjs
 tests/petz/native-filmstrip-loading.test.mjs
 tests/babyz/babyz-bundle.test.mjs
+tests/babyz/baby-creator-and-phone.test.mjs

@@ -259,7 +259,7 @@ export const ODDBALLZ_SOUND_CHANNELS=Object.freeze([{id:'pets',key:'petsVolume',
 const soundCategory=path=>path.startsWith('\\.\\')?'pets':/^\\songs\\/i.test(path)?'music':'effects';
 export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute=null,introVoices=null,eggVoices=null}={}){
  const Audio=win?.AudioContext??win?.webkitAudioContext;
- let context=null,device=null,mixer=null,pending=null,disposed=false,levels=null,introGain=null,inEggGain=null;
+ let context=null,device=null,mixer=null,pending=null,pendingActive=false,disposed=false,levels=null,introGain=null,inEggGain=null;
  const kept={storage,key:'sound-output',channels:ODDBALLZ_SOUND_CHANNELS};
  // Before the browser gives a context, the levels are read and kept all the same: a context without sound stands in.
  const output=()=>levels??createBrowserSoundOutput({createGain:()=>({gain:{},connect(){},disconnect(){}}),destination:{}},kept);
@@ -268,8 +268,12 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
   try{device?.playWave(null,0);}finally{mixer?.stopAllSamples();}
  }
  function activate(event){
-  if(disposed||!event.isTrusted||win.navigator?.userActivation?.isActive===false)return;
-  if(!win.navigator?.userActivation&&event.type==='pointerdown'&&event.pointerType!=='mouse')return;
+  if(disposed||typeof Audio!=='function')return;
+  if(event){
+   if(!event.isTrusted||win.navigator?.userActivation?.isActive===false)return;
+   if(!win.navigator?.userActivation&&event.type==='pointerdown'&&event.pointerType!=='mouse')return;
+  }
+  const activated=Boolean(event)&&(win.navigator?.userActivation?.isActive??true);
   try{
    if(!context||context.state==='closed'){
     // Samples of a closed context never end; release them for the program.
@@ -286,12 +290,12 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
     mixer=createOddballzMixerDevice(sounding,levels?sample=>{
      const kind=sample.category??'effects';
      return kind==='pets'?petsDestination():levels.destinationFor(kind);
-    }:undefined);pending=null;
+    }:undefined);pending=null;pendingActive=false;
    }
-   if(context.state==='running'||pending)return;
+   if(context.state==='running'||(pending&&(pendingActive||!activated))||typeof context.resume!=='function')return;
    const resume=Promise.resolve(context.resume());
-   pending=resume;
-   const settled=()=>{if(pending===resume)pending=null;};
+   pending=resume;pendingActive=activated;
+   const settled=()=>{if(pending===resume){pending=null;pendingActive=false;}};
    resume.then(settled,settled);
   }catch{/* Some browsers deny sound even in an active page. A later gesture can retry. */}
  }

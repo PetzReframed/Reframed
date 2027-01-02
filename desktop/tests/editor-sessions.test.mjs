@@ -367,7 +367,7 @@ test('MCP reports active session, targets explicit sessionId, and blocks untarge
  const {call}=ctx;
 
  // Every session-scoped tool exposes optional sessionId; global and session-management tools do not.
- const untargeted=new Set(['editor_target','list_sessions','create_session','switch_session','rename_session','delete_session','pet_breeds','list_asset_templates']);
+ const untargeted=new Set(['editor_target','list_sessions','create_session','switch_session','rename_session','delete_session','pet_breeds','list_asset_templates','list_work_files']);
  for(const entry of workspace.tools){
   const hasSessionProp='sessionId' in entry.inputSchema.properties;
   if(['switch_session','rename_session','delete_session'].includes(entry.name))assert.equal(hasSessionProp,true,entry.name);

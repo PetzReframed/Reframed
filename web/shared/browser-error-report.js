@@ -14,7 +14,8 @@ const kindsOf=title=>Object.freeze(Object.fromEntries(Object.entries(KINDS).map(
 // have no such line, as no report had one before Oddballz sent reports: a report without it is Petz 5's.
 export const BROWSER_REPORT_GAMES=Object.freeze({
  petz:Object.freeze({kinds:kindsOf('Petz Reframed'),file:'petz',line:null}),
- oddballz:Object.freeze({kinds:kindsOf('Oddballz Reframed'),file:'oddballz',line:'Game: Oddballz'})});
+ oddballz:Object.freeze({kinds:kindsOf('Oddballz Reframed'),file:'oddballz',line:'Game: Oddballz'}),
+ babyz:Object.freeze({kinds:kindsOf('Babyz Reframed'),file:'babyz',line:'Game: Babyz'})});
 export const BROWSER_REPORT_KINDS=BROWSER_REPORT_GAMES.petz.kinds;
 const EVERY_KIND=Object.values(BROWSER_REPORT_GAMES).flatMap(game=>Object.values(game.kinds));
 // The most characters of each of the player's answers in a bug report.
@@ -30,12 +31,12 @@ export function cleanBrowserBugText(value,limit){return Array.from(scalar(value)
 function localTime(now){return attempt(()=>{if(!Number.isFinite(now.getTime()))return undefined;const pad=n=>String(n).padStart(2,'0'),offset=-now.getTimezoneOffset(),size=Math.abs(offset);return `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())} (UTC${offset<0?'-':'+'}${pad(Math.trunc(size/60))}:${pad(size%60)})`;});}
 export function sanitizeBrowserErrorText(value){
  return scalar(value).slice(0,60000).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g,part=>part.length===2?part:'\uFFFD').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'')
-  .replace(/https?:\/\/[^\s)]+/gi,url=>{try{const u=new URL(url);return u.pathname.replace(/\/[^/]+\.(?:pet|cat|dog)(?=[:/]|$)/gi,'/[pet file]');}catch{return '[URL]';}})
+  .replace(/https?:\/\/[^\s)]+/gi,url=>{try{const u=new URL(url);return u.pathname.replace(/\/[^/]+\.(?:pet|cat|dog|baby)(?=[:/]|$)/gi,'/[pet file]');}catch{return '[URL]';}})
   .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9+/_=.:-]+/gi,'[authorization redacted]')
   .replace(/\b(?:password|authorization|cookie|token|secret)\s*[:=]\s*[^\s,;]+/gi,'[credential redacted]')
   .replace(/(?:[A-Za-z]:[\\/]|\\\\)[^\r\n"<>|)]*/g,'[local path]')
   .replace(/\/(?:Users|home|tmp|private|mnt)\/[^\s)]*/gi,'[local path]')
-  .replace(/^.*\.(?:pet|cat|dog)\b.*$/gim,'[pet file detail redacted]')
+  .replace(/^.*\.(?:pet|cat|dog|baby)\b.*$/gim,'[pet file detail redacted]')
   .replace(/\?[^\s)]*/g,'[query redacted]')
   .replace(/\/[^\s)]+/g,path=>/^\/[a-zA-Z0-9_.-]+\.js(?::\d+(?::\d+)?)?$/.test(path)?path:'[path]');
 }
@@ -44,7 +45,12 @@ function bounded(text,limit){let bytes=0,out='';for(const c of text){const n=c.c
 // web/petz/native-area-module-platform.js; tests/petz/browser-error-report.test.mjs holds this list to them). Any other
 // scene is a player's playscene or a mod's: its name stays out of a report. Oddballz's reports name no scene.
 const knownScenes=new Set(['Adoption Center','Arabia','AsianTemple','Back Yard','Beach','Circus','Editor','Family Room','Fantasy Castle','Haunted Mansion','Kitchen','Nursery','Salon','Snow Scene','South Seas','Wild West']);
-const scene=value=>typeof value==='string'&&!knownScenes.has(value)?'[custom scene]':value;
+const knownBabyzScenes=new Set(['Attic','Back Yard','Clothes Closet','Family Room','Kitchen','Nursery','Playroom']);
+const sceneFor=(game,value)=>{
+ if(typeof value!=='string')return value;
+ const allowed=game==='babyz'?knownBabyzScenes:game==='petz'?knownScenes:null;
+ return !allowed?.has(value)?'[custom scene]':value;
+};
 const groups=['heap','stack','audio','watchers','messages','input','loop','display','graphics','windows'];
 // Keep only numeric/boolean counters from known diagnostic groups. Getters may
 // themselves be the failing subsystem, so each member is sampled independently.
@@ -75,7 +81,7 @@ export function createBrowserErrorReport(reason,{game='petz',kind='crash',bug=nu
  const rows=[own.title,`Code: ${code}`,...(line?[line]:[]),`Time: ${time}`];
  if(player){
   rows.push('Kind: bug report written by the player; the game did not stop');
-  const room=scene(read(snapshot,'scene')),local=localTime(now);if(typeof room==='string'&&room)rows.push(`Room: ${clean(room)}`);if(local)rows.push(`Local time: ${local}`);
+  const room=sceneFor(game,read(snapshot,'scene')),local=localTime(now);if(typeof room==='string'&&room)rows.push(`Room: ${clean(room)}`);if(local)rows.push(`Local time: ${local}`);
   for(const [key,heading]of [['happened','What happened'],['expected','What the player expected'],['steps','Steps to make it happen again']])if(player[key])rows.push('',heading+':',...player[key].split('\n').map(line=>'  '+line));
   rows.push('');
  }else{
@@ -86,7 +92,7 @@ export function createBrowserErrorReport(reason,{game='petz',kind='crash',bug=nu
  const add=(label,value)=>{if(value!==undefined&&value!==null&&scalar(value)!=='')rows.push(`${label}: ${clean(value)}`);};
  if(Number.isInteger(native))add('Native code','0x'+(native>>>0).toString(16).padStart(8,'0').toUpperCase());
  add('Build',buildId);add('Elapsed ms',elapsedMs);add('Presentation FPS',fps);if(typeof frameInterpolation==='string')add('Configured interpolation',frameInterpolation);add('Loading stage',loadingStage);
- for(const key of ['scene','tick','state','phase','actors','scenes','mixers'])if(!player||key!=='scene')add(({scene:'Scene',tick:'Tick',state:'Runtime state'})[key]??key,key==='scene'?scene(read(snapshot,key)):read(snapshot,key)); //a bug report names the room above
+ for(const key of ['scene','tick','state','phase','actors','scenes','mixers'])if(!player||key!=='scene')add(({scene:'Scene',tick:'Tick',state:'Runtime state'})[key]??key,key==='scene'?sceneFor(game,read(snapshot,key)):read(snapshot,key)); //a bug report names the room above
  if(viewport)add('Browser viewport',`${read(viewport,'width')} x ${read(viewport,'height')}`);
  // The user agent keeps its product versions (the general cleaning would take them for paths); it holds nothing private.
  {const agent=scalar(read(environment,'userAgent')).replace(/[^A-Za-z0-9 .,;:()_\/+-]/g,'').slice(0,400);if(agent)rows.push(`userAgent: ${agent}`);}
@@ -95,7 +101,7 @@ export function createBrowserErrorReport(reason,{game='petz',kind='crash',bug=nu
  const cause=read(reason,'cause');if(cause!==undefined){add('Cause',read(cause,'message')??cause);const native=read(cause,'nativeCode');if(Number.isInteger(native))add('Cause native code',native);}
  if(Array.isArray(breadcrumbs))for(const item of breadcrumbs.slice(-24)){const action=read(item,'action');if(!['pointer','command','run','save','close','options','import','backup','restore'].includes(action))continue;let row=`Action: ${action}`;for(const key of ['ms','x','y','command']){const value=read(item,key);if(Number.isFinite(value))row+=` ${key}=${Math.trunc(value)}`;}rows.push(row);}
  if(stack)rows.push('','Stack:',stack);
- const caseNull=read(snapshot,'caseNull');if(caseNull)rows.push('',`g_Case cleared: tick ${clean(read(caseNull,'tick')??'?')}, scene ${clean(scene(read(caseNull,'scene'))??'?')}`,clean(read(caseNull,'stack')));
+ const caseNull=read(snapshot,'caseNull');if(caseNull)rows.push('',`g_Case cleared: tick ${clean(read(caseNull,'tick')??'?')}, scene ${clean(sceneFor(game,read(caseNull,'scene'))??'?')}`,clean(read(caseNull,'stack')));
  const text=bounded(rows.join('\n'),BROWSER_ERROR_REPORT_MAX_BYTES-24);
  return Object.freeze({kind,code,message:player?player.happened:message,text:text+(text.length<rows.join('\n').length?'\n[report truncated]':'')});
 }

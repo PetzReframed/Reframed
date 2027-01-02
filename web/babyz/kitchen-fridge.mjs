@@ -1,4 +1,4 @@
-import {createHandSampler, showGrabTip} from "./closet.mjs";
+import {createHandSampler, onSceneLedge, showGrabTip} from "./closet.mjs";
 import {cribPlace, dropInCrib, feedingPhysics, finishCribLift, liftFromCrib, restoreFeedingPhysics,
         restoreFeedingToy} from "./crib-toys.mjs";
 
@@ -115,7 +115,22 @@ export function bindCompressor(doc, sounds, clock = globalThis) {
     return audio;
   }
 
+  const humDisabled = () => doc?.documentElement?.dataset?.babyzDisableFridgeHum === "true";
+  function stopHum() {
+    running = false;
+    due = -1;
+    hum?.pause();
+    hum = null;
+  }
+  doc.addEventListener?.("babyz-scene-options-change", () => {
+    if (humDisabled()) stopHum();
+  });
+
   function update(now) {
+    if (humDisabled()) {
+      stopHum();
+      return;
+    }
     const draw = (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100;
     if (!running) {
       const open = fridge.dataset.open === "true" || fridge.dataset.freezerOpen === "true";
@@ -504,7 +519,7 @@ function roomStains(doc, scene, layer, pictures, fridge, doors, draw, clock) {
   };
 }
 
-export function bindKitchenFridge(doc, clock = globalThis) {
+export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;
   const scene = fridge.closest(".scene");
@@ -1435,11 +1450,21 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // hides its room drawing. Stored utensils have only their cabinet or microwave drawing.
   function cleanUp({detail}) {
     const room = detail.scene ?? scene;
+    const keepLedges = detail?.keepLedges === true;
     const before = detail.count;
     for (const toy of room.querySelectorAll("[data-hold-magic], [data-nipple-ball], [data-mouth-ball]")) {
       if (toy.getAttribute("display") === "none" || toy.dataset.chairSlot !== undefined ||
           toy.dataset.cribX !== undefined || toy.dataset.tubSlot !== undefined ||
           toy.dataset.babyHolder || toy.dataset.held) continue;
+      if (keepLedges && toy.dataset.fall === undefined && toy.dataset.moving === undefined) {
+        const [tx, ty] = /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform") ?? "")?.slice(1).map(Number) ?? [];
+        const frame = toy.querySelector?.(":is([data-toy-frame], [data-food-frame], rect):not([display=none])");
+        if (tx !== undefined && frame) {
+          const fx = Number(frame.getAttribute("x") ?? 0), fy = Number(frame.getAttribute("y") ?? 0);
+          const fw = Number(frame.getAttribute("width") ?? 0), fh = Number(frame.getAttribute("height") ?? 0);
+          if (fw > 0 && fh > 0 && onSceneLedge(room, [tx + fx, ty + fy, tx + fx + fw, ty + fy + fh])) continue;
+        }
+      }
       steam?.remove(toy);
       toy.dispatchEvent(new Event("babyz-clean-up-toy"));
       detail.count++;

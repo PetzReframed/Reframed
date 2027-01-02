@@ -169,7 +169,7 @@ async function runBabyzStartup({
 } = {}) {
   let start, failure, polls = 0, readyArmed = false;
   const clicks = [];
-  let optionsOpen = false, filesOpen = false;
+  let optionsOpen = false, helpOpen = false, filesOpen = false;
   const window = {
     isSecureContext: true,
     __REFRAMED_DESKTOP__: true,
@@ -193,7 +193,7 @@ async function runBabyzStartup({
     'babyz-local-files-open': {},
     'house-web-games': {hidden: gamesHidden},
     'babyz-desktop-online': button('Online', () => optionsOpen),
-    'babyz-desktop-updates': button('Updates', () => optionsOpen),
+    'babyz-desktop-updates': button('Updates', () => helpOpen),
     'babyz-desktop-exit': button('Exit', () => filesOpen),
   };
   const document = {
@@ -208,10 +208,13 @@ async function runBabyzStartup({
         return {getBoundingClientRect: () => ({width: 1024, height: 768})};
       }
       if (selector === '#house-toolbar button[popovertarget="house-settings"]') {
-        return button('Options', () => true, () => { optionsOpen = true; filesOpen = false; });
+        return button('Options', () => true, () => { optionsOpen = true; helpOpen = false; filesOpen = false; });
+      }
+      if (selector === '#house-toolbar button[popovertarget="house-help-menu"]') {
+        return button('Help', () => true, () => { helpOpen = true; optionsOpen = false; filesOpen = false; });
       }
       if (selector === '#house-toolbar button[popovertarget="house-files"]') {
-        return button('File', () => true, () => { filesOpen = true; optionsOpen = false; });
+        return button('File', () => true, () => { filesOpen = true; optionsOpen = false; helpOpen = false; });
       }
       return null;
     },
@@ -245,7 +248,7 @@ async function runBabyzStartup({
 
 test('installed Babyz smoke checks modules, voice, shared i18n, desktop frame, menus and File > Exit', async () => {
   const result = await runBabyzStartup();
-  assert.deepEqual(result, {failure: undefined, clicks: ['Options', 'File', 'Exit'], readyArmed: true});
+  assert.deepEqual(result, {failure: undefined, clicks: ['Options', 'Help', 'File', 'Exit'], readyArmed: true});
 });
 
 for (const [name, viewport, values] of [

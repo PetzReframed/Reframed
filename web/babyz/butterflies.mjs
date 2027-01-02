@@ -260,6 +260,10 @@ function butterfliesInRoom(room) {
   function step(frame) {
     // Only the current room runs its sprites (Oberon::Run, VA 0x5f3287). An overdue visit check falls
     // on the next multiple of 14 after the player comes back.
+    if (room.disabled?.()) {
+      while (butterflies.length) butterflies.pop().butterfly.remove();
+      return;
+    }
     if (room.hidden()) return;
     tick = frame;
     for (let index = 0; index < butterflies.length;) {
@@ -402,6 +406,7 @@ function layerRoom(layer, clock) {
     },
 
     hidden: () => Boolean(layer.closest("[hidden]")),
+    disabled: () => scene.ownerDocument?.documentElement?.dataset?.babyzDisableButterflies === "true",
     butterfly: variety => layerButterfly(layer, foreground, variety),
     draw: range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range,
   };
@@ -420,4 +425,4 @@ export function bindButterflies(doc, clock = globalThis) {
   });
 }
 
-if (typeof document !== "undefined") bindButterflies(document);
+if (typeof document !== "undefined") bindButterflies(document, document.babyzSimClock ?? globalThis);

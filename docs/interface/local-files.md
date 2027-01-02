@@ -66,7 +66,7 @@ an error the page recovered from, and the page, Run included, stays as it was
 ### The window
 
 **Layout.** On the left are the folders: Petz (the player's pets, first, and the
-folder the window opens on), then the content folders Skinz, Songz, Sounds, Breeds,
+folder the window opens on), then the content folders Skinz, Loading Screen, Songz, Sounds, Breeds,
 Palettes, Textures, Toyz, Clothes, Playscenes, Wallpapers and Hosts, and last Voice Commands Engine, which is no folder of the game's; a folder
 that holds files of the player's shows their number. Above the lists are **Upload...**, **Upload Folder...**,
 **Download**, **Rename** and **Delete**. On the right are the files of
@@ -277,6 +277,18 @@ saved and closed. The next start reads it once and removes it at once.
 
 **Button Colors** opens one picker for **Text & Icons**, **Background** and **Divider Lines**. Choose a swatch, use the wheel, or enter a hex, RGB or HSV value. Switch between the three controls to preview the combination. **Default** resets only the selected control. By default, divider lines follow the background color or use the skin's original lines. **OK** saves all three choices in this browser and applies them across skins. The Case search field uses the same colors, even when it is already open. **Cancel** discards the changes.
 
+**Loading Screen.** In Petz, Oddballz and Babyz, **Loading Screen** (`splash`,
+[`browser-loading-picture.js`](../../web/shared/browser-loading-picture.js))
+lets the player replace the startup loading picture shown above the progress
+bar. Open **Loading Screen** before uploading a `.bmp`, `.png` or `.jxl`
+picture up to 4096 by 4096 pixels and 16 MB. Uploads are normalized to an
+uncompressed 24-bit Windows BMP, packed losslessly in the game's Local Files
+store, included in **File > Back Up** and **Restore** (`Splash/`), and mirrored
+into `CacheStorage` when ticked so the next page open displays the chosen logo
+right away. **Base Game** lists `Default.bmp`, which can be ticked to return to
+the built-in Reframed logo or downloaded as an 812 by 792 template to paint
+over. Deleting the active custom picture restores `Default.bmp`.
+
 **The Case's skin.** In the Skinz folder the check box column is the Case's skin, a
 single choice: exactly one skin is ticked, the one the Case wears. The folder lists the player's skins, the game's own `Default.bmp`, `Travel.bmp` and `Mythos Case.bmp`, and
 the skins of enabled [mod packs](../petz/interface/mods.md#options--mods) (read-only rows, "From a mod").
@@ -337,6 +349,13 @@ keeps its assignment for when the file returns.
 to keep the original colors, or another palette to mix two sets of colors.
 This setting has no effect on items without extra balls.
 
+**Keep Original Outlines** controls whether an item's palette replaces outline
+and system colors (`0` through `9` and `229` through `255`, including `244`
+black outlines and pupils and `245` white highlights) or keeps them from the
+Game Palette while taking coat and eye shades `10` through `228` from the
+custom palette. Choose **Inherit** to follow **Keep Original Outline And System
+Colors On Items** in Hex Options, or set **On** or **Off** for one item.
+
 Each choice follows the item file across all copies. Worn garments recolor
 only the parts and lines they replace or add. Indexed frames use the selected
 palette directly. Full-color frames use the game's color lookup to find a
@@ -392,15 +411,18 @@ Despawn Phaser or Sleep Ray. These toys only appear after import. Reframed
 handles [their effects](../petz/world/toys-in-the-port.md#rays-imported-through-file-manager)
 without running Windows code from the file.
 
-Custom copies of the Coal Bag, individual treat boxes, Olive Treat Dish
-and Water, Flea and Perfume Spray Bottles can use their own pictures
-for what they dispense. Some toys with several parts, such as a Paint
-Can and its brush, still need the original ID to replace the stock toy.
+Custom copies of the Coal Bag, individual treat boxes, Olive Treat Dish,
+Water, Flea and Perfume Spray Bottles, Xmas Light Box and Xmas Ornament
+Box can use their own pictures for what they dispense. Some toys with
+several parts, such as a Paint Can and its brush, still need the original
+ID to replace the stock toy.
 
 Compatible changes to sprites, textures, colors and model data are read
 from the file. Petz 4 shelf pictures keep
 their transparency. Simple toy models can replace painted markings with
-extra balls and connecting lines while keeping their original skeleton.
+extra balls and connecting lines while keeping their original skeleton,
+including starter 3D templates whose stock `LNZ` lives in `Petz 5 Rez.dll`
+(Milk Bottle, Bone, Stick and Tug Toy).
 Incompatible original host costumes can use the built-in definition.
 Select the file to see a compatibility notice.
 
@@ -412,7 +434,7 @@ and lines. This import path accepts up to 16 textures, 64 balls
 including the anchor and 128 lines. It expects no remap table. Stock
 replacements still keep the original slot and attachments.
 
-A garment can carry its own indexed BMP patterns inside the `.clo`.
+A toy or garment can carry its own indexed BMP patterns inside the `.toy` or `.clo`.
 File Manager loads these automatically. If a pattern comes as a
 separate BMP, add it to **Textures** with its original filename.
 

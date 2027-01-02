@@ -1170,8 +1170,9 @@ const toyFrame=object({resource:string,sequence:string,frame:frameIndex,x:coordi
  width:spriteDimension,height:spriteDimension,pixels:{type:'string',minLength:4,maxLength:900000}});
 const fullTable={type:'array',minItems:256,maxItems:256,items:colorSchema};
 const symbol={type:'string',pattern:'^[ -~]$'};
+const workFilePath={type:'string',minLength:1,maxLength:240,description:'Relative file path inside the MCP work folder.'};
 const pixels={
- uploadId:string,alphaThreshold:{type:'integer',minimum:1,maximum:255},
+ uploadId:string,workFile:workFilePath,alphaThreshold:{type:'integer',minimum:1,maximum:255},
  colors:{type:'object',maxProperties:95,propertyNames:symbol,additionalProperties:{anyOf:[colorSchema,indexSchema,{const:'transparent'}]}},
  transparent:symbol,rows:{type:'array',minItems:1,maxItems:256,items:{type:'string',minLength:1,maxLength:256}},
  width:dimension,height:dimension,format:{type:'string',enum:['indices','indexAlpha','rgba']},
@@ -1180,8 +1181,8 @@ const pixels={
 const pixelHelp='Use a PNG uploadId from upload_chunk up to 256 by 256, equal-width rows and colors mapping symbols to #RRGGBB, game indices or "transparent", or width, height, format and top-down base64 pixels (indices, indexAlpha pairs or RGBA). Alpha must be 0 or 255 unless you set alphaThreshold (1–255). Pixels below it become transparent. A paletteId matches RGB to staged palette indices. Use texture mode 0 and Enable Transparency for key 253. Original games require a compatible patch for transparency.';
 export const assetEditorTools=[
  ...filmstripTools,
- {name:'import_item_template',description:'Stage an original Petz 4 toy or garment using a completed upload. Use inspect_asset for definitions or inspect_filmstrip for animation frames. Try supported toys with pen_run. To try an existing custom toy use import_asset with kind toy.',inputSchema:object({uploadId:string})},
- {name:'import_breed_template',description:'Stage an unmodified Petz 4 breed from upload_chunk. The exact file identifies its name and kind. Use the returned assetId for inspect_asset, edit_asset and extract_bitmap. These drafts export for Petz 4 only.',inputSchema:object({uploadId:string})},
+ {name:'import_item_template',description:'Stage an original Petz 4 toy or garment using a completed upload or workFile from the MCP work folder. Use inspect_asset for definitions or inspect_filmstrip for animation frames. Try supported toys with pen_run. To try an existing custom toy use import_asset with kind toy.',inputSchema:object({uploadId:string,workFile:workFilePath},[])},
+ {name:'import_breed_template',description:'Stage an unmodified Petz 4 breed from upload_chunk or workFile in the MCP work folder. The exact file identifies its name and kind. Use the returned assetId for inspect_asset, edit_asset and extract_bitmap. These drafts export for Petz 4 only.',inputSchema:object({uploadId:string,workFile:workFilePath},[])},
  {name:'inspect_toy_sprites',description:'Choose templateId or assetId and kind toy (default) or clothes. List sprite resources, then pass resource to see named sequences and frame bounds. Add sequence and zero-based frame for top-down base64 pixels. indexAlpha uses pairs of palette index and alpha (0 or 255), with a base64 BGRA palette. rgba uses RGBA bytes. Encoding 2 takes alpha 0 or 255. Encoding 3 also takes 85 and 170.',inputSchema:object({...toySelector,resource:string,sequence:string,frame:frameIndex},[])},
  {name:'edit_toy_sprites',description:'Stage a new toy or garment sprite copy from templateId or assetId for kind toy (default) or clothes. Always creates a new standalone item rather than replacing an existing game item. Optionally set itemName (file stem) and an unused itemId. Replace named frames including their transparent outline. Editing an _AWAY image leaves the worn clothing definition unchanged. Supply x,y (top left), width,height and top-down base64 pixels in the format returned by inspect_toy_sprites. Use frames up to 512 by 512 with at most 900000 base64 characters per call. Keep each resource within its original compressed capacity. Behavior and animation names stay unchanged.',inputSchema:object({...toySelector,itemName:string,itemId:{type:'integer',minimum:1,maximum:65534},frames:{type:'array',minItems:1,maxItems:512,items:toyFrame}},['frames'])},
  {name:'list_asset_templates',description:'List built-in Petz templates of one kind that can be used to create new standalone items or breeds. Clothing uses .clo. Only toys marked liveTrial can be used with pen_run. An edit always creates a new copy from a template or its staged draft.',inputSchema:object({kind:kindSchema})},
@@ -1260,8 +1261,9 @@ export function createAssetTools(context){
   const tool=tools.find(item=>item.name===name);
   requireValue(tool&&args&&typeof args==='object'&&Object.keys(args).every(key=>Object.hasOwn(tool.inputSchema.properties,key)),'Unknown asset tool or argument.');
   if(name==='import_breed_template'||name==='import_item_template'){
-   requireValue(context.target==='petz4'&&typeof args.uploadId==='string','Select Petz 4 and provide a complete upload.');
-   const asset=importLegacyTemplate(context.upload(args.uploadId),name==='import_item_template');
+   requireValue(context.target==='petz4'&&(args.uploadId===undefined)!==(args.workFile===undefined),'Select Petz 4 and provide either uploadId or workFile.');
+   const templateBytes=args.workFile!==undefined?await context.readWorkFile(args.workFile):context.upload(args.uploadId);
+   const asset=importLegacyTemplate(templateBytes,name==='import_item_template');
    inspectAsset(asset);
    return stage(asset);
   }
