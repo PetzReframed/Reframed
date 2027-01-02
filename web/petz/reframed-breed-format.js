@@ -250,7 +250,8 @@ export function inspectReframedBreed(fileName,bytes,verifiedSha256=null){
 function describeReframedBreed(bytes,found,knownSha256=null){
  const {stem,species,animal,parent,own,breedName,petName,listedName}=found;
  const sha256=knownSha256??customBreedSha256(bytes);
- const canonicalName=stem+'.'+animal,moduleName=stem+'.'+species;
+ const isHorse=animal==='horse';
+ const canonicalName=stem+'.'+animal,moduleName=isHorse?stem+'.horse':stem+'.'+species;
  for(const text of [breedName,petName,listedName])if(!/^[\x20-\x7e]{1,96}$/.test(text))refuse('identity','names');
  if(breedName.toLowerCase()!==stem.toLowerCase())refuse('name-mismatch',breedName);
  if(found.id<1||found.id>32767)refuse('id-range',String(found.id));
@@ -277,7 +278,7 @@ function describeReframedBreed(bytes,found,knownSha256=null){
  // If the Reframed package only overrides textures/sounds/identity and inherits parent LNZs, parent always has an adult LNZ.
  const parentHasLnz=parent.required.some(k=>k.startsWith('LNZ:')&&!own.has(k));
  if(!adults&&(!lnzResources.length?!parentHasLnz:true))refuse('lnz','no adult definition');
- const folder=species==='cat'?'Catz':'Dogz';
+ const folder=isHorse?'Horsez':species==='cat'?'Catz':'Dogz';
  const counts={};
  for(const r of own.values())counts[r.type]=(counts[r.type]??0)+1;
  return Object.freeze({
@@ -373,9 +374,11 @@ function synthesizeBreedModule(parentInfo,found){
 }
 
 function buildSynthesizedPacket(found,stockPackets,stockIndex,moduleBytes,moduleSha256,parentInfo,overrides,hashFn){
- const {stem,species,parent}=found;
- const fileName=stem+'.'+species;
- const folder=species==='cat'?'Catz':'Dogz',containers=[`${folder}/${fileName}`,`${folder} 5 Rez.dll`,'Petz 5 Rez.dll'];
+ const {stem,species,animal,parent}=found;
+ const isHorse=animal==='horse';
+ const engineFolder=species==='cat'?'Catz':'Dogz';
+ const fileName=isHorse?stem+'.horse':stem+'.'+species;
+ const folder=isHorse?'Horsez':engineFolder,containers=[`${folder}/${fileName}`,`${engineFolder} 5 Rez.dll`,'Petz 5 Rez.dll'];
  const index=stockIndex??createBreedStockIndex(stockPackets);
  const parentPacket=index.bySha256.get(parent.sha256);if(!parentPacket)refuse('game',parent.name);
  const shared=[null,index.sharedByContainer.get(containers[1]),index.sharedByContainer.get(containers[2])];
@@ -448,8 +451,8 @@ function buildSynthesizedPacket(found,stockPackets,stockIndex,moduleBytes,module
  return {
   version:1,
   scope:'breed-startup-resources',
-  breedId:`${species}-${customBreedSha256(Uint8Array.from(fileName.toLowerCase(),c=>c.charCodeAt(0))).slice(0,16)}`,
-  species,
+  breedId:`${isHorse?'horse':species}-${customBreedSha256(Uint8Array.from(fileName.toLowerCase(),c=>c.charCodeAt(0))).slice(0,16)}`,
+  species:isHorse?'horse':species,
   textures,
   modules:[
    {container:containers[0],size:moduleBytes.length,sha256:moduleSha256,resources:rows[0]},

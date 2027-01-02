@@ -72,8 +72,8 @@ const digestText = value => {
   return value;
 };
 function breedIdentity(breedId) {
-  if (typeof breedId !== "string" || !/^(cat|dog)-[0-9a-f]{16}$/.test(breedId)) fail("invalid breedId");
-  return breedId.slice(0, 3);
+  if (typeof breedId !== "string" || !/^(cat|dog|horse)-[0-9a-f]{16}$/.test(breedId)) fail("invalid breedId");
+  return breedId.startsWith("horse-") ? "horse" : breedId.slice(0, 3);
 }
 async function sha256(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
@@ -378,7 +378,7 @@ async function shareVerifiedSnapshots(registry,snapshots,published){
 // actors and libraries keep their old handles until their last use.
 export function detachNativeBreedModule(registry,module){
   const state=moduleRegistries.get(registry),key=module.container.toLowerCase();
-  if(!/^(catz\/[^/]+\.cat|dogz\/[^/]+\.dog)$/.test(key)||state.modules.get(key)!==module)fail('registered breed module');
+  if(!/^(catz\/[^/]+\.cat|dogz\/[^/]+\.dog|horsez\/[^/]+\.horse)$/.test(key)||state.modules.get(key)!==module)fail('registered breed module');
   state.modules.delete(key);
   return ()=>state.modules.set(key,module);
 }
@@ -650,8 +650,9 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
     names.add(name);
     return Object.freeze({ index, name, type: "BMP", mode: row.mode });
   });
-  const folder = species === "cat" ? "Catz" : "Dogz";
-  const expected = [null, `${folder} 5 Rez.dll`, "Petz 5 Rez.dll"];
+  const isHorse = species === "horse";
+  const folder = isHorse ? "Horsez" : species === "cat" ? "Catz" : "Dogz";
+  const expected = isHorse ? [null, "Catz 5 Rez.dll", "Petz 5 Rez.dll"] : [null, `${folder} 5 Rez.dll`, "Petz 5 Rez.dll"];
   let total = 0, count = 0;
   const found = new Set(), jobs = [];
   // Reserve every encoded byte before decoding or awaiting, and snapshot every

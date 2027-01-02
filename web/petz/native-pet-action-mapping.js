@@ -51,12 +51,13 @@ export function createNativePetActionMapping(world){
   if(slot===0x8bc){
    if((Number(world.global66b770??0)&255)===0)world.global66b770=1;
    const index=args[0];if(index>=620&&index<728)return child(actor,0x8d4,index);
-   const species=actor.execution?.field4b64?.isHorse?2:child(actor,0x18c,1)===0?0:1;
+   const isHorse=Boolean(actor.execution?.field4b64?.isHorse||/^horsez\/|\.horse$/i.test(actor.execution?.field0?.module?.container??''));
+   const species=isHorse?2:child(actor,0x18c,1)===0?0:1;
    if(!Number.isInteger(index)||index<0||index>=728)return call('readNativePetActionMappingOutsideTable',species===0?0x6527fc:0x65335c,index);
    return tables[species][index];
   }
-  if(slot===0x8c8){const index=args[0];let action;if(index>=620&&index<728)action=child(actor,0x8d4,index);else{const species=actor.execution?.field4b64?.isHorse?2:child(actor,0x18c,1)===0?0:1;action=Number.isInteger(index)&&index>=0&&index<728?tables[species][index]:call('readNativePetActionMappingOutsideTable',species===0?0x6527fc:0x65335c,index);}if(action===-1)return;return child(actor,0xb8,action,-1,args[1],args[2],-1);}
-  if(slot===0x8b8){let action=child(actor,0x8bc,args[0]);if(action===-1){call('getShell');action=child(actor,0x18c,1)===0?330:273;}return child(actor,0xac,action,-1,0);}
+  if(slot===0x8c8){const index=args[0];let action;if(index>=620&&index<728)action=child(actor,0x8d4,index);else{const isHorse=Boolean(actor.execution?.field4b64?.isHorse||/^horsez\/|\.horse$/i.test(actor.execution?.field0?.module?.container??''));const species=isHorse?2:child(actor,0x18c,1)===0?0:1;action=Number.isInteger(index)&&index>=0&&index<728?tables[species][index]:call('readNativePetActionMappingOutsideTable',species===0?0x6527fc:0x65335c,index);}if(action===-1)return;return child(actor,0xb8,action,-1,args[1],args[2],-1);}
+  if(slot===0x8b8){let action=child(actor,0x8bc,args[0]);if(action===-1){call('getShell');const isHorse=Boolean(actor.execution?.field4b64?.isHorse||/^horsez\/|\.horse$/i.test(actor.execution?.field0?.module?.container??''));action=isHorse?0:child(actor,0x18c,1)===0?330:273;}return child(actor,0xac,action,-1,0);}
   return call('invokeUnknownNativePetActionMappingVirtual',actor,table,slot,...args);
  }
  return {invoke};

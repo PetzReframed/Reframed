@@ -190,7 +190,6 @@ function strandAnchorQ8(strand, basePoints) {
       y = Math.trunc((p36[1] * (100 - t) + p6[1] * t) / 100);
       z = Math.trunc((p36[2] * (100 - t) + p6[2] * t) / 100);
     }
-    // Shift slightly upward (-Y) along crest and laterally by side.
     return [(x + strand.side * 6) << FIXED_SHIFT, (y - 6) << FIXED_SHIFT, z << FIXED_SHIFT];
   }
   if (strand.kind === 'forelock') {
@@ -257,18 +256,59 @@ export function createHorseHairState(spec, basePoints) {
     const anchor = strandAnchorQ8(strand, basePoints);
     const cur = new Int32Array(count * 3);
     const prev = new Int32Array(count * 3);
-    const stepQ8 = strand.restLen << FIXED_SHIFT;
-    for (let i = 0; i < count; i++) {
-      const k = i * 3;
-      const x = anchor[0];
-      // Start slightly draped downward (+Y) and back (+Z) for tail/mane, forward (-Z) for forelock.
-      const y = anchor[1] + (i + 1) * stepQ8;
-      const z = anchor[2] + (strand.kind === 'forelock' ? -(i + 1) * (stepQ8 >> 2) : (i + 1) * (stepQ8 >> 3));
-      cur[k] = prev[k] = x;
-      cur[k + 1] = prev[k + 1] = y;
-      cur[k + 2] = prev[k + 2] = z;
+    const authored = strand.balls.every(b => b < (basePoints?.length ?? 0) && Boolean(basePoints[b]));
+    let rootOffsetQ8 = null;
+    let restSegQ8 = null;
+    let linkLenQ8 = null;
+    if (authored) {
+      const b0 = getPt(basePoints, strand.balls[0]);
+      rootOffsetQ8 = [
+        (b0[0] << FIXED_SHIFT) - anchor[0],
+        (b0[1] << FIXED_SHIFT) - anchor[1],
+        (b0[2] << FIXED_SHIFT) - anchor[2],
+      ];
+      restSegQ8 = new Int32Array(count * 3);
+      linkLenQ8 = new Int32Array(count);
+      for (let i = 0; i < count; i++) {
+        const k = i * 3;
+        const p = getPt(basePoints, strand.balls[i]);
+        cur[k] = prev[k] = p[0] << FIXED_SHIFT;
+        cur[k + 1] = prev[k + 1] = p[1] << FIXED_SHIFT;
+        cur[k + 2] = prev[k + 2] = p[2] << FIXED_SHIFT;
+        if (i > 0) {
+          const pp = getPt(basePoints, strand.balls[i - 1]);
+          const dx = (p[0] - pp[0]) << FIXED_SHIFT;
+          const dy = (p[1] - pp[1]) << FIXED_SHIFT;
+          const dz = (p[2] - pp[2]) << FIXED_SHIFT;
+          restSegQ8[k] = dx;
+          restSegQ8[k + 1] = dy;
+          restSegQ8[k + 2] = dz;
+          linkLenQ8[i] = Math.max(FIXED_ONE, isqrt(dx * dx + dy * dy + dz * dz));
+        }
+      }
+    } else {
+      const stepQ8 = strand.restLen << FIXED_SHIFT;
+      for (let i = 0; i < count; i++) {
+        const k = i * 3;
+        const x = anchor[0];
+        const y = anchor[1] + (i + 1) * stepQ8;
+        const z = anchor[2] + (strand.kind === 'forelock' ? -(i + 1) * (stepQ8 >> 2) : (i + 1) * (stepQ8 >> 3));
+        cur[k] = prev[k] = x;
+        cur[k + 1] = prev[k + 1] = y;
+        cur[k + 2] = prev[k + 2] = z;
+      }
     }
-    return { strand, cur, prev, lastAnchor: anchor.slice(), lastOut: new Int32Array(count * 3) };
+    return {
+      strand,
+      authored,
+      rootOffsetQ8,
+      restSegQ8,
+      linkLenQ8,
+      cur,
+      prev,
+      lastAnchor: anchor.slice(),
+      lastOut: new Int32Array(count * 3),
+    };
   });
   return { chains, tick: 0 };
 }
@@ -300,24 +340,35 @@ export function stepHorseHairState(spec, state, basePoints, {
     state.tick = (state.tick + 1) | 0;
     const stepPhase = swishPhase + state.tick;
     for (const chain of state.chains) {
-      const { strand, cur, prev, lastAnchor } = chain;
+      const { strand, authored, rootOffsetQ8, restSegQ8, linkLenQ8, cur, prev, lastAnchor } = chain;
       const anchor = strandAnchorQ8(strand, basePoints);
       const count = strand.balls.length;
       const restQ8 = strand.restLen << FIXED_SHIFT;
       const stiffQ8 = Math.trunc((strand.stiffness * FIXED_ONE) / 100);
-      // Detect head-down grazing posture: when head(24) drops close to/below chest(6).
       const grazing = p24[1] >= p6[1] - (10 << FIXED_SHIFT);
       const swayX = strand.kind === 'tail' && swishAmplitude > 0
         ? Math.trunc((sinQ8(stepPhase) * swishAmplitude * strand.swayGain) / 16)
         : 0;
-      const streamZ = -velZQ8; // moving forward (-Z) streams hair backward (+Z)
+      const streamZ = -velZQ8;
       const streamX = -velXQ8;
       const streamY = -velYQ8;
-      // Forward grazing drape pulls mane/forelock slightly toward nose (-Z).
       const grazeBiasZ = grazing && strand.kind !== 'tail' ? -(2 * FIXED_ONE) : 0;
+
+      const rootX = authored ? anchor[0] + rootOffsetQ8[0] : anchor[0];
+      const rootY = authored ? anchor[1] + rootOffsetQ8[1] : anchor[1];
+      const rootZ = authored ? anchor[2] + rootOffsetQ8[2] : anchor[2];
 
       for (let i = 0; i < count; i++) {
         const k = i * 3;
+        if (authored && i === 0) {
+          prev[k] = cur[k];
+          prev[k + 1] = cur[k + 1];
+          prev[k + 2] = cur[k + 2];
+          cur[k] = rootX;
+          cur[k + 1] = rootY;
+          cur[k + 2] = rootZ;
+          continue;
+        }
         const cx = cur[k], cy = cur[k + 1], cz = cur[k + 2];
         const vx = Math.trunc(((cx - prev[k]) * DAMPING_Q8) / FIXED_ONE);
         const vy = Math.trunc(((cy - prev[k + 1]) * DAMPING_Q8) / FIXED_ONE);
@@ -327,70 +378,114 @@ export function stepHorseHairState(spec, state, basePoints, {
         prev[k + 2] = cz;
         const falloff = i + 1;
         cur[k] = cx + vx + Math.trunc((streamX * falloff) / (count + 1)) + swayX * falloff;
-        cur[k + 1] = cy + vy + GRAVITY_Q8 + Math.trunc((streamY * falloff) / (count + 2));
+        cur[k + 1] = cy + vy + (authored ? Math.trunc(GRAVITY_Q8 / 3) : GRAVITY_Q8) + Math.trunc((streamY * falloff) / (count + 2));
         cur[k + 2] = cz + vz + Math.trunc((streamZ * falloff) / (count + 1)) + grazeBiasZ;
       }
 
-      // Root stiffness pulls ball 0 gently toward anchor along the drape direction.
       lastAnchor[0] = anchor[0];
       lastAnchor[1] = anchor[1];
       lastAnchor[2] = anchor[2];
 
       for (let iter = 0; iter < CONSTRAINT_ITERS; iter++) {
-        // First link connects anchor -> ball 0.
-        for (let i = 0; i < count; i++) {
-          const k = i * 3;
-          const ax = i === 0 ? anchor[0] : cur[k - 3];
-          const ay = i === 0 ? anchor[1] : cur[k - 2];
-          const az = i === 0 ? anchor[2] : cur[k - 1];
-          const dx = cur[k] - ax;
-          const dy = cur[k + 1] - ay;
-          const dz = cur[k + 2] - az;
-          const dist = isqrt(dx * dx + dy * dy + dz * dz);
-          if (dist > 0 && dist !== restQ8) {
-            const diffQ8 = Math.trunc(((dist - restQ8) * FIXED_ONE) / dist);
-            const corrX = Math.trunc((dx * diffQ8) / FIXED_ONE);
-            const corrY = Math.trunc((dy * diffQ8) / FIXED_ONE);
-            const corrZ = Math.trunc((dz * diffQ8) / FIXED_ONE);
-            if (i === 0) {
-              cur[k] -= corrX;
-              cur[k + 1] -= corrY;
-              cur[k + 2] -= corrZ;
-            } else {
-              const halfX = corrX >> 1, halfY = corrY >> 1, halfZ = corrZ >> 1;
-              cur[k - 3] += halfX;
-              cur[k - 2] += halfY;
-              cur[k - 1] += halfZ;
-              cur[k] -= corrX - halfX;
-              cur[k + 1] -= corrY - halfY;
-              cur[k + 2] -= corrZ - halfZ;
+        if (authored) {
+          // Keep root pinned to the horse's head/crest/croup offset.
+          cur[0] = rootX;
+          cur[1] = rootY;
+          cur[2] = rootZ;
+          for (let i = 1; i < count; i++) {
+            const k = i * 3;
+            if (stiffQ8 > 0) {
+              // Blend smoothly toward the authored multi-strand fan/silhouette while allowing gait sway.
+              const tx = cur[k - 3] + restSegQ8[k];
+              const ty = cur[k - 2] + restSegQ8[k + 1];
+              const tz = cur[k - 1] + restSegQ8[k + 2] + grazeBiasZ;
+              cur[k] += Math.trunc(((tx - cur[k]) * stiffQ8) / FIXED_ONE);
+              cur[k + 1] += Math.trunc(((ty - cur[k + 1]) * stiffQ8) / FIXED_ONE);
+              cur[k + 2] += Math.trunc(((tz - cur[k + 2]) * stiffQ8) / FIXED_ONE);
+            }
+            const ax = cur[k - 3], ay = cur[k - 2], az = cur[k - 1];
+            const dx = cur[k] - ax, dy = cur[k + 1] - ay, dz = cur[k + 2] - az;
+            const targetLen = linkLenQ8[i];
+            const dist = isqrt(dx * dx + dy * dy + dz * dz);
+            if (dist > 0 && dist !== targetLen) {
+              const diffQ8 = Math.trunc(((dist - targetLen) * FIXED_ONE) / dist);
+              const corrX = Math.trunc((dx * diffQ8) / FIXED_ONE);
+              const corrY = Math.trunc((dy * diffQ8) / FIXED_ONE);
+              const corrZ = Math.trunc((dz * diffQ8) / FIXED_ONE);
+              if (i === 1) {
+                cur[k] -= corrX;
+                cur[k + 1] -= corrY;
+                cur[k + 2] -= corrZ;
+              } else {
+                const halfX = corrX >> 1, halfY = corrY >> 1, halfZ = corrZ >> 1;
+                cur[k - 3] += halfX;
+                cur[k - 2] += halfY;
+                cur[k - 1] += halfZ;
+                cur[k] -= corrX - halfX;
+                cur[k + 1] -= corrY - halfY;
+                cur[k + 2] -= corrZ - halfZ;
+              }
             }
           }
-          // Gentle root/crest stiffness toward nominal hanging position.
-          if (i === 0 && stiffQ8 > 0) {
-            const targetX = anchor[0] + (strand.kind === 'mane' ? strand.side * (6 << FIXED_SHIFT) : 0);
-            const targetY = anchor[1] + restQ8;
-            const targetZ = anchor[2] + (strand.kind === 'forelock' ? -(restQ8 >> 2) : (restQ8 >> 3));
-            cur[k] += Math.trunc(((targetX - cur[k]) * stiffQ8) / (FIXED_ONE * 4));
-            cur[k + 1] += Math.trunc(((targetY - cur[k + 1]) * stiffQ8) / (FIXED_ONE * 4));
-            cur[k + 2] += Math.trunc(((targetZ - cur[k + 2]) * stiffQ8) / (FIXED_ONE * 4));
+          // Floor clamp only for authored tips (skip root i === 0 so roots never pop off head/neck/croup).
+          for (let i = 1; i < count; i++) {
+            const k = i * 3;
+            if (cur[k + 1] > floorQ8) cur[k + 1] = floorQ8;
           }
-        }
+        } else {
+          for (let i = 0; i < count; i++) {
+            const k = i * 3;
+            const ax = i === 0 ? anchor[0] : cur[k - 3];
+            const ay = i === 0 ? anchor[1] : cur[k - 2];
+            const az = i === 0 ? anchor[2] : cur[k - 1];
+            const dx = cur[k] - ax;
+            const dy = cur[k + 1] - ay;
+            const dz = cur[k + 2] - az;
+            const dist = isqrt(dx * dx + dy * dy + dz * dz);
+            if (dist > 0 && dist !== restQ8) {
+              const diffQ8 = Math.trunc(((dist - restQ8) * FIXED_ONE) / dist);
+              const corrX = Math.trunc((dx * diffQ8) / FIXED_ONE);
+              const corrY = Math.trunc((dy * diffQ8) / FIXED_ONE);
+              const corrZ = Math.trunc((dz * diffQ8) / FIXED_ONE);
+              if (i === 0) {
+                cur[k] -= corrX;
+                cur[k + 1] -= corrY;
+                cur[k + 2] -= corrZ;
+              } else {
+                const halfX = corrX >> 1, halfY = corrY >> 1, halfZ = corrZ >> 1;
+                cur[k - 3] += halfX;
+                cur[k - 2] += halfY;
+                cur[k - 1] += halfZ;
+                cur[k] -= corrX - halfX;
+                cur[k + 1] -= corrY - halfY;
+                cur[k + 2] -= corrZ - halfZ;
+              }
+            }
+            if (i === 0 && stiffQ8 > 0) {
+              const targetX = anchor[0] + (strand.kind === 'mane' ? strand.side * (6 << FIXED_SHIFT) : 0);
+              const targetY = anchor[1] + restQ8;
+              const targetZ = anchor[2] + (strand.kind === 'forelock' ? -(restQ8 >> 2) : (restQ8 >> 3));
+              cur[k] += Math.trunc(((targetX - cur[k]) * stiffQ8) / (FIXED_ONE * 4));
+              cur[k + 1] += Math.trunc(((targetY - cur[k + 1]) * stiffQ8) / (FIXED_ONE * 4));
+              cur[k + 2] += Math.trunc(((targetZ - cur[k + 2]) * stiffQ8) / (FIXED_ONE * 4));
+            }
+          }
 
-        // Body collision repulsion + floor clamp.
-        for (let i = 0; i < count; i++) {
-          const k = i * 3;
-          if (strand.kind === 'mane') {
-            pushOutCapsuleQ8(cur, k, p24[0], p24[1], p24[2], p36[0], p36[1], p36[2], 14 << FIXED_SHIFT);
-            pushOutCapsuleQ8(cur, k, p36[0], p36[1], p36[2], p6[0], p6[1], p6[2], 18 << FIXED_SHIFT);
-          } else if (strand.kind === 'forelock') {
-            pushOutCapsuleQ8(cur, k, p24[0], p24[1], p24[2], p37[0], p37[1], p37[2], 12 << FIXED_SHIFT);
-          } else {
-            pushOutCapsuleQ8(cur, k, p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], 18 << FIXED_SHIFT);
-            pushOutSphereQ8(cur, k, p34[0], p34[1], p34[2], 10 << FIXED_SHIFT);
-            pushOutSphereQ8(cur, k, p35[0], p35[1], p35[2], 10 << FIXED_SHIFT);
+          // Body collision repulsion + floor clamp (skipping i === 0 root ball so roots stay seated).
+          for (let i = 1; i < count; i++) {
+            const k = i * 3;
+            if (strand.kind === 'mane') {
+              pushOutCapsuleQ8(cur, k, p24[0], p24[1], p24[2], p36[0], p36[1], p36[2], 14 << FIXED_SHIFT);
+              pushOutCapsuleQ8(cur, k, p36[0], p36[1], p36[2], p6[0], p6[1], p6[2], 18 << FIXED_SHIFT);
+            } else if (strand.kind === 'forelock') {
+              pushOutCapsuleQ8(cur, k, p24[0], p24[1], p24[2], p37[0], p37[1], p37[2], 12 << FIXED_SHIFT);
+            } else {
+              pushOutCapsuleQ8(cur, k, p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], 18 << FIXED_SHIFT);
+              pushOutSphereQ8(cur, k, p34[0], p34[1], p34[2], 10 << FIXED_SHIFT);
+              pushOutSphereQ8(cur, k, p35[0], p35[1], p35[2], 10 << FIXED_SHIFT);
+            }
+            if (cur[k + 1] > floorQ8) cur[k + 1] = floorQ8;
           }
-          if (cur[k + 1] > floorQ8) cur[k + 1] = floorQ8;
         }
       }
     }

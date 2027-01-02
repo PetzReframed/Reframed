@@ -3,6 +3,7 @@ import { NATIVE_BREED_INITIALIZATION_EVIDENCE } from './native-breed-initializat
 import { createNativePetBootstrap } from './native-pet-bootstrap.js';
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
 import { createNativeSpecialBreedInitialization } from './native-special-breed-initialization.js';
+import { createNativeBreedFrameLoading } from './native-breed-frame-loading.js';
 
 // Concrete DLL virtual468 and InitBreedSprite virtual464 argument selection.
 // All32 prefixes and static string bytes are independently verified. There is
@@ -29,6 +30,7 @@ export async function createNativeBreedInitialization(moduleOwner, moduleBytes, 
   if (!evidence) fail('verified module initialization evidence');
   const specialInitialization = evidence.name === 'Bunny.cat' || evidence.name === 'Pig.dog'
     ? await createNativeSpecialBreedInitialization(moduleOwner, moduleBytes, world) : null;
+  const horseModule = /^horsez\/|\.horse$/i.test(moduleOwner?.container ?? '');
   const receiver = actor => {
     if (actor?.execution?.field0 !== verified.vtable) fail('canonical module-owned actor root');
     return actor.execution;
@@ -40,11 +42,13 @@ export async function createNativeBreedInitialization(moduleOwner, moduleBytes, 
     return result;
   };
   function normalArguments(loadInfo, load) {
+    if (horseModule) return [loadInfo, evidence.species, evidence.lnz, '\\PtzFiles\\cat\\horse.scp', null, byte(load), evidence.ratio];
     return [loadInfo, evidence.species, evidence.lnz, evidence.primaryScript, evidence.breedScript, byte(load), evidence.ratio];
   }
   function breedArguments(loadInfo, lnz, load, mix) {
     if (evidence.alternateKind === 'noop') return null;
     if (evidence.alternateKind === 'fixed') return normalArguments(loadInfo, load);
+    if (horseModule) return [loadInfo, evidence.species, lnz, '\\PtzFiles\\cat\\horse.scp', null, byte(load), byte(mix) ? 100 : 0];
     return [loadInfo, evidence.species, lnz, evidence.alternatePrimaryScript, evidence.alternateBreedScript, byte(load), byte(mix) ? 100 : 0];
   }
   function bootstrap(actor, args) {
@@ -71,6 +75,12 @@ export async function createNativeBreedInitialization(moduleOwner, moduleBytes, 
     call('loadNativeBreedBanner', actor, member, table, path, output);
   }
   function special(actor, slot) {
+    if (horseModule) {
+      const state = actor.execution;
+      if (world.loadNativeBreedFrames === undefined) createNativeBreedFrameLoading(world).load(state.field3080, '\\PtzFiles\\cat\\horse\\HORSE.bhd');
+      else call('loadNativeBreedFrames', state.field3080, '\\PtzFiles\\cat\\horse\\HORSE.bhd');
+      return;
+    }
     if (evidence.name === 'Bunny.cat' || evidence.name === 'Pig.dog') {
       if (world.finishNativeSpecialBreedInitialization !== undefined) call('finishNativeSpecialBreedInitialization', actor, moduleOwner, slot);
       else specialInitialization.finishNativeSpecialBreedInitialization(actor, moduleOwner, slot);

@@ -22,7 +22,9 @@ test('HORSE.bhd and HORSE*.bdt decode cleanly as version-15 67-ball equine clips
   for (let g = 0; g < dir.groups.length; g++) {
     const bdt = new Uint8Array(fs.readFileSync(new URL(`animations/HORSE${g}.bdt`, SPECIES_ROOT)));
     const header = readRawFrameGroupHeader(bdt);
-    assert.ok(header.field6.startsWith('HORSE_'), `group ${g} signature`);
+    assert.equal(header.field0, bdt.length, `group ${g} declared size`);
+    assert.equal(header.field4, 15, `group ${g} version`);
+    assert.ok(header.field6.startsWith('PFM_[V4.015]'), `group ${g} signature`);
     for (const offset of dir.groups[g]) {
       const frame = decodeRawBallFrame(bdt, offset, 67);
       assert.equal(frame.points.length, 67);
@@ -30,7 +32,7 @@ test('HORSE.bhd and HORSE*.bdt decode cleanly as version-15 67-ball equine clips
       if (g === 0) {
         assert.ok(frame.points[43][2] > frame.points[3][2]);
         assert.ok(frame.points[24][1] < frame.points[6][1]); // head higher than chest (-Y is up)
-        assert.equal(frame.points[19][1], -10); // hoof on floor plane
+        assert.equal(frame.points[22][1], -6); // left front hoof on floor plane
       }
     }
   }

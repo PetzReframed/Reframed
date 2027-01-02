@@ -74,7 +74,8 @@ PET_SAMPLES = {"dog": "Dog.pet", "cat": "Cat.pet"}
 CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
                  ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
                  ".wasm": "application/wasm", ".png": "image/png", ".jxl": "image/jxl",
-                 ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
+                 ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8",
+                 ".zip": "application/zip", ".bmp": "image/bmp"}
 HTML, JAVASCRIPT, JSON_TEXT = "text/html; charset=utf-8", CONTENT_TYPES[".js"], CONTENT_TYPES[".json"]
 PETZ_PLAYER_PAGE = '/tools/petz-player/'
 IMAGE_MAKER_PAGE = '/tools/image-maker/'
