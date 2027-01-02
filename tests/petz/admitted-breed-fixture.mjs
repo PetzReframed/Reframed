@@ -5,10 +5,10 @@ import {join} from 'node:path';
 import {admitNativeBreedChild, createNativeBreedStartupValues, NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 
 // Exercise the module-owned dispatch table after a custom breed has been admitted.
-export async function authoredChildBinding(parent, world = {}) {
+export async function authoredChildBinding(parent, world = {}, moduleOwner = {}) {
   const bytes = new TextEncoder().encode('Reframed authored breed fixture for ' + parent.name);
   admitNativeBreedChild(createHash('sha256').update(bytes).digest('hex'), parent.sha256);
-  return createNativeBreedStartupValues({}, bytes, world);
+  return createNativeBreedStartupValues(moduleOwner, bytes, world);
 }
 
 export const breedFilesAvailable = Boolean(process.env.PETZ_GAME_DIR) || gameFilesAvailable;

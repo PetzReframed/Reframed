@@ -322,6 +322,7 @@ export function createNativePetGoalDispatch(world) {
       if(name==='rootTogether'){const links=createNativeReferenceLink(world);return yield* executeNativeRootTogetherTask(goalPet(owner),token,{ownerVirtual,managerVirtualTask,assign:(reference,target)=>links.assign(reference,target),empty:()=>call('getNativeCurrentPet')});}
       if(name==='playChaseWithBuddy')return yield* executePlanTask(createNativeGoalRunawayFlirt(world,{self:descriptor.field20}),owner,token); //Run Away Flirt's Execute 549120 with this goal's index
       if(name==='napWithBuddy')return executeSleepTogether(token); //Sleep Together's Execute 54bab0
+      if(name==='groomWithersWithBuddy')return yield* executePlanTask(createNativeGoalGroomOther(world),owner,token); //Groom Other's Execute 53fe00
       throw new Error(`Native Affinity goal ${name} has no Execute.`);
     }
     if(isNativeSnowSceneActColdTable(descriptor.field0))return createNativeSnowSceneActCold(world).executeGoal(descriptor,owner,token);

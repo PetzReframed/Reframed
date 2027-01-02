@@ -80,6 +80,7 @@ import {createNativeGoalPropUsedFilter} from './native-goal-prop-used-filter.js'
 import {createNativeGoalPushWithNoseFilter} from './native-goal-push-with-nose-filter.js';
 import {createNativeBackYardBehavior,isNativeBackYardBehaviorTable} from './native-back-yard-behavior.js';
 import {isNativeAffinityGoalTable,nativeAffinityGoalName,NATIVE_AFFINITY_GOAL_DEFINITIONS} from './native-affinity-goals.js';
+import {isNativeHorseBreedTable} from './native-behavior-options.js';
 import {nativeAffinityMateSceneRefused,nativeAffinityMultiFatherCandidate} from './native-affinity-rules.js';
 import {pregnancyHasNativeUnbornSire} from './native-unborn-sire.js';
 import {nativePetTokenArray} from './native-pet-manager-storage.js';
@@ -146,6 +147,7 @@ export function createNativeGoalCandidateFilters(world){
    if(slot===0x18c)return (locomotionVirtuals??=createNativePetLocomotionVirtuals(world)).invoke(actor,table,slot,...args);
    if(slot===0x930)return actor.execution.flag3e14;
    if(slot===0x14||slot===0x18){
+    if(isNativeHorseBreedTable(table))return 0;
     const evidence=getNativeBreedVtableEvidence(table);
     if(evidence)return evidence.kind==='bunny'||evidence.kind==='pig'?0:Number(evidence.name.endsWith('.cat')===(slot===0x14));
     if(table?.address===0x5b88c0||table?.address===0x5b92d8)return Number((table.address===0x5b88c0)===(slot===0x14));
@@ -193,7 +195,7 @@ export function createNativeGoalCandidateFilters(world){
     const hasSire=(m,f)=>pregnancyHasNativeUnbornSire(world,m.execution.field4b64,f);
     if(cursor.execution.field3cbc>12000||(pregnant&&!(rules!==null&&hasPeer&&nativeAffinityMultiFatherCandidate(rules,pet,partner,hasSire)))||pet.execution.field4900!==-1||low(child(pet,pet.execution.field0,0x930))){heap.releaseStackStorage(raw);return 0;}
     const v=slot=>child(pet,pet.execution.field0,slot),finish=result=>{heap.releaseStackStorage(raw);return result;};
-    if(!low(v(0x14))&&!low(v(0x18))&&nativePigBunnyBreed(world,pet)===null)return finish(0); //port switch: a pig or bunny may seek a mate (native-pigs-bunnies.js)
+    if(!low(v(0x14))&&!low(v(0x18))&&nativePigBunnyBreed(world,pet)===null&&!isNativeHorseBreedTable(pet.execution.field0))return finish(0); //port switch: a pig, bunny or horse may seek a mate (native-pigs-bunnies.js)
     //Port addition (Affinity Goals, native-affinity-rules.js): two pets of one sex, or of two kinds that court only through a rule, never choose Mate unless their scene's rule is on; a male courting a pregnant partner chooses Mate only when Multi-Father Litters can add to her litter.
     if(hasPeer&&nativeAffinityMateSceneRefused(rules,pet,partner))return finish(0);
     if(rules!==null&&hasPeer&&partner.execution.field4b64?.field5bb90!==null&&partner.execution.field4b64?.field5bb90!==0&&partner.execution.field4b64?.field5bb90!==undefined&&!nativeAffinityMultiFatherCandidate(rules,partner,pet,hasSire))return finish(0);
@@ -214,9 +216,9 @@ export function createNativeGoalCandidateFilters(world){
    return body===0x543020?Math.imul(result,20):affinity?Math.trunc(result/2)|0:result; //an Affinity goal weighs half of what Pet+810 gives
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- // An Affinity goal's partner kind: a cat by IsCat (+14), a dog by IsDog (+18), which the Pig answers 0, and a pig or a
- // bunny by its breed module.
- const affinityKind=(pet,kind)=>kind==='cat'?low(child(pet,pet.execution.field0,0x14)):kind==='dog'?low(child(pet,pet.execution.field0,0x18)):getNativeBreedVtableEvidence(pet.execution.field0)?.kind===kind;
+ // An Affinity goal's partner kind: a cat by IsCat (+14), a dog by IsDog (+18), which the Pig answers 0, a horse by
+ // its breed table (Horsez/.horse), and a pig or a bunny by its breed module.
+ const affinityKind=(pet,kind)=>kind==='cat'?low(child(pet,pet.execution.field0,0x14)):kind==='dog'?low(child(pet,pet.execution.field0,0x18)):kind==='horse'?isNativeHorseBreedTable(pet.execution.field0):getNativeBreedVtableEvidence(pet.execution.field0)?.kind===kind;
  // The buddy's current goal (slot 0 of its GoalManager) is the Pig module's GoalRooting (its registry index, +4be8 of
  // the pig) or this goal.
  function affinityRooting(peer,descriptor){const manager=peer.execution.field3d50;if(manager?.field0?.address!==0x5bf1ec)return false;const id=nativePetTokenArray(manager.field14,'goal')[0]?.field4;return Number.isInteger(id)&&id!==-1&&(id===peer.execution.field4be8||id===descriptor.field20);}
