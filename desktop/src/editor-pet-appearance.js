@@ -114,7 +114,7 @@ function coatTokens(lnz) {
 // membership in named sections. Whisker tips are assigned after those groups.
 function anatomy(lnz, count) {
   const species = lnz.sections.get("species")?.[0]?.tokens[0]?.value;
-  const areas = NATIVE_BASE_BODY_AREAS[species === 1 ? "cat" : "dog"].slice(0, count);
+  const areas = NATIVE_BASE_BODY_AREAS[species === 3 ? "horse" : species === 1 ? "cat" : "dog"].slice(0, count);
   if (lnz.sections.get("lnz version")?.[0]?.tokens[0]?.value > 1) {
     BODY_GROUPS.forEach((name, i) => {
       for (const row of lnz.sections.get(name) ?? []) {

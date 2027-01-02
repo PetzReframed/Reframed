@@ -21,6 +21,7 @@ import { createNativeLnzClothingConstruction, NATIVE_CLOTHING_VTABLES } from "./
 import { createNativeLnzClothingResources } from "./native-lnz-clothing-resources.js";
 import { createNativeLnzClothingFlat } from "./native-lnz-clothing-flat.js";
 import { createNativeLnzClothingAdded } from "./native-lnz-clothing-added.js";
+import { parseHorseHairFromLnzCollection } from "./native-horse-hair-physics.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 
 // 470570..4721ec is a thiscall with (name, seed, reference, section), NOT
@@ -597,6 +598,7 @@ export function createNativeLnzLoading(world) {
     const outlines = array(lnz.fieldd7d4, 512), alternate = array(lnz.fielddfd4, 512);
     for (let i = 0; i < 512; i++) alternate[i] = outlines[i];
     const auxiliary = pointer(lnz.field3214);
+    lnz.horseHairSpec = parseHorseHairFromLnzCollection(section);
     setByte(lnz, "field4", 1);
     if (!nil(auxiliary)) {
       if (world?.finishNativeLnzLoadingAuxiliary === undefined) createNativeLnzFurFinish(world).finish(auxiliary);

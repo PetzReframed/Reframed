@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Added the Breed Converter tool under Tools > Breed Converter on the main games menu for moving a saved Petz 5 .pet onto another breed template or packaging a pet's look into a standalone adoptable breed archive."
+    },
+    {
+      "type": "add",
+      "message": "Added adoptable Horsez (.horse) to Petz Reframed, starting with the Mustang breed in seven coat variations (Classic Bay, Sorrel, Seal Bay, Chestnut, Buckskin, Grullo, and Black), equine gaits and animations, horse sounds, herbivore food preferences, foal breeding, and Breeds: Horsez in File > Local Files."
+    },
+    {
+      "type": "add",
+      "message": "Added dynamic mane, forelock, and tail hair movement for horses that sways with walking, trotting, cantering, galloping, turning, grazing, and tail swishing."
+    },
+    {
+      "type": "add",
+      "message": "Added a Horsez tab in Options > Behavior Options and the Groom Withers With Buddy Affinity Goal."
+    }
+  ]
+}

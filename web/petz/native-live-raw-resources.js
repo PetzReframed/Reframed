@@ -13,9 +13,10 @@ const integer = (value, maximum, name) => {
   return value;
 };
 function ownerFor(species) {
-  if (species !== "cat" && species !== "dog") fail("only explicit cat/dog species owners are supported");
+  if (species !== "cat" && species !== "dog" && species !== "horse") fail("only explicit cat/dog/horse species owners are supported");
   return Object.freeze({
-    species, container: species === "cat" ? "Catz 5 Rez.dll" : "Dogz 5 Rez.dll",
+    species: species === "horse" ? "cat" : species,
+    container: species === "dog" ? "Dogz 5 Rez.dll" : "Catz 5 Rez.dll",
     resource: species.toUpperCase(),
   });
 }

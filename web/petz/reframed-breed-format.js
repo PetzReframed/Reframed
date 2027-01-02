@@ -222,14 +222,15 @@ function analyseReframedBreed(fileName,bytes){
  const parentName=typeof doc.parent==='string'?doc.parent.trim():'';
  const parent=NATIVE_BREED_CODE_EVIDENCE.find(row=>row.name.toLowerCase()===parentName.toLowerCase()||row.name.slice(0,-4).toLowerCase()===parentName.toLowerCase());
  if(!parent)refuse('code',parentName);
- const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3),animal=hosted?.animal??species;
+ const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3);
  const base=stripModernBreedExtension(fileName);
- const explicitMatch=/^([\x20-\x7e]+)\.(cat|dog|pig|bunny)$/i.exec(base);
+ const explicitMatch=/^([\x20-\x7e]+)\.(cat|dog|pig|bunny|horse)$/i.exec(base);
  const breedName=typeof doc.breedName==='string'?doc.breedName:(typeof doc.name==='string'?doc.name:'');
  const stem=explicitMatch?explicitMatch[1]:base||breedName;
+ const animal=doc.animal==='horse'?'horse':hosted?.animal??species;
  const ext=explicitMatch?explicitMatch[2].toLowerCase():animal;
  if(!stem||stem.length>CUSTOM_BREED_LIMITS.name||/[\\/:*?"<>|]/.test(stem)||/^ | $|\.$/.test(stem))refuse('file-name',String(fileName));
- if(ext!==species&&ext!==animal)refuse('species',parent.name);
+ if(ext!==species&&ext!==animal&&!(ext==='horse'&&species==='cat'))refuse('species',parent.name);
  const petName=typeof doc.petName==='string'?doc.petName:breedName;
  const listedName=typeof doc.listedName==='string'?doc.listedName:breedName;
  const id=doc.id;
@@ -249,7 +250,8 @@ export function inspectReframedBreed(fileName,bytes,verifiedSha256=null){
 function describeReframedBreed(bytes,found,knownSha256=null){
  const {stem,species,animal,parent,own,breedName,petName,listedName}=found;
  const sha256=knownSha256??customBreedSha256(bytes);
- const canonicalName=stem+'.'+animal,moduleName=stem+'.'+species;
+ const isHorse=animal==='horse';
+ const canonicalName=stem+'.'+animal,moduleName=isHorse?stem+'.horse':stem+'.'+species;
  for(const text of [breedName,petName,listedName])if(!/^[\x20-\x7e]{1,96}$/.test(text))refuse('identity','names');
  if(breedName.toLowerCase()!==stem.toLowerCase())refuse('name-mismatch',breedName);
  if(found.id<1||found.id>32767)refuse('id-range',String(found.id));
@@ -276,7 +278,7 @@ function describeReframedBreed(bytes,found,knownSha256=null){
  // If the Reframed package only overrides textures/sounds/identity and inherits parent LNZs, parent always has an adult LNZ.
  const parentHasLnz=parent.required.some(k=>k.startsWith('LNZ:')&&!own.has(k));
  if(!adults&&(!lnzResources.length?!parentHasLnz:true))refuse('lnz','no adult definition');
- const folder=species==='cat'?'Catz':'Dogz';
+ const folder=isHorse?'Horsez':species==='cat'?'Catz':'Dogz';
  const counts={};
  for(const r of own.values())counts[r.type]=(counts[r.type]??0)+1;
  return Object.freeze({
@@ -372,9 +374,11 @@ function synthesizeBreedModule(parentInfo,found){
 }
 
 function buildSynthesizedPacket(found,stockPackets,stockIndex,moduleBytes,moduleSha256,parentInfo,overrides,hashFn){
- const {stem,species,parent}=found;
- const fileName=stem+'.'+species;
- const folder=species==='cat'?'Catz':'Dogz',containers=[`${folder}/${fileName}`,`${folder} 5 Rez.dll`,'Petz 5 Rez.dll'];
+ const {stem,species,animal,parent}=found;
+ const isHorse=animal==='horse';
+ const engineFolder=species==='cat'?'Catz':'Dogz';
+ const fileName=isHorse?stem+'.horse':stem+'.'+species;
+ const folder=isHorse?'Horsez':engineFolder,containers=[`${folder}/${fileName}`,`${engineFolder} 5 Rez.dll`,'Petz 5 Rez.dll'];
  const index=stockIndex??createBreedStockIndex(stockPackets);
  const parentPacket=index.bySha256.get(parent.sha256);if(!parentPacket)refuse('game',parent.name);
  const shared=[null,index.sharedByContainer.get(containers[1]),index.sharedByContainer.get(containers[2])];
@@ -447,8 +451,8 @@ function buildSynthesizedPacket(found,stockPackets,stockIndex,moduleBytes,module
  return {
   version:1,
   scope:'breed-startup-resources',
-  breedId:`${species}-${customBreedSha256(Uint8Array.from(fileName.toLowerCase(),c=>c.charCodeAt(0))).slice(0,16)}`,
-  species,
+  breedId:`${isHorse?'horse':species}-${customBreedSha256(Uint8Array.from(fileName.toLowerCase(),c=>c.charCodeAt(0))).slice(0,16)}`,
+  species:isHorse?'horse':species,
   textures,
   modules:[
    {container:containers[0],size:moduleBytes.length,sha256:moduleSha256,resources:rows[0]},
@@ -527,8 +531,10 @@ export function decompilePeBreedToReframed(fileName,peBytes,parentPeBytes,{zip=n
  const strings=identityStrings(peBytes.subarray(childOwn.get('6:63').offset,childOwn.get('6:63').offset+childOwn.get('6:63').size));
  const rec=childOwn.get('10:1003');
  const id=new DataView(peBytes.buffer,peBytes.byteOffset+rec.offset,rec.size).getInt32(68,true);
- const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3),animal=hosted?.animal??species;
- const breedName=strings.get(1001)??stripModernBreedExtension(fileName).replace(/\.(cat|dog|pig|bunny)$/i,'');
+ const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3);
+ const isHorse=/\.horse$/i.test(stripModernBreedExtension(fileName));
+ const animal=isHorse?'horse':(hosted?.animal??species);
+ const breedName=strings.get(1001)??stripModernBreedExtension(fileName).replace(/\.(cat|dog|pig|bunny|horse)$/i,'');
  const petName=strings.get(1000)??breedName;
  const listedName=strings.get(1004)??breedName;
  const diffs=[],removed=[];

@@ -52,6 +52,7 @@ Commands in these guides run from the root of the repository.
 - [Cats eat mice](petz/pets/cats-eat-mice.md)
 - [Cursor goals and reactions](petz/pets/cursor-goals.md)
 - [Goals and goal selection](petz/pets/goals.md)
+- [Horses](petz/pets/horses.md)
 - [Learning, preferences and willingness](petz/pets/learning-and-preferences.md)
 - [Luring a mouse](petz/pets/lure-mouse.md)
 - [More pets out](petz/pets/more-pets-out.md)
@@ -103,6 +104,7 @@ Commands in these guides run from the root of the repository.
 #### [Interface](petz/interface/README.md)
 
 - [AI Asset Editor](petz/interface/asset-editor.md)
+- [Breed Converter](petz/interface/breed-converter.md)
 - [Browser storage design](petz/interface/browser-storage-design.md)
 - [Browser pet storage](petz/interface/file-storage.md)
 - [The Help menu and Petz Profile](petz/interface/help-and-profile.md)

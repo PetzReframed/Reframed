@@ -406,13 +406,20 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 center = [(rect[0]+rect[2])//2, (rect[1]+rect[3])//2]
                 covered = native(page, PETS_AT, center)
                 # The worker owns sprite bounds. The browser owns the visible crop and CSS transform.
-                point = page.evaluate("""([x,y])=>{
-                  const c=document.querySelector('[data-wide-room=true] [data-petz-main-window] [data-desktop-client]');
-                  const r=c.getBoundingClientRect(),px=r.left+x*r.width/c.clientWidth,
-                        py=r.top+y*r.height/c.clientHeight,hit=document.elementFromPoint(px,py);
-                  return {x:px,y:py,hit:hit?.tagName,overClient:hit===c||hit?.tagName==='CANVAS'&&c.contains(hit)};
-                }""", [center[0]+camera[0],center[1]+camera[1]])
-                assert point['overClient'], {'from':current,'to':destination,'button':rect,'pointer':point}
+                # A periodic pet autosave briefly marks the workspace container inert during its storage write.
+                for _ in range(5):
+                    point = page.evaluate("""([x,y])=>{
+                      const w=document.querySelector('[data-wide-room=true]');
+                      if(w?.inert)return {inert:true};
+                      const c=w?.querySelector('[data-petz-main-window] [data-desktop-client]');
+                      const r=c.getBoundingClientRect(),px=r.left+x*r.width/c.clientWidth,
+                            py=r.top+y*r.height/c.clientHeight,hit=document.elementFromPoint(px,py);
+                      return {x:px,y:py,hit:hit?.tagName,overClient:hit===c||hit?.tagName==='CANVAS'&&c.contains(hit)};
+                    }""", [center[0]+camera[0],center[1]+camera[1]])
+                    if not point.get('inert'):
+                        break
+                    page.wait_for_function("()=>!document.querySelector('[data-wide-room=true]')?.inert", timeout=15000)
+                assert point.get('overClient'), {'from':current,'to':destination,'button':rect,'pointer':point}
                 page.mouse.move(point['x'], point['y'])
                 page.mouse.down()
                 poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", checked_tick()+2)

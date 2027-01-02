@@ -212,11 +212,13 @@ export function encodeIdentityStringsBlock(stringsMap){
 
 // Everything the file is, without any policy: sections, resources by identity, parent, identity strings and record.
 function analyse(fileName,bytes){
- const named=typeof fileName==='string'?/^([\x20-\x7e]+)\.(cat|dog|pig|bunny)$/i.exec(fileName):null;
+ const named=typeof fileName==='string'?/^([\x20-\x7e]+)\.(cat|dog|pig|bunny|horse)$/i.exec(fileName):null;
  if(!named||named[1].length>CUSTOM_BREED_LIMITS.name||/[\\/:*?"<>|]/.test(named[1])||/^ | $|\.$/.test(named[1]))refuse('file-name',String(fileName));
  const stem=named[1],ext=named[2].toLowerCase(),module=readBreedModule(bytes),{parent,petz4}=matchBreedProgram(module,bytes);
  // Only the verified parent determines the animal. Old breed files use the engine extension.
- const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3),animal=hosted?.animal??species;
+ const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===parent.name),species=parent.name.slice(-3);
+ const isHorse=ext==='horse'&&species==='cat'&&!(parent.flags&8);
+ const animal=isHorse?'horse':(hosted?.animal??species);
  if(ext!==species&&ext!==animal)refuse('species',parent.name);
  const own=new Map();
  for(const resource of module.resources){if(!carried(resource))continue;checkedResource(resource);if(own.has(keyOf(resource)))refuse('resource-duplicate',keyOf(resource));own.set(keyOf(resource),resource);}
@@ -242,7 +244,8 @@ export function inspectCustomBreedFile(fileName,bytes,verifiedSha256=null){
 }
 function describeBreed(bytes,found,knownSha256=null){
  const {stem,species,animal,parent,own,strings}=found,sha256=knownSha256??customBreedSha256(bytes);
- const fileName=stem+'.'+animal,moduleName=stem+'.'+species;
+ const isHorse=animal==='horse';
+ const fileName=stem+'.'+animal,moduleName=isHorse?stem+'.horse':stem+'.'+species;
  if(sha256===parent.sha256)refuse('unchanged',parent.name);
  const breedName=strings.get(1001)??'',petName=strings.get(1000)??'',listedName=strings.get(1004)??breedName;
  for(const text of [breedName,petName,listedName])if(!/^[\x20-\x7e]{1,96}$/.test(text))refuse('identity','names');
@@ -259,7 +262,7 @@ function describeBreed(bytes,found,knownSha256=null){
   else if(resource.type==='BMP'){try{validateNativeResourceBitmap(bytes.subarray(resource.offset,resource.offset+resource.size));}catch{refuse('picture',resource.name);}}
  }
  if(!adults)refuse('lnz','no adult definition');
- const folder=species==='cat'?'Catz':'Dogz';
+ const folder=isHorse?'Horsez':species==='cat'?'Catz':'Dogz';
  return Object.freeze({fileName,species,animal,folder,path:`C:\\Petz\\Resource\\${folder}\\${moduleName}`,container:`${folder}/${moduleName}`,size:bytes.length,sha256,
   parent:parent.name,parentSha256:parent.sha256,petz4:found.petz4,breedName,petName,listedName,id:found.id,replaces:sameFile?sameFile.name:null,palette,
   resources:Object.freeze(Object.fromEntries([...new Set([...own.values()].map(r=>r.type))].map(type=>[type,[...own.values()].filter(r=>r.type===type).length])))});
@@ -349,9 +352,11 @@ export async function prepareCustomBreedFileAsync({fileName,bytes,stockPackets,s
  return {description,packet:startupPacket(bytes,stockPackets,found,description.sha256,index,prehashed)};
 }
 
-function startupPacket(bytes,stockPackets,{stem,species,module,parent,own},sha256,stockIndex=null,prehashed=null){
- const fileName=stem+'.'+species;
- const folder=species==='cat'?'Catz':'Dogz',containers=[`${folder}/${fileName}`,`${folder} 5 Rez.dll`,'Petz 5 Rez.dll'];
+function startupPacket(bytes,stockPackets,{stem,species,animal,module,parent,own},sha256,stockIndex=null,prehashed=null){
+ const isHorse=animal==='horse';
+ const engineFolder=species==='cat'?'Catz':'Dogz';
+ const fileName=isHorse?stem+'.horse':stem+'.'+species;
+ const folder=isHorse?'Horsez':engineFolder,containers=[`${folder}/${fileName}`,`${engineFolder} 5 Rez.dll`,'Petz 5 Rez.dll'];
  if(!Array.isArray(stockPackets))refuse('game','packets');
  const index=stockIndex??createBreedStockIndex(stockPackets);
  const parentPacket=index.bySha256.get(parent.sha256);if(!parentPacket)refuse('game',parent.name);
@@ -402,7 +407,7 @@ function startupPacket(bytes,stockPackets,{stem,species,module,parent,own},sha25
  const resources=[...rows,...Object.values(extras)].flat(),count=resources.length,total=bytes.length+resources.reduce((sum,row)=>sum+row.size,0);
  if(count>CUSTOM_BREED_LIMITS.resources)refuse('too-many',String(count));
  if(total>CUSTOM_BREED_LIMITS.packetBytes)refuse('too-large',String(total));
- return{version:1,scope:'breed-startup-resources',breedId:`${species}-${customBreedSha256(Uint8Array.from(fileName.toLowerCase(),c=>c.charCodeAt(0))).slice(0,16)}`,species,textures,
+ return{version:1,scope:'breed-startup-resources',breedId:`${isHorse?'horse':species}-${customBreedSha256(Uint8Array.from(fileName.toLowerCase(),c=>c.charCodeAt(0))).slice(0,16)}`,species:isHorse?'horse':species,textures,
   modules:[{container:containers[0],size:bytes.length,sha256:sha256??customBreedSha256(bytes),resources:rows[0]},{...heads[1],resources:rows[1]},{...heads[2],resources:rows[2]}],
   lnz:{entry:adults.length===1?adults[0]+'.lnz':null,entries:adults.map(name=>name+'.lnz')},breedModule:{encoded:bytes.slice()},...extras};
 }

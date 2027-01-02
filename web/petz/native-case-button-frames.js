@@ -26,7 +26,9 @@ export function createNativeCaseButtonFrames(world){
  // any other pet, an empty slot or a missing film: the skin frame is drawn as before.
  function icon(actor,index){
   if(index!==8&&index!==9)return null;const s=actor.execution??actor,slots=world.nativeCaseSlots,which=index-8,pet=slots?slots.target(s,slots.visible(s,which)):s[which===0?'field3d98':'field3da8'].fieldc;if(nil(pet))return null;
-  const state=pet.execution??pet,kind=getNativeBreedVtableEvidence(state.field0)?.kind;if(kind!=='pig'&&kind!=='bunny')return null;
+  const state=pet.execution??pet,evidence=getNativeBreedVtableEvidence(state.field0),kind=evidence?.kind;
+  const horse=kind==='horse'||evidence?.animal==='horse'||Boolean(state.field4b64?.isHorse);
+  if(kind!=='pig'&&kind!=='bunny'&&!horse)return null;
   const heap=nativeRuntimeMemoryFor(pet),female=Number(state.field4b64.flag5bbb0)&255,film=heap.readPointer(pet,(kind==='pig'?0x4bf4:0x4bdc)+(female?0:4));if(nil(film))return null;
   const base=frames.find(film,'NormA');if((base&65535)===65535)return null;return{film,frame:(base+s[`field${(0x3d3c+index*4).toString(16)}`])|0};
  }

@@ -53,6 +53,7 @@ const RULES = {
     fore: [1, 2, 3, 25, 26, 27, 4, 5, 6, 28, 29, 30, 32, 38, 8, 14, 52, 53, 51, 56, 39, 15, 63, 64, 54, 55, 50, 17, 41, 65, 65],
   },
 };
+RULES.horse = RULES.cat;
 const short = value => (value << 16) >> 16;
 const midpoint = (a, b) => Math.trunc((a + b) / 2) | 0;
 // Squares and their sum are exact in binary64 for signed-short inputs.

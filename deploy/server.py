@@ -30,7 +30,7 @@ from server.shared.crash_reports import load_crash_report_config, warn_crash_rep
 from server.shared.game_chooser import (BABYZ_PAGE, PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
                                         ODDBALLZ_PAGE, load_babyz_enabled, load_game_chooser, raw_babyz_enabled)
 from server.shared.game_versions import compute_game_versions
-from server.shared.server import (BABYZ_BUNDLE, CHANGELOG_GAMES, IMAGE_MAKER_PAGE, ODDBALLZ_HELP_PAGE, PETZ_PLAYER_PAGE,
+from server.shared.server import (BABYZ_BUNDLE, BREED_CONVERTER_PAGE, CHANGELOG_GAMES, IMAGE_MAKER_PAGE, ODDBALLZ_HELP_PAGE, PETZ_PLAYER_PAGE,
                                   PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for,
                                   resolve_babyz_bundle_root)
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
@@ -39,14 +39,15 @@ from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 # that sends its reports here from elsewhere asks for (the desktop game, a page of another origin).
 GAME_APIS = frozenset(('/api/health', '/api/version', '/api/runtime-config', '/api/native-help',
                        '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules',
-                       '/api/crash-reports', '/api/restored-family-room-art', '/api/petz/backyard-ants/model.json'))
+                       '/api/crash-reports', '/api/restored-family-room-art', '/api/petz/backyard-ants/model.json',
+                       '/api/petz/horsez/breeds.json'))
 
 
 def allowed_get(path):
     # CHANGELOG_GAMES: each game's combined changelog; the base handler answers Oddballz's only with the game chooser on.
     # A chooser page's address without its last slash: the base handler sends it to the page, only with the game chooser on.
     if (path == '/' or path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES
-            or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE, PETZ_PLAYER_PAGE, IMAGE_MAKER_PAGE)):
+            or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE, PETZ_PLAYER_PAGE, IMAGE_MAKER_PAGE, BREED_CONVERTER_PAGE)):
         return True
     if path.startswith(RESTORED_ROOM_PREFIX):
         room, _, filename = path[len(RESTORED_ROOM_PREFIX):].partition('/')
@@ -323,6 +324,11 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
         def send_backyard_ant_model(self, path, body):
             return self.send_prepared_file(path, body, 'application/json')
 
+        def send_horsez_breeds(self, path, body):
+            if path is None:
+                return self.send_data(200, body, 'application/json')
+            return self.send_prepared_file(path, body, 'application/json')
+
         def negotiate(self, path):
             index = next((index for index in compression if index.codings(path)), None)
             codings = index.codings(path) if index is not None else ()
@@ -416,7 +422,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             # The help packet changes only with the assets: kept by the browser, revalidated by its hash.
             if not parsed.query and (parsed.path in ('/api/native-help', '/api/oddballz/bundle/manifest.json',
                                                     '/api/babyz/bundle/manifest.json',
-                                                    '/api/petz/backyard-ants/model.json') or parsed.path in REVALIDATED):
+                                                    '/api/petz/backyard-ants/model.json',
+                                                    '/api/petz/horsez/breeds.json') or parsed.path in REVALIDATED):
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
@@ -640,6 +647,9 @@ def main():
             ant_sidecars = args.asset_compression_dir / 'backyard-ants'
             if (ant_sidecars / 'http-compression.json').is_file():
                 compression.append(CompressionIndex(args.assets_dir / 'backyard-ants', ant_sidecars, 'ant-model'))
+            horsez_sidecars = args.asset_compression_dir / 'horsez'
+            if (horsez_sidecars / 'http-compression.json').is_file():
+                compression.append(CompressionIndex(args.assets_dir / 'horsez', horsez_sidecars, 'horsez'))
             oddballz_sidecars = args.asset_compression_dir / 'oddballz'
             if oddballz_sidecars.exists() and load_game_chooser():
                 compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))

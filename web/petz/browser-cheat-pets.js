@@ -18,6 +18,7 @@ import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
 import {createNativeApplicationCaseMessages} from './native-application-case-messages.js';
 import {createNativePetLifecycle} from './native-pet-lifecycle.js';
 import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
+import {isNativeHorseBreedTable} from './native-behavior-options.js';
 import {nativePigsBunniesOn} from './native-pigs-bunnies.js';
 import {createBrowserCheatNeglect,BROWSER_CHEAT_NEGLECT_ACTIONS,browserCheatLeave} from './browser-cheat-neglect.js';
 import {BrowserCheatRefusal,browserCheatSaid} from './browser-cheat-options.js';
@@ -38,8 +39,8 @@ export const BROWSER_CHEAT_PREGNANCY_STEPS=Object.freeze([3600,21600,43200,86400
 // uses the same ranges. Restoring a mother's children (4d1590) makes a
 // dependent child of the Juvenile age independent.
 export const BROWSER_CHEAT_GROWTH_STAGES=Object.freeze([0,6,12,30]);
-// Pig and Bunny use their Petz 4 life-stage words (string 1100: Piglet, Baby-Bunny).
-const stageName=(i,species)=>['Newborn','Infant',species==='dog'?'Puppy':species==='cat'?'Kitten':species==='pig'?'Piglet':species==='bunny'?'Baby-Bunny':'Juvenile','Adult'][i];
+// Pig and Bunny use their Petz 4 life-stage words (string 1100: Piglet, Baby-Bunny). Horse uses Foal.
+const stageName=(i,species)=>['Newborn','Infant',species==='dog'?'Puppy':species==='cat'?'Kitten':species==='pig'?'Piglet':species==='bunny'?'Baby-Bunny':species==='horse'?'Foal':'Juvenile','Adult'][i];
 const nil=x=>x===null||x===0,heapOf=x=>nativeRuntimeMemoryFor(x),same=(a,b)=>!nil(a)&&!nil(b)&&heapOf(a)===heapOf(b)&&heapOf(a).token(a)===heapOf(b).token(b);
 // A later sibling's own GUID, as the next launch gives it. Siblings born together keep the GUID that child creation
 // (57eb70) gave the litter until the next launch registers them (4d96ac): there the duplicate repair (4d9190) finds
@@ -83,16 +84,16 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
    if(nativeRuntimeMemoryFor(info)!==heap)continue;
    const values=nativePetzInfoTraits(info.field9b0.field0),dependent=!!info.flag5bbb2,pregnant=!nil(info.field5bb90);
    const complete=pregnant /*a female's, or a carrying male's (Affinity Goals' maleLitter, port addition: the game delivers his litter too)*/&&Number.isInteger(info.field5bb8c)&&info.field5bb8c>=1&&info.field5bb8c<=4&&!nil(info.field5bb94)&&Array.from({length:info.field5bb8c},(_,i)=>info['field'+(0x5bba0+i*4).toString(16)]).every(x=>!nil(x));
-   const table=s.field0,dog=(Number(mating.child(actor,table,0x18))&255)!==0,cat=(Number(mating.child(actor,table,0x14))&255)!==0,special=getNativeBreedVtableEvidence(table)?.name,pigBunny=special==='Pig.dog'?'pig':special==='Bunny.cat'?'bunny':null,raw=attitudes(info),scores=games(info);
+   const table=s.field0,dog=(Number(mating.child(actor,table,0x18))&255)!==0,cat=(Number(mating.child(actor,table,0x14))&255)!==0,horse=isNativeHorseBreedTable(table),special=getNativeBreedVtableEvidence(table)?.name,pigBunny=special==='Pig.dog'?'pig':special==='Bunny.cat'?'bunny':null,raw=attitudes(info),scores=games(info);
    const row={id:`${heap.token(actor)}:${heap.token(info)}:${id}`,name:text(descriptor.field2),age:values[8].field4,ageMin:6,ageMax:100,dependent,pregnant,canSetAge:!dependent&&!pregnant,canFinishPregnancy:!dependent&&complete&&s.field4bd0===0,
-    species:dog?'dog':cat?'cat':pigBunny&&nativePigsBunniesOn(world)[pigBunny]?pigBunny:null, /*port switches: a pig or a bunny breeds with its own breed while its animal is on*/female:!!info.flag5bbb0,spayed:!!info.flag5bbb1,adult:values[8].field4>=30,raisingLitter:((s.field4900<<16)>>16)!==-1,certificate:!!info.flag5bc80,
+    species:dog?'dog':cat?'cat':horse&&world.nativeHorses!==false?'horse':pigBunny&&nativePigsBunniesOn(world)[pigBunny]?pigBunny:null, /*port switches: a pig, bunny or horse breeds with its own breed while its animal is on*/female:!!info.flag5bbb0,spayed:!!info.flag5bbb1,adult:values[8].field4>=30,raisingLitter:((s.field4900<<16)>>16)!==-1,certificate:!!info.flag5bc80,
     needs:BROWSER_CHEAT_NEEDS.map((_,i)=>values[i].field4),
     personality:raw?BEHAVIOR_TRAIT_NAMES.map((name,i)=>{const v=nativeGenomeValueAt(raw,32,i);return{name,value:v.field4,categorical:v.flag12!==0};}):[],
     miniGames:BROWSER_CHEAT_MINI_GAMES.map((name,i)=>({name,wins:scores.getInt32(i*8,true),played:scores.getInt32(i*8+4,true)})),...browserCheatLeave(info)};
    // Grow up: the later stages; a dependent youngster only up to independence
    // (12 again when it is already that old, which makes it independent now).
-   const stage=BROWSER_CHEAT_GROWTH_STAGES.findLastIndex(age=>row.age>=age);row.stage=stageName(stage,row.species??pigBunny);
-   row.growUp=BROWSER_CHEAT_GROWTH_STAGES.map((value,i)=>({value,stage:stageName(i,row.species??pigBunny)})).filter((t,i)=>dependent?t.value<=12&&(i>stage||t.value===12):i>stage);
+   const stage=BROWSER_CHEAT_GROWTH_STAGES.findLastIndex(age=>row.age>=age);row.stage=stageName(stage,row.species??(horse?'horse':pigBunny));
+   row.growUp=BROWSER_CHEAT_GROWTH_STAGES.map((value,i)=>({value,stage:stageName(i,row.species??(horse?'horse':pigBunny))})).filter((t,i)=>dependent?t.value<=12&&(i>stage||t.value===12):i>stage);
    if(dependent){const mother=descriptors.find(r=>(r.field0&65535)===(s.field4902&65535));if(mother)row.mother=text(mother.field2);}
    if(row.canFinishPregnancy){const elapsed=(clock(actor)-info.field5bb98)|0;row.pregnancy={elapsedSeconds:elapsed,dueSeconds:BROWSER_CHEAT_PREGNANCY_SECONDS};}
    result.push({actor,info,values,row});
@@ -389,7 +390,7 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
    const record=(key,values)=>along.length?{key:'cheats.result.littermates',values:{result:{key,values},names:along.map(c=>text(c.field5bbb4.field8))}}:{key,values};
    if(row.dependent&&value>=12){const plan=roundTrip(selected,all);if(!plan){const later=record(row.mother==null?'cheats.result.independentLaterNoMother':'cheats.result.independentLater',{name:row.name,value,...(row.mother==null?{}:{mother:row.mother})});return said(later.key,later.values);}
     return independence(plan,all).then(done=>done.repaired?said('cheats.result.independentNowGuids',{name:row.name,value,mother:done.mother,names:done.independent,count:done.repaired}):said('cheats.result.independentNow',{name:row.name,value,mother:done.mother,names:done.independent}));}
-   // The stage's own sentence: Infant, Juvenile, Puppy, Kitten, Piglet, Baby-Bunny or Adult (stageName).
+   // The stage's own sentence: Infant, Juvenile, Puppy, Kitten, Piglet, Baby-Bunny, Foal or Adult (stageName).
    const grown=record('cheats.result.grown.'+target.stage.toLowerCase(),{name:row.name,value});return kept(grown.key,grown.values);
   }
   if(action==='set-age'){

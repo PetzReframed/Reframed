@@ -13,7 +13,7 @@ import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.js';
 import {createBrowserRateOverlaySetting} from '../shared/browser-rate-overlay.js';
-import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserCatsEatFishSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserWidescreenPlayroomsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
+import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserHorsesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserCatsEatFishSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserWidescreenPlayroomsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 import {createBrowserGameplaySettings} from './browser-general-options-extension.js';
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null,sharedControl=null;
@@ -64,7 +64,7 @@ function fatalRuntimeFailure(error){
 
 
 const importNativeApplication=()=>import('./browser-native-application.js');
-async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=true,neglectPutAway:protectPutAway=true,catsEatMice:mice=false,catsEatFish:fish=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,widescreenPlayrooms:wide=true,gameplay:gameplayValues=null,rehomeEnabled=true,rehomeDefault,rehomeServer}){
+async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,horses:horsesEnabled=true,neglectOffline:protect=true,neglectPutAway:protectPutAway=true,catsEatMice:mice=false,catsEatFish:fish=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,widescreenPlayrooms:wide=true,gameplay:gameplayValues=null,rehomeEnabled=true,rehomeDefault,rehomeServer}){
  if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post,packFrameTransfers:true});
@@ -82,6 +82,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  // Its voice command feedback switch (port setting, on by default): the page persists it and shows the feedback.
  const voiceFeedback=createBrowserVoiceFeedbackSetting({storage:{getItem:()=>String(feedback!==false),setItem(){}}});voiceFeedback.subscribe(value=>post({k:'voiceFeedback',v:value}));
  const pigsBunnies=createBrowserPigsBunniesSetting({initial:pigs});pigsBunnies.subscribe(value=>post({k:'pigsBunnies',v:value})); // {pig, bunny} (a boolean is both), as the page holds it
+ const horses=createBrowserHorsesSetting({storage:{getItem:()=>String(horsesEnabled!==false),setItem(){}}});horses.subscribe(value=>post({k:'horses',v:value}));
  const neglectOffline=createBrowserNeglectOfflineSetting({storage:{getItem:()=>String(protect===true),setItem(){}}});neglectOffline.subscribe(value=>post({k:'neglectOffline',v:value}));
  const neglectPutAway=createBrowserNeglectPutAwaySetting({storage:{getItem:()=>String(protectPutAway===true),setItem(){}}});neglectPutAway.subscribe(value=>post({k:'neglectPutAway',v:value}));
  // Behavior Options' switches (port settings, off by default; they and the two neglect ones above were General Options' in earlier builds):
@@ -112,7 +113,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  post({k:'progress',v:{stage:'prepare'}});
  const drawWorker=typeof Worker==='function'&&typeof SharedArrayBuffer==='function'&&globalThis.navigator?.hardwareConcurrency>=4
   ?spawnBallzDrawWorker:null;
- return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petLimit:bridge.petLimit,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink,gpuDrawing}),
+ return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petLimit:bridge.petLimit,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,horses,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink,gpuDrawing}),
   foregroundWindowIndex:bridge.foregroundWindowIndex,
   onTickState:(init,tick,car)=>{tickStateLive=true;if(sharedControl){Atomics.store(sharedControl,8,tick|0);Atomics.store(sharedControl,9,car|0);Atomics.store(sharedControl,7,init|0);}},
   viewport:mode=>mode===undefined?viewport():viewport(mode),

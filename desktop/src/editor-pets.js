@@ -384,7 +384,7 @@ export function createPetTools(context) {
   async function stagedBreed(id) {
     if (typeof id !== "string" || !id) throw new Error("Choose a staged breed ID.");
     const draft = await context.get(id);
-    if (!["cat", "dog", "pig", "bunny"].includes(draft?.kind) || draft.petz4) throw new Error("Choose a Petz 5 or Reframed breed.");
+    if (!["cat", "dog", "pig", "bunny", "horse"].includes(draft?.kind) || draft.petz4) throw new Error("Choose a Petz 5 or Reframed breed.");
     if (draft.previewOnly) throw new Error("Custom breeds opened for preview only cannot be used to create pets.");
     const info = inspectCustomBreedFile(draft.name, draft.bytes);
     if (info.petz4 || info.animal !== draft.kind) throw new Error("Incompatible breed draft.");
@@ -403,14 +403,17 @@ export function createPetTools(context) {
   // Its stock parent's provider still supplies the species animation library.
   async function previewBreed(pet, provider, breedDraft) {
     const linked = breedDraft && await stagedBreed(breedDraft);
-    const name = linked ? linked.info.parent.slice(0, -4) : pet.breedName;
+    const petKind = localPetKind(pet.definitionPath, Number(pet.species === "dog"));
+    const isHorse = linked ? linked.draft.kind === "horse" : petKind === "horse";
+    const wantSpecies = isHorse ? "horse" : pet.species;
+    const name = linked ? (isHorse ? linked.info.breedName : linked.info.parent.slice(0, -4)) : pet.breedName;
     const { breeds } = await provider.preview();
-    const matches = breeds.filter(b => b.species === pet.species && b.name.toLowerCase() === name.toLowerCase());
+    const matches = breeds.filter(b => b.species === wantSpecies && b.name.toLowerCase() === name.toLowerCase());
     // A replacement may hide the draft's stock parent. The animation library
     // is shared by the species, while the draft supplies the breed resources.
-    if (linked && !matches.length) {
-      const parent = breeds.find(b => b.species === pet.species);
-      if (parent) return { breed: parent, draft: linked.draft };
+    if ((linked || isHorse) && !matches.length) {
+      const parent = breeds.find(b => b.species === wantSpecies);
+      if (parent) return { breed: parent, draft: linked?.draft };
     }
     if (matches.length !== 1) throw new Error("The preview requires a built-in breed or a linked breed draft.");
     return { breed: matches[0], draft: linked?.draft };
@@ -420,9 +423,10 @@ export function createPetTools(context) {
     bounded(offset, 0, 65535, "Offset");
     bounded(limit, 1, 128, "Limit");
     const provider = await editor(), { breed } = await previewBreed(pet, provider, breedDraft);
-    const name = pet.species.toUpperCase();
+    const name = breed.species === "horse" ? "HORSE" : pet.species.toUpperCase();
     const answer = await provider.preview({ breed: breed.id, module: false, resources: [{ type: "BHD", name }] });
-    const bytes = answer?.resources?.[0]?.bytes?.[1];
+    const rowBytes = answer?.resources?.[0]?.bytes;
+    const bytes = (breed.species === "horse" ? rowBytes?.[0] : undefined) ?? rowBytes?.[1];
     if (!bytes) throw new Error("No animation directory for this species.");
     const { groups, groupEnds } = decodeRawFrameDirectory(bytes);
     return { total: groups.length, ...(offset + limit < groups.length ? { nextOffset: offset + limit } : {}),

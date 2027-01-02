@@ -21,7 +21,7 @@ import {NATIVE_ITEM_CODE_EVIDENCE} from '../../web/petz/native-item-code-evidenc
 import {NATIVE_LEGACY_TOY_LOAD_INFO,legacyToyChildren,validNativeItemId} from '../../web/petz/native-legacy-toy-load-info.js';
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 
-const breedKinds=['cat','dog','pig','bunny'];
+const breedKinds=['cat','dog','pig','bunny','horse'];
 const spriteKinds=['toy','clothes'];
 const modules=[...breedKinds,...spriteKinds];
 const kinds=[...modules,'palette','texture'];
@@ -36,10 +36,11 @@ const stockItemContainers=new Set([
  ...stockItems.map(row=>row.templateId.toLowerCase()),
  ...NATIVE_LEGACY_TOY_LOAD_INFO.map(row=>row.container.toLowerCase())
 ]);
-const stockBreedIds=new Set(NATIVE_BREED_CODE_EVIDENCE.map(row=>row.id));
+const stockBreedIds=new Set([...NATIVE_BREED_CODE_EVIDENCE.map(row=>row.id),1033]);
 const stockBreedStems=new Set([
  ...NATIVE_BREED_CODE_EVIDENCE.map(row=>row.name.slice(0,-4).toLowerCase()),
- ...PETZ_HOSTED_SPECIES.map(row=>row.breed.toLowerCase())
+ ...PETZ_HOSTED_SPECIES.map(row=>row.breed.toLowerCase()),
+ 'mustang'
 ]);
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 const slice=(bytes,row)=>bytes.subarray(row.offset,row.offset+row.size);
@@ -265,10 +266,11 @@ function sprite(bytes,{colors,copyFrom,frame,original,trueColor=false}={}){
 
 function moduleRows({bytes,kind,petz4=false,previewOnly=false}){
  const module=spriteKinds.includes(kind)?readItemModule(bytes):readBreedModule(bytes);
- if(['cat','dog','pig','bunny'].includes(kind)){
+ if(['cat','dog','pig','bunny','horse'].includes(kind)){
   const {parent,petz4:legacy}=matchBreedProgram(module,bytes);
   requireValue(legacy===petz4,'Choose a breed module from the selected game.');
   requireValue(kind==='bunny'?parent.name==='Bunny.cat':kind==='pig'?parent.name==='Pig.dog':
+   kind==='horse'?!(parent.flags&8)&&parent.name.toLowerCase().endsWith('.cat'):
    !(parent.flags&8)&&parent.name.toLowerCase().endsWith('.'+kind),'Wrong breed template.');
  }
  const rows=module.resources.filter(row=>['LNZ','CLZ','SPR','BMP'].includes(row.type)||row.type==='6'&&row.name==='63'||row.type==='10'&&row.name==='1003');
@@ -292,13 +294,32 @@ function breedResource(bytes,rows,type,key){
 function breedStrings(bytes,rows){
  return identityStrings(breedResource(bytes,rows,'6','63'));
 }
-function breedPortrait(rows,strings){
+export function breedPortrait(rows,strings,bytes){
+ const bmps=rows.filter(row=>row.type==='BMP');
+ for(const key of [strings.get(1000)?.toUpperCase(),strings.get(1001)?.toUpperCase()]){
+  if(!key)continue;
+  const found=bmps.filter(row=>row.name===key);
+  if(found.length===1)return found[0];
+ }
+ if(bytes&&bmps.length>1){
+  const textureNames=new Set();
+  for(const row of rows){
+   if(row.type!=='LNZ')continue;
+   const entries=definition(slice(bytes,row),'LNZ').sections.get('texture list')??[];
+   for(const entry of entries){
+    const file=entry.mode?.file;
+    if(file)textureNames.add(file.replace(/\.bmp$/i,'').toUpperCase());
+   }
+  }
+  const portraits=bmps.filter(row=>!textureNames.has(row.name.toUpperCase()));
+  if(portraits.length===1)return portraits[0];
+ }
  return bitmapResource(rows,strings.get(1000).toUpperCase());
 }
 function breedDetails(bytes,rows){
  const strings=breedStrings(bytes,rows),breedName=strings.get(1001);
  const breedId=view(breedResource(bytes,rows,'10','1003')).getInt32(68,true);
- const row=breedPortrait(rows,strings),resource=row.name;
+ const row=breedPortrait(rows,strings,bytes),resource=row.name;
  const {width,height}=bitmapDetails(slice(bytes,row));
  return {breedName,breedId,breedDisplayName:strings.get(1004)??breedName,breedPicture:{resource,width,height}};
 }
@@ -694,9 +715,18 @@ export async function reopenBreed(context,name,bytes){
  const hosted=PETZ_HOSTED_SPECIES.find(row=>row.original===info.parent);
  const parentName=hosted?hosted.breed+hosted.extension:info.parent;
  requireValue(!info.petz4&&(info.parent===name||parentName===info.fileName||fileName(info.breedName,kind)===info.fileName),'Choose a Petz 5 or Reframed breed.');
- const parent=(await context.templates(kind)).find(item=>item.name===parentName);
+ const available=await context.templates(kind);
+ let parent=available.find(item=>item.name===parentName);
+ let parentKind=kind;
+ if(!parent&&kind==='horse'){
+  parent=available[0];
+  if(!parent){
+   parent=(await context.templates('cat')).find(item=>item.name===parentName);
+   parentKind='cat';
+  }
+ }
  requireValue(parent,'The original breed template is unavailable.');
- const original={kind,name:parent.name,bytes:await context.template(kind,parent.id)};
+ const original={kind,name:parent.name,bytes:await context.template(parentKind,parent.id)};
  const rebuilt=rebuildBreed(original,info.fileName,info.id,info.listedName,bytes,moduleRows({kind,bytes}));
  requireValue(equal(rebuilt,bytes)||sameCompiledBreed(original.bytes,rebuilt,bytes),'Only supported breed definitions, bitmap pixels and breed identity can differ from the original.');
  return {kind,name:info.fileName,templateId:parent.id,bytes:rebuilt};
@@ -710,7 +740,7 @@ async function setBreedPicture(context,bytes,rows,picture,seen){
  const sources=[textureId,uploadId,petAssetId].filter(id=>id!==undefined);
  requireValue(sources.length===1&&typeof sources[0]==='string'&&sources[0].length,'Choose exactly one textureId, uploadId or petAssetId.');
  requireValue(stage===undefined||petAssetId&&['adult','juvenile'].includes(stage),'Choose adult or juvenile with a petAssetId.');
- const row=breedPortrait(rows,breedStrings(bytes,rows));
+ const row=breedPortrait(rows,breedStrings(bytes,rows),bytes);
  requireValue(!seen.has(row),'Supply the breed picture only once.');
  const destination=slice(bytes,row);
  if(textureId!==undefined){
@@ -1141,7 +1171,7 @@ export function renderAsset(asset,{palette,frame=0,templateBytes,resource,sequen
  if(preview)return {...(preview.rgba?preview:renderIndexed(preview,palette)),...details,source:'sprite'};
  const breed=!spriteKinds.includes(kind);
  if(breed){
-  const portrait=breedPortrait(rows,breedStrings(bytes,rows));
+  const portrait=breedPortrait(rows,breedStrings(bytes,rows),bytes);
   if(portrait)return {...renderIndexed(indexedBitmap(slice(bytes,portrait)),null,253),...details,source:'portrait'};
  }else{
   for(const row of rows)if(row.type==='BMP'){

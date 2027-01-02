@@ -12,7 +12,7 @@
 //   NormA ground and the dithered PushA ground of the cat and dog icon sprites.
 // Small binary silhouettes keep the stock Cat/Dog visual weight: clear ears,
 // compact bodies and a readable gap between the feet, without interior shading.
-import {BUNNY16,BUNNY19,PIG16,PIG19} from '../shared/browser-case-colors.js';
+import {BUNNY16,BUNNY19,HORSE16,HORSE19,PIG16,PIG19} from '../shared/browser-case-colors.js';
 // The standard 16-colour table of the 4-bit species bitmaps (black 0, white 15).
 const VGA16 = [[0,0,0],[191,0,0],[0,191,0],[191,191,0],[0,0,191],[191,0,191],[0,191,191],[192,192,192],
   [128,128,128],[255,0,0],[0,255,0],[255,255,0],[0,0,255],[255,0,255],[0,255,255],[255,255,255]];
@@ -58,3 +58,5 @@ export const NATIVE_PIG_BUNNY_ICONS = Object.freeze({
   "be9ef0311d2a7bea351b88704f6e7d54b755f94a323e281e4751ae8589ccd6e8": icons(PIG16, PIG19, ['ADPTICON_PG', 'CASEICON_PG']),
   "8b41c1f2082bd1412e63945f289c2eca797df7cdf7fcb602faab90c3efdb243a": icons(BUNNY16, BUNNY19, ['ADPTICON_NEWBREED', 'CASEICON_NEWBREED']),
 });
+// Horse silhouettes for .horse breeds (port addition): 16x16 DIB 1050 plus 19x18 F/M Adoption and Case sprites.
+export const NATIVE_HORSE_ICONS = Object.freeze(icons(HORSE16, HORSE19, ['ADPTICON_HORSE', 'CASEICON_HORSE']));

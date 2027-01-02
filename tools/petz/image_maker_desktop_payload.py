@@ -124,6 +124,10 @@ def write_image_maker_payload(root: Path, runtime) -> tuple[str, bool]:
         petz_bundle / 'sizes.json',
         {'format': 'petz-native-application-sizes-v1', 'coding': 'identity', 'files': sizes},
     )
+    if getattr(runtime, 'horsez_breeds', None) is not None:
+        horsez_packet = root / 'api' / 'petz' / 'horsez' / 'breeds.json'
+        horsez_packet.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(runtime.horsez_breeds, horsez_packet)
     if runtime.restored_rooms_root is not None:
         shutil.copytree(runtime.restored_rooms_root, root / 'petz' / 'restored-rooms')
     if (runtime.root / 'notices').is_dir():

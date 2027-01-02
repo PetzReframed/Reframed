@@ -19,8 +19,8 @@ import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup
 import {authoredChildBinding} from './admitted-breed-fixture.mjs';
 
 const CAT={address:0x5b88c0},DOG={address:0x5b92d8},PET={address:0x5b7e28};
-const breed=async name=>(await authoredChildBinding(NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name===name))).vtable;
-const PIG=await breed('Pig.dog'),BUNNY=await breed('Bunny.cat');
+const breed=async (name,owner={})=>(await authoredChildBinding(NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name===name),{},owner)).vtable;
+const PIG=await breed('Pig.dog'),BUNNY=await breed('Bunny.cat'),HORSE=await breed('Tabby.cat',{container:'Horsez/Mustang.horse'});
 const index=name=>NATIVE_AFFINITY_GOALS.findIndex(goal=>goal.name===name);
 // A goal's bytes 14..1b as the game's descriptor data has them.
 const model=name=>NATIVE_BEHAVIOR_REGISTRY_DATA.goal.find(row=>row.name===name).stores.filter(([at])=>at>=0x14&&at<=0x1b).map(([,,value])=>value);
@@ -28,28 +28,29 @@ function registry(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new U
 
 test('each goal is a descriptor of the default library with the port\'s class id and its model\'s bytes; registered again it is found, not added; the teardown frees it',()=>{
  const {heap,world}=registry(),indices=registerNativeAffinityGoals(world);
- assert.deepEqual(indices,[0,1,2,3]);assert.equal(world.global66b0c4,4);
+ assert.deepEqual(indices,[0,1,2,3,4]);assert.equal(world.global66b0c4,5);
  const rows=indices.map(i=>world.global66b0c0[i]);
  assert.deepEqual(rows.map(d=>[isNativeAffinityGoalTable(d.field0),nativeAffinityGoalName(d.field0),d.field4,d.field8,d.fieldc,d.field10,d.field1c.text,d.field20,d.field24,d.field28]),[
   [true,'groomBuddy',null,-1,-1,-1,'groomBuddy',0,NATIVE_DEFAULT_GOAL_LIBRARY_ID,0x7101],[true,'rootTogether',null,-1,-1,-1,'rootTogether',1,NATIVE_DEFAULT_GOAL_LIBRARY_ID,0x7102],
-  [true,'playChaseWithBuddy',null,-1,-1,-1,'playChaseWithBuddy',2,NATIVE_DEFAULT_GOAL_LIBRARY_ID,0x7103],[true,'napWithBuddy',null,-1,-1,-1,'napWithBuddy',3,NATIVE_DEFAULT_GOAL_LIBRARY_ID,0x7104]]);
- // Bytes 14..1b: Groom Other's for Groom Buddy (a mother with a dependent child may choose it, +19); for Root Together
+  [true,'playChaseWithBuddy',null,-1,-1,-1,'playChaseWithBuddy',2,NATIVE_DEFAULT_GOAL_LIBRARY_ID,0x7103],[true,'napWithBuddy',null,-1,-1,-1,'napWithBuddy',3,NATIVE_DEFAULT_GOAL_LIBRARY_ID,0x7104],
+  [true,'groomWithersWithBuddy',null,-1,-1,-1,'groomWithersWithBuddy',4,NATIVE_DEFAULT_GOAL_LIBRARY_ID,0x7105]]);
+ // Bytes 14..1b: Groom Other's for Groom Buddy and Groom Withers With Buddy (a mother with a dependent child may choose it, +19); for Root Together
  // only +16, which AddGoal 51b7c0 reads to keep a goal put aside while it runs, as GoalRooting has it; Run Away Flirt's
  // for Play Chase With Buddy and Sleep Together's for Nap With Buddy. None allows a newborn (+1a) or an infant (+1b).
  const bytes=d=>Array.from({length:8},(_,i)=>d['flag'+(0x14+i).toString(16)]);
- assert.deepEqual(rows.map(bytes),[[1,1,1,0,0,1,0,0],[0,0,1,0,0,0,0,0],[1,0,1,0,0,0,0,0],[0,0,1,0,0,0,0,0]]);
- assert.deepEqual([rows[0],rows[2],rows[3]].map(bytes),['groomOther','runawayFlirt','sleepTogether'].map(model),'the models\' own bytes');
+ assert.deepEqual(rows.map(bytes),[[1,1,1,0,0,1,0,0],[0,0,1,0,0,0,0,0],[1,0,1,0,0,0,0,0],[0,0,1,0,0,0,0,0],[1,1,1,0,0,1,0,0]]);
+ assert.deepEqual([rows[0],rows[2],rows[3],rows[4]].map(bytes),['groomOther','runawayFlirt','sleepTogether','groomOther'].map(model),'the models\' own bytes');
  assert.deepEqual(NATIVE_AFFINITY_GOALS.map(goal=>NATIVE_AFFINITY_GOAL_DEFINITIONS[goal.name].flags),rows.map(bytes));
- assert.deepEqual(NATIVE_AFFINITY_GOALS.map(goal=>NATIVE_AFFINITY_GOAL_DEFINITIONS[goal.name].adultRule),[1,1,0,1],'Run Away Flirt\'s adult rule is 0');
- const allocations=heap.diagnostics().heapAllocations;assert.deepEqual(registerNativeAffinityGoals(world),[0,1,2,3]);assert.equal(world.global66b0c4,4);assert.equal(heap.diagnostics().heapAllocations,allocations,'found by library and class id');
- clearNativeBehaviorRegistries(world);assert.equal(world.global66b0c4,0);assert.equal(heap.diagnostics().heapAllocations,allocations-4,'every descriptor freed');
+ assert.deepEqual(NATIVE_AFFINITY_GOALS.map(goal=>NATIVE_AFFINITY_GOAL_DEFINITIONS[goal.name].adultRule),[1,1,0,1,1],'Run Away Flirt\'s adult rule is 0');
+ const allocations=heap.diagnostics().heapAllocations;assert.deepEqual(registerNativeAffinityGoals(world),[0,1,2,3,4]);assert.equal(world.global66b0c4,5);assert.equal(heap.diagnostics().heapAllocations,allocations,'found by library and class id');
+ clearNativeBehaviorRegistries(world);assert.equal(world.global66b0c4,0);assert.equal(heap.diagnostics().heapAllocations,allocations-5,'every descriptor freed');
 });
 
-test('after the game\'s own 107 goals they are entries 107 to 110, before any goal a toy, room or module registers later; the game\'s goals they model keep their numbers',()=>{
+test('after the game\'s own 107 goals they are entries 107 to 111, before any goal a toy, room or module registers later; the game\'s goals they model keep their numbers',()=>{
  const {world}=registry();initializeNativeBehaviorRegistryEntries(world);
  assert.equal(NATIVE_BEHAVIOR_REGISTRY_DATA.goal.length,107);assert.equal(world.global66b0c4,107);
- assert.deepEqual(registerNativeAffinityGoals(world),[107,108,109,110]);assert.equal(world.global66b0c4,111);
- assert.deepEqual([107,108,109,110].map(i=>world.global66b0c0[i].field28),[0x7101,0x7102,0x7103,0x7104]);assert.deepEqual([107,110].map(i=>world.global66b0c0[i].field20),[107,110]);
+ assert.deepEqual(registerNativeAffinityGoals(world),[107,108,109,110,111]);assert.equal(world.global66b0c4,112);
+ assert.deepEqual([107,108,109,110,111].map(i=>world.global66b0c0[i].field28),[0x7101,0x7102,0x7103,0x7104,0x7105]);assert.deepEqual([107,110,111].map(i=>world.global66b0c0[i].field20),[107,110,111]);
  // Run Away Flirt is 80 and the Chase Flirt it gives the partner 13 (Plan 75, Plan 14), Sleep Together 87 (Plan 81).
  assert.deepEqual([80,13,87].map(i=>world.global66b0c0[i].field28),[20082,20014,20089]);
  // Plan 14's question: is the goal the chased pet runs Play Chase With Buddy? A read of the registry.
@@ -104,7 +105,7 @@ function filter(name,{pet,peer}){
  const run=()=>{events.length=0;return api.invoke(descriptor,descriptor.field0,0xc,pet,...parameters);};
  return{heap,descriptor,answers,events,parameters,run,slots:()=>events.map(e=>e[1]),relationship:()=>events.find(e=>e[1]===0x810)};
 }
-const cat=()=>({execution:{field0:CAT,field4900:-1}}),dog=()=>({execution:{field0:DOG,field4900:-1}}),pig=()=>({execution:{field0:PIG,field4900:-1}}),bunny=()=>({execution:{field0:BUNNY,field4900:-1}});
+const cat=()=>({execution:{field0:CAT,field4900:-1}}),dog=()=>({execution:{field0:DOG,field4900:-1}}),pig=()=>({execution:{field0:PIG,field4900:-1}}),bunny=()=>({execution:{field0:BUNNY,field4900:-1}}),horse=()=>({execution:{field0:HORSE,field4900:-1}});
 const refused=(label,f)=>{assert.equal(f.run(),0,label);assert.equal(f.relationship(),undefined,label);assert.equal(f.parameters[2].field0,0,label);assert.equal(f.heap.stackDiagnostics().frames,0,label);};
 test('Groom Buddy\'s Filter: a cat and a buddy cat, Pet+810 with Bond With Buddy\'s range (type 2 at level 0 each way, adult rule 1), half its weight and the priority Pet+810 gives',()=>{
  const pets={pet:cat(),peer:cat()},f=filter('groomBuddy',pets);
@@ -155,6 +156,18 @@ test('Nap With Buddy\'s Filter: two bunnies of the Bunny module, Pet+810 with th
  for(const other of [cat(),pig()]){const kind=other.execution.field0===CAT?'cat':'pig';refused('a '+kind+' partner',filter('napWithBuddy',{pet:bunny(),peer:other}));refused('a '+kind+' choosing',filter('napWithBuddy',{pet:other,peer:bunny()}));}
  for(const who of ['pet','peer']){const pets={pet:bunny(),peer:bunny()},f=filter('napWithBuddy',pets);f.answers.host.add(pets[who]);refused('a visiting host as '+who,f);}
  const mother=bunny();mother.execution.field4900=3;refused('a bunny with a dependent child (Sleep Together\'s +19 is 0)',filter('napWithBuddy',{pet:mother,peer:bunny()}));
+});
+
+test('Groom Withers With Buddy\'s Filter and Execute: two horses of a Horsez breed table, Pet+810 with buddy range and adult rule 1, half its weight, and Groom Other\'s Execute 341/342',()=>{
+ const f=filter('groomWithersWithBuddy',{pet:horse(),peer:horse()});
+ assert.equal(f.run(),18);assert.deepEqual(f.slots(),[0x47c,0x480,0x930,0x930,0x810],'a horse is known by its breed table: no IsCat asked');
+ assert.deepEqual(f.relationship().slice(12),[0x12340001,0x12340002,2,0,0x12340005,0x12340006,2,0,1,-1]);assert.equal(f.parameters[2].field0,0);
+ for(const other of [cat(),dog(),pig(),bunny()]){refused('non-horse partner',filter('groomWithersWithBuddy',{pet:horse(),peer:other}));refused('non-horse choosing',filter('groomWithersWithBuddy',{pet:other,peer:horse()}));}
+ const {world:registered}=registry();registerNativeAffinityGoals(registered);
+ const goals={field0:[0,1,2,3,4].map(i=>registered.global66b0c0[i]),field4:5},events=[],owner={execution:{field0:PET,field3d50:{}}};
+ const api=createNativePetGoalDispatch({getNativeGoalRegistry:()=>goals,invokeNativeGroomOtherVirtual:(actor,_table,slot,...args)=>events.push(['groom',actor,slot,...args])});
+ const token={field34:0};api.dispatchGoal(owner,index('groomWithersWithBuddy'),token);
+ assert.equal(token.flag139,1);assert.deepEqual(events,[['groom',owner,0x804,token,341,342,-2]]);
 });
 
 test('Root Together\'s Execute: Plan 34 to the buddy at the pig\'s width, then the Pig module\'s rooting plan as GoalRooting starts it, then done',()=>{

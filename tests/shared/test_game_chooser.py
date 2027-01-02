@@ -570,6 +570,7 @@ class OnTests(unittest.TestCase):
                     self.assertIn(b'href="/petz/" data-game="petz5"', body)
                     self.assertIn(b'href="/tools/petz-player/"', body)
                     self.assertIn(b'href="/tools/image-maker/"', body)
+                    self.assertIn(b'href="/tools/breed-converter/"', body)
                     self.assert_isolated(headers)
 
     def test_petz_player_is_public_with_or_without_the_chooser(self):
@@ -625,6 +626,29 @@ class OnTests(unittest.TestCase):
                     self.assertEqual((status, headers['Content-Type']), (200, 'text/javascript; charset=utf-8'))
                     self.assertEqual(body, (WEB_ROOT / 'shared/animated-gif.js').read_bytes())
 
+    def test_breed_converter_is_public_with_or_without_the_chooser(self):
+        page = '/tools/breed-converter/'
+        index = (WEB_ROOT / 'petz/converter/index.html').read_bytes()
+        for variant in VARIANTS:
+            for chooser in (True, False):
+                with self.subTest(variant=variant, chooser=chooser):
+                    get, _ = served(variant, chooser)
+                    status, headers, body = get(page)
+                    self.assertEqual((status, body, headers['Content-Type']), (200, index, 'text/html; charset=utf-8'))
+                    self.assert_isolated(headers)
+                    if variant.startswith('production'):
+                        self.assertEqual(headers['Cache-Control'], 'no-cache')
+                        self.assertEqual(get(page, If_None_Match=headers['ETag'])[0], 304)
+                    status, headers, _ = get(page[:-1] + '?a=1')
+                    self.assertEqual((status, headers['Location']), (308, page + '?a=1'))
+                    self.assertEqual(get('/petz/converter/index.html')[0], 404)
+                    status, headers, body = get('/petz/converter/icon.png')
+                    self.assertEqual((status, headers['Content-Type']), (200, 'image/png'))
+                    self.assertEqual(body, (WEB_ROOT / 'petz/converter/icon.png').read_bytes())
+                    status, headers, body = get('/petz/converter/icon-512.png')
+                    self.assertEqual((status, headers['Content-Type']), (200, 'image/png'))
+                    self.assertEqual(body, (WEB_ROOT / 'petz/converter/icon-512.png').read_bytes())
+
     def test_the_petz_page_is_served_with_isolation_and_revalidation(self):
         index = (WEB_ROOT / 'petz' / 'index.html').read_bytes()
         for variant in VARIANTS:
@@ -661,6 +685,7 @@ class OnTests(unittest.TestCase):
                 for route, source, picture in (
                     ('/tools/petz-player/', 'petz/player/index.html', '/petz/player/icon-512.png'),
                     ('/tools/image-maker/', 'petz/image/index.html', '/petz/image/icon-512.png'),
+                    ('/tools/breed-converter/', 'petz/converter/index.html', '/petz/converter/icon-512.png'),
                     ('/petz/diagnostics.html', 'petz/diagnostics.html', '/icons/icon-512.png'),
                 ):
                     expected = with_public_url((WEB_ROOT / source).read_bytes(), PUBLIC, route)

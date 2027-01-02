@@ -39,7 +39,7 @@ export const transferTools=[
  },['path']),
  tool('upload_chunk','Stage input bytes in memory only. First call includes size in bytes. Continue with the returned uploadId and next offset. Use import_asset or an authoring tool when complete, then discard_upload.',{uploadId,size:integer(1,max),offset:integer(0,max),data},['data']),
  tool('discard_upload','Release a temporary upload. Completed drafts stay available.',{uploadId},['uploadId']),
- tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig, .bunny, .breed.json/.zip or .toy/.clo .json/.zip file by uploadId (with name) or by workFile from the MCP work folder. Custom names and IDs are preserved, and Pig.dog and Bunny.cat are accepted too. Only appearance and identity differences against the installed template are allowed. Supply any loose textures separately.',{
+ tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig, .bunny, .horse, .breed.json/.zip or .toy/.clo .json/.zip file by uploadId (with name) or by workFile from the MCP work folder. Custom names and IDs are preserved, and Pig.dog and Bunny.cat are accepted too. Only appearance and identity differences against the installed template are allowed. Supply any loose textures separately.',{
   name:{type:'string',minLength:1,maxLength:128},uploadId,workFile:workPath
  }),
  tool('import_asset','Stage a checked Petz 4 or 5 pet, palette, texture, voice, Case skin, custom playscene or song. Supply one of data, uploadId or workFile. Pet names come from the file. Other files require a filename including extension (derived automatically from workFile when omitted). For a .toy use kind toy to stage a read-only copy for pen_run. Use import_appearance for editable appearance files.',{
@@ -248,7 +248,7 @@ export function openItemPreview(kind,name,bytes){
 }
 
 export function openBreedPreview(kind,name,bytes){
- if(!['cat','dog','pig','bunny'].includes(kind))throw Error('Choose a breed file.');
+ if(!['cat','dog','pig','bunny','horse'].includes(kind))throw Error('Choose a breed file.');
  const ext=typeof name==='string'?name.slice(name.lastIndexOf('.')).toLowerCase():'';
  let info=null,actualName=name,petz4=false,actualKind=kind;
  try{
@@ -294,14 +294,15 @@ async function compileReframedBreed(context,name,bytes){
  const info=inspectReframedBreedName(name,bytes);
  const hosted=PETZ_HOSTED_SPECIES.find(row=>row.original===info.parent);
  const parentName=hosted?hosted.breed+hosted.extension:info.parent;
- const catalog=await context.templates(info.animal);
+ const parentKind=info.animal==='horse'?'cat':info.animal;
+ const catalog=await context.templates(parentKind);
  const parentRow=catalog.find(row=>
   row.name.toLowerCase()===parentName.toLowerCase()||
   row.name.toLowerCase()===info.parent.toLowerCase()||
   row.id.toLowerCase().endsWith('/'+info.parent.toLowerCase())
  );
  if(!parentRow)throw Error('Missing installed parent breed template '+info.parent+'.');
- const parentBytes=await context.template(info.animal,parentRow.id);
+ const parentBytes=await context.template(parentKind,parentRow.id);
  const compiled=compileReframedBreedToPe(bytes,parentBytes,{target:'petz5',fileName:info.fileName});
  return {info,compiled};
 }
@@ -337,7 +338,7 @@ export async function appearanceDraft(context,name,bytes,adjectives){
   return reopenItem({kind:info.kind,name:info.name,templateId:template.id,bytes:compiled,adjectives:adjectives??info.adjectives},templateBytes);
  }
  const leaf=name.toLowerCase();
- if(/\.(cat|dog|pig|bunny)$/.test(leaf))return reopenBreed(context,name,bytes);
+ if(/\.(cat|dog|pig|bunny|horse)$/.test(leaf))return reopenBreed(context,name,bytes);
  const kind=leaf.endsWith('.clo')?'clothes':leaf.endsWith('.toy')?'toy':null;
  if(!kind)throw Error('Choose a toy, clothing or breed appearance exported by the editor.');
  const catalog=await context.templates(kind);
@@ -375,7 +376,7 @@ export function petDraft(bytes){
 
 const retailFolders={
  pet:'Adopted Petz',music:'Resource/Songz',skin:'Skinz',playscene:'Resource/Area',
- cat:'Resource/Catz',bunny:'Resource/Catz',dog:'Resource/Dogz',pig:'Resource/Dogz',
+ cat:'Resource/Catz',bunny:'Resource/Catz',dog:'Resource/Dogz',pig:'Resource/Dogz',horse:'Resource/Horsez',
  wallpaper:'Resource/Wallpaper',toy:'Resource/Toyz',clothes:'Resource/Clothes',palette:'Resource/Palettes',texture:'Art/Textures'
 };
 

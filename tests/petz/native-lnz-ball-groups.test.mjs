@@ -50,7 +50,7 @@ for (const [species, digest, expected, head] of [
 }
 
 test("unknown species preserve supplied categories and all21 counters are reset", () => {
-  for (const species of [0, 3, -1, -2147483648]) {
+  for (const species of [0, 4, -1, -2147483648]) {
     const lnz = fixture(21, 0, species);
     lnz.field74.set(Array.from({ length: 21 }, (_, i) => i));
     for (let i = 0; i < 21; i++) lnz[key(0x1c + i * 4)] = 88;

@@ -11,6 +11,7 @@ tests.petz.test_crash_report_attachments
 tests.petz.test_crash_report_origins
 tests.petz.test_crash_reports
 tests.petz.test_editor_invalid_media_watchdog
+tests.petz.test_horsez_assets
 tests.petz.test_image_maker_desktop_payload
 tests.petz.test_mod_music_storage_watchdog
 tests.petz.test_mods_config

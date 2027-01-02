@@ -10,6 +10,7 @@ import { NATIVE_TEXTURE_REMAP, NATIVE_TEXTURE_BAND_REMAP } from "../native-textu
 import { createNativeBitmapPaletteTables } from "../native-texture-codec.js";
 import { NATIVE_BASE_BODY_AREAS } from "../native-lnz-ball-groups.js";
 import { NATIVE_HEAD_FLAGS } from "../native-base-ball-sizes.js";
+import { parseHorseHairSections } from "../native-horse-hair-physics.js";
 import { nativeDefinitionColor, nativeCircleColor } from "../color-state.js";
 import { PetEditorRefusal } from "./pet-editor-refusal.js";
 
@@ -51,7 +52,7 @@ export const BODY_GROUPS = Object.freeze(["body balls", "right leg balls", "left
   "left brow balls", "extra balls", "extra head balls"]);
 // Head size scaling selects the head categories, feet scaling the hand and foot categories 4 to 7
 // (native-base-ball-sizes.js); the head's pivot ball is the species'.
-const HEAD_PIVOTS = Object.freeze({ cat: 24, dog: 52 });
+const HEAD_PIVOTS = Object.freeze({ cat: 24, dog: 52, horse: 24 });
 const inHead = category => NATIVE_HEAD_FLAGS[category] === 1;
 const inFeet = category => category >= 4 && category <= 7;
 // 470a5f initializes all 14 added-ball words before reading columns; column 6 is discarded scratch.
@@ -128,9 +129,12 @@ export function previewDefinition(text, label, species, { loose = false, seed } 
     fail("model.inheritance");
   }
   const own = sections.get("species");
-  const expectedSpecies = species === "cat" ? 1 : 2;
-  if (!own || (!loose && own.length !== 1) || (loose ? looseInt(own[0], -1) !== expectedSpecies : whole(Math.trunc(numbers(own[0])[0])) !== expectedSpecies) ||
-      (!loose && own[0] !== String(expectedSpecies))) {
+  const actualSpecies = own ? (loose ? looseInt(own[0], -1) : whole(Math.trunc(numbers(own[0])[0]))) : -1;
+  const speciesOk = species === "cat" ? (actualSpecies === 1 || actualSpecies === 3)
+    : species === "horse" ? actualSpecies === 3
+    : actualSpecies === 2;
+  if (!own || (!loose && own.length !== 1) || !speciesOk ||
+      (!loose && own[0] !== String(actualSpecies))) {
     fail("model.species");
   }
   const ballCount = loose ? 67 : rows(sections, "ballz info").length;
@@ -916,8 +920,10 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
   }
   const [lines, addedLines, linePositions] = splitConnections(geometry.lines);
   const [whiskers, addedWhiskers, whiskerPositions] = splitConnections(geometry.whiskers);
+  const horseHair = parseHorseHairSections(adult);
   const model = {
     baseBallCount: count, geometryVersion: 2, breed: file.replace(/\.[^.]*$/, ""), species,
+    ...(horseHair ? { horseHair } : {}),
     balls: own, lines, whiskers,
     paintballs: geometry.paintballs.filter(row => row.ball < count),
     frames: geometry.frames.map(frame => frame.slice(0, count)),
@@ -1224,8 +1230,10 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
   }
   async function load({ breed, adult, juvenile, animation, furSeed, signal }) {
     signal?.throwIfAborted();
-    const species = breed?.species;
-    if (species !== "cat" && species !== "dog") fail("model.breedSpecies");
+    const rawSpecies = breed?.species;
+    const isHorse = rawSpecies === "horse" || /^horsez\/|\.horse$/i.test(breed?.container ?? "");
+    if (!isHorse && rawSpecies !== "cat" && rawSpecies !== "dog") fail("model.breedSpecies");
+    const species = isHorse ? "horse" : rawSpecies;
     const definitions = { adult: previewDefinition(adult, "adult", species, { loose, seed: furSeed }),
       juvenile: previewDefinition(juvenile, "juvenile", species, { loose, seed: furSeed }) };
     const textures = previewTextureList(definitions.adult, { looseTextures, loose });
@@ -1243,8 +1251,9 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     }
     // Palette swaps affect drawing. Texture decoding still uses the breed's original colour indices.
     const originalPalette = palettes.get(breed.id), palette = paletteOverride ?? originalPalette;
-    // The skeleton, animations and master definition are the species library's (the second module).
-    const library = (type, name) => found.get(`${type}:${name}`)?.[1] ?? fail("model.noResource", { type, name });
+    // Horse breeds carry BHD/BDT/MASTER in module 0; cat/dog breeds read from the species library (module 1).
+    const library = (type, name) => (isHorse ? found.get(`${type}:${name}`)?.[0] : undefined)
+      ?? found.get(`${type}:${name}`)?.[1] ?? fail("model.noResource", { type, name });
     const directoryBytes = library("BHD", kind), directory = decodeRawFrameDirectory(directoryBytes);
     if (!Number.isInteger(animation) || animation < 0 || animation >= directory.groups.length) {
       fail("model.animation", { last: directory.groups.length - 1 });
@@ -1254,7 +1263,7 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     // native-lnz-materialized-sections.js). A breed whose definitions name no master (the Bunny's BN.lnz has no
     // [Default Linez File]) does not have it in its packet, so the game holds none for it: the master is then empty,
     // and a definition without [Eyes] is refused by the eyes' own check (model.eyeRows).
-    const masterBytes = found.get(`LNZ:${kind}MASTER`)?.[1];
+    const masterBytes = (isHorse ? found.get(`LNZ:${kind}MASTER`)?.[0] : undefined) ?? found.get(`LNZ:${kind}MASTER`)?.[1];
     const group = library("BDT", `${kind}${animation}`), master = masterBytes ? lnzSections(masterBytes) : new Map();
     const assembled = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette,
       enableTransparency, loose, textureCount: textures.length });

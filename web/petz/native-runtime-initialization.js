@@ -4,7 +4,7 @@ import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeBreedLoadInfo,nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativePetSaveFileList} from './native-pet-save-file-list.js';
 import {nativePigsBunniesOn,nativeSpecialBreedOn} from './native-pigs-bunnies.js';
-import {PETZ_HOSTED_SPECIES} from './species.js';
+import {PETZ_HOSTED_SPECIES,PETZ_PORT_SPECIES} from './species.js';
 // Full4bbb70 outer. The CRT sorter preserves fixed row addresses and native
 // tie ordering; directory/module discovery never fabricates catalog entries.
 export function createNativeRuntimeInitialization(world){
@@ -23,6 +23,8 @@ export function createNativeRuntimeInitialization(world){
   own('dog',0);
   if(call('getShlGlobals').field278!==1)scan(breeds,'\\Resource\\Catz','*.cat',0);
   own('cat',1);
+  // Port species Horsez (.horse): scanned only when world.nativeHorses is explicitly enabled (live browser defaults to true from PETZ_HORSES).
+  if(world.nativeHorses===true){for(const s of PETZ_PORT_SPECIES)scan(breeds,'\\Resource\\'+s.folder,'*'+s.extension,s.type);}
   areas.field4=0;const files=world.global66a360,heap=nativeRuntimeMemoryFor(files);if(!heap)throw Error('Native runtime initialization requires shared global66a360 FileList.');const bytes=heap.bytes(files,8,4);new DataView(bytes.buffer,bytes.byteOffset,4).setInt32(0,0,true);
   if(world.enumerateNativeRuntimeAreas4784a0!==undefined)call('enumerateNativeRuntimeAreas4784a0',files,'\\Resource\\Area','*.env',0);else createNativePetSaveFileList(world).enumerate(files,'\\Resource\\Area','*.env',0);
   scan(areas,'\\Resource\\Area','*.env',4);shrink(toys);shrink(breeds);shrink(areas);

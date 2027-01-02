@@ -798,6 +798,8 @@ tests/oddballz/oddballz-postcards.test.mjs
 tests/oddballz/oddballz-menubar.test.mjs
 tests/oddballz/oddballz-classic-dialogs.test.mjs
 tests/oddballz/oddballz-general-options.test.mjs
+tests/petz/native-horse-animations.test.mjs
+tests/petz/native-mustang-breed.test.mjs
 tests/oddballz/oddballz-tricks.test.mjs
 tests/oddballz/oddballz-slime-food.test.mjs
 tests/shared/desktop-local-files.test.mjs

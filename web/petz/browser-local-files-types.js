@@ -164,7 +164,7 @@ const reframedBreedCandidate=bytes=>jsonTag(bytes,'reframed-breed-v1')||zipFirst
 const reframedVoiceCandidate=bytes=>isReframedVoiceBytes(bytes);
 const reframedPlaysceneCandidate=bytes=>isReframedPlaysceneBytes(bytes);
 // Whether a file given to the window, or a stored file of this folder, is one the breed tools decide about.
-export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&folder!==LOADING_SCREEN_FOLDER&&(paletteBitmap(bytes)||paletteJsonCandidate(name,bytes)||paletteActCandidate(name,bytes))||reframedItemCandidate(bytes)||reframedBreedCandidate(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog|pig|bunny|toyz?|clo)$/i.test(String(name)));
+export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&folder!==LOADING_SCREEN_FOLDER&&(paletteBitmap(bytes)||paletteJsonCandidate(name,bytes)||paletteActCandidate(name,bytes))||reframedItemCandidate(bytes)||reframedBreedCandidate(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog|pig|bunny|horse|toyz?|clo)$/i.test(String(name)));
 export const localFolderNeedsBreedTools=folder=>localFileFolder(folder)?.prepared===true||localFileFolder(folder)?.item===true;
 const tools=()=>breedTools??reject('breed-tools');
 const passed=(error,owner)=>{if(error instanceof owner.BreedError||error instanceof owner.PaletteError)reject('breed:'+error.code,error.detail);throw error;};
@@ -186,7 +186,7 @@ function breedModern(name,bytes,exact,verifiedId=null){
  catch(error){
   if(exact||!(error instanceof owner.BreedError)||error.code!=='name-mismatch')passed(error,owner);
   try{
-   const extMatch=/\.(cat|dog|pig|bunny)(?:\.(?:json|zip))?$/i.exec(leaf);
+   const extMatch=/\.(cat|dog|pig|bunny|horse)(?:\.(?:json|zip))?$/i.exec(leaf);
    const retryName=error.detail+(extMatch?'.'+extMatch[1]:'.breed.json');
    description=owner.inspect(retryName,bytes,verifiedId);
    renamed=true;

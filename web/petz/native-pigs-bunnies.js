@@ -99,3 +99,16 @@ export function nativeSamePigBunnyBreed(world, first, second) {
 // The Pig's breed id: its LoadInfo id (resources/petz/breeds/pigz/Pig/load info.json), which a pig keeps at +3692 and
 // its genes that choose a breed hold, whether its animal is on or off.
 export const NATIVE_PIG_BREED_ID = 0x3fc;
+// Port species Horsez (.horse): on by default (PETZ_HORSES / petz-port.horses).
+export const nativeHorsesOn = world => world?.nativeHorses !== false;
+export function nativeHorsesRoster(world) {
+  const rows = world?.global66aa00, count = world?.global66aa04 | 0, heap = rows ? nativeRuntimeMemoryFor(rows) : null;
+  if (!heap) return false;
+  for (let i = 0; i < count; i++) {
+    const b = heap.bytes(rows, Math.imul(i, 0x430) + 0x202, 260);
+    const end = b.indexOf(0);
+    const path = String.fromCharCode(...(end < 0 ? b : b.subarray(0, end))).replaceAll('/', '\\').toLowerCase();
+    if (path.includes('\\resource\\horsez\\') || path.endsWith('.horse')) return true;
+  }
+  return false;
+}

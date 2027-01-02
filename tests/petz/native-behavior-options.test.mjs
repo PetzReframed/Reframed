@@ -35,18 +35,20 @@ function fixture(table,goals,{library=NATIVE_DEFAULT_GOAL_LIBRARY_ID}={}){
 const GOALS=[[20015,3,2],[20045,50,0],[20042,5,2],[20010,4,1],[20081,6,3]];
 
 test('the catalog lists the 76 goals a search can choose and the Pig module\'s four, the toy and room goals and five game-started ones, by tab, with eight locked on each',()=>{
- assert.deepEqual(NATIVE_BEHAVIOR_SPECIES,['dogz','catz','pigz','bunnyz']);
+ assert.deepEqual(NATIVE_BEHAVIOR_SPECIES,['dogz','catz','pigz','bunnyz','horsez']);
  const of=group=>NATIVE_BEHAVIOR_GOALS.filter(goal=>goal.group===group),exe=of('goals').filter(goal=>goal.id<=20108),module=of('goals').filter(goal=>goal.id>20108);
- assert.equal(exe.length,76);assert.equal(NATIVE_BEHAVIOR_GOALS.length,76+4+12+5);assert.equal(new Set(NATIVE_BEHAVIOR_GOALS.map(goal=>goal.id)).size,NATIVE_BEHAVIOR_GOALS.length);
+ assert.equal(exe.length,76);assert.equal(NATIVE_BEHAVIOR_GOALS.length,76+4+4+12+5);assert.equal(new Set(NATIVE_BEHAVIOR_GOALS.map(goal=>goal.id)).size,NATIVE_BEHAVIOR_GOALS.length);
  assert.deepEqual([...new Set(NATIVE_BEHAVIOR_GOALS.map(goal=>goal.group))],['goals','toyz','started'],'the three groups, in the order the window shows them');
  for(const goal of exe){assert.ok(registered.has(goal.id),String(goal.id));assert.ok(!GAME_STARTED.includes(registered.get(goal.id)),registered.get(goal.id));assert.equal(goal.name,NATIVE_GOAL_LABELS[goal.id]);}
  assert.equal(registered.size-exe.length,GAME_STARTED.length,'every registered goal is one a search can choose or game-started');
  for(const goal of of('started')){assert.ok(GAME_STARTED.includes(registered.get(goal.id)),goal.name);assert.equal(goal.name,NATIVE_GOAL_LABELS[goal.id]);}
  assert.deepEqual(of('started').map(goal=>registered.get(goal.id)),['actNeglected','bringToyInShame','clothed','investigateSprite','painted']);
- assert.deepEqual(module.map(goal=>[goal.id,goal.name,goal.species]),[[20110,'GoalRooting',['pigz']],[20119,'GoalPigRollOnGround',['pigz']],[20120,'GoalNaughtyMakeAMess',['pigz']],[20121,'GoalPigPushWithNose',['pigz']]]);
+ assert.deepEqual(module.map(goal=>[goal.id,goal.name,goal.species]),[
+  [20110,'GoalRooting',['pigz']],[20119,'GoalPigRollOnGround',['pigz']],[20120,'GoalNaughtyMakeAMess',['pigz']],[20121,'GoalPigPushWithNose',['pigz']],
+  [20130,'GoalGraze',['horsez']],[20131,'GoalCanterAndBuck',['horsez']],[20132,'GoalPawGround',['horsez']],[20133,'GoalEquineRoll',['horsez']]]);
  // boxes = rows - locked
- assert.deepEqual(Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>{const rows=nativeBehaviorGoals(species);return[species,[rows.length,rows.filter(goal=>goal.locked).length]];})),{dogz:[84,8],catz:[83,8],pigz:[87,8],bunnyz:[75,8]});
- assert.deepEqual(Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,['goals','toyz','started'].map(group=>nativeBehaviorGoals(species).filter(goal=>goal.group===group).length)])),{dogz:[67,12,5],catz:[67,11,5],pigz:[70,12,5],bunnyz:[59,11,5]});
+ assert.deepEqual(Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>{const rows=nativeBehaviorGoals(species);return[species,[rows.length,rows.filter(goal=>goal.locked).length]];})),{dogz:[84,8],catz:[83,8],pigz:[87,8],bunnyz:[75,8],horsez:[76,8]});
+ assert.deepEqual(Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,['goals','toyz','started'].map(group=>nativeBehaviorGoals(species).filter(goal=>goal.group===group).length)])),{dogz:[67,12,5],catz:[67,11,5],pigz:[70,12,5],bunnyz:[59,11,5],horsez:[60,11,5]});
  // inBasket and beOnLedge are boxes since their callers were read (2026-11-23); no toy, room or game-started goal is locked.
  for(const id of [20047,20006])assert.equal(NATIVE_BEHAVIOR_GOALS.find(goal=>goal.id===id).locked,false,String(id));
  assert.ok([...of('toyz'),...of('started')].every(goal=>!goal.locked));
@@ -67,21 +69,21 @@ test('names are the program\'s own, made readable: the class prefix off and a sp
  assert.ok(NATIVE_BEHAVIOR_GOALS.every(goal=>!('plans' in goal)));
  // A toy's or room's goal reads as where it comes from and its own word; its name is the module's string.
  assert.deepEqual(NATIVE_BEHAVIOR_GOALS.filter(goal=>goal.group==='toyz').map(goal=>[goal.id,goal.name,goal.label,goal.species.length]),[
-  [20111,'catPlushToy_behavior','Catz Plush',4],[20112,'dogPlushToy_behavior','Dogz Plush',4],[20117,'parrotPlushToy_behavior','Parrot Plush',4],[20115,'MusicBox_behavior','Music Box, Enchanted Box And Haunted Box',4],
-  [20125,'sled_rideOnSled','Sled: Ride On Sled',4],[20127,'dogbed_rideOnDogbed','Dogbed: Ride On Dogbed',4],[28673,'skateboard_rideOnSkateboard','Skateboard: Ride On Skateboard',4],
-  [20113,'backyard_distantDogBarking','Back Yard: Distant Dog Barking',2],[20114,'familyRoom_watchFire','Family Room: Watch Fire',4],
-  [20122,'snowscene_actCold','Snow: Act Cold',4],[20123,'snowscene_watchSnowman','Snow: Watch Snowman',4],[20124,'snowscene_runAndSlide','Snow: Run And Slide',4]]);
+  [20111,'catPlushToy_behavior','Catz Plush',5],[20112,'dogPlushToy_behavior','Dogz Plush',5],[20117,'parrotPlushToy_behavior','Parrot Plush',5],[20115,'MusicBox_behavior','Music Box, Enchanted Box And Haunted Box',5],
+  [20125,'sled_rideOnSled','Sled: Ride On Sled',5],[20127,'dogbed_rideOnDogbed','Dogbed: Ride On Dogbed',5],[28673,'skateboard_rideOnSkateboard','Skateboard: Ride On Skateboard',5],
+  [20113,'backyard_distantDogBarking','Back Yard: Distant Dog Barking',2],[20114,'familyRoom_watchFire','Family Room: Watch Fire',5],
+  [20122,'snowscene_actCold','Snow: Act Cold',5],[20123,'snowscene_watchSnowman','Snow: Watch Snowman',5],[20124,'snowscene_runAndSlide','Snow: Run And Slide',5]]);
  assert.deepEqual(NATIVE_BEHAVIOR_GOALS.find(goal=>goal.id===20113).species,['dogz','pigz'],'the Back Yard goal\'s Filter takes the dog kind only');
 });
 test('a choice is made valid: unknown, locked and other-species ids are dropped, and nothing cleared is null',()=>{
- assert.deepEqual(normalizeNativeBehaviorOff(null),{dogz:[],catz:[],pigz:[],bunnyz:[]});
- assert.deepEqual(normalizeNativeBehaviorOff({dogz:[20042,20015,20015,20045,99,20010],catz:[20081,20010,20042,'20015'],pigz:[20110,20050],bunnyz:'x'}),{dogz:[20010,20015],catz:[20042,20081],pigz:[20110],bunnyz:[]});
- assert.equal(nativeBehaviorVeto(null),null);assert.equal(nativeBehaviorVeto({dogz:[],catz:[],pigz:[],bunnyz:[]}),null);
+ assert.deepEqual(normalizeNativeBehaviorOff(null),{dogz:[],catz:[],pigz:[],bunnyz:[],horsez:[]});
+ assert.deepEqual(normalizeNativeBehaviorOff({dogz:[20042,20015,20015,20045,99,20010],catz:[20081,20010,20042,'20015'],pigz:[20110,20050],bunnyz:'x'}),{dogz:[20010,20015],catz:[20042,20081],pigz:[20110],bunnyz:[],horsez:[]});
+ assert.equal(nativeBehaviorVeto(null),null);assert.equal(nativeBehaviorVeto({dogz:[],catz:[],pigz:[],bunnyz:[],horsez:[]}),null);
  for(const id of LOCKED)assert.equal(nativeBehaviorVeto(Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,[id]]))),null,'a locked goal cannot be vetoed: '+id);
- const veto=nativeBehaviorVeto({catz:[20042,20045]});assert.deepEqual([veto.dogz,veto.pigz,veto.bunnyz],[null,null,null]);assert.deepEqual([...veto.catz],[20042]);
+ const veto=nativeBehaviorVeto({catz:[20042,20045]});assert.deepEqual([veto.dogz,veto.pigz,veto.bunnyz,veto.horsez],[null,null,null,null]);assert.deepEqual([...veto.catz],[20042]);
  // Toy, room and game-started goals are ids in the same lists; the Back Yard goal is no Catz row, the Snowball's
  // goal 20126 and a game-started goal that is not offered (sprayed 20094) are no row at all.
- assert.deepEqual(normalizeNativeBehaviorOff({dogz:[20113,20114,20001,20047],catz:[20113,20114,28673,20126,20094,20069,20006]}),{dogz:[20001,20047,20113,20114],catz:[20006,20069,20114,28673],pigz:[],bunnyz:[]});
+ assert.deepEqual(normalizeNativeBehaviorOff({dogz:[20113,20114,20001,20047],catz:[20113,20114,28673,20126,20094,20069,20006]}),{dogz:[20001,20047,20113,20114],catz:[20006,20069,20114,28673],pigz:[],bunnyz:[],horsez:[]});
 });
 // The goals of toys and rooms register when their toy or room loads, after the EXE's, with the default library and
 // their own class ids. The catalog names them without any registry, so a tab lists them before the room was ever
@@ -144,7 +146,7 @@ test('every pet of a kind follows that kind\'s tab, whoever it is: a cat beside 
 });
 test('a locked goal cannot be cleared through the stored choice, and a choice for one kind does not reach another',()=>{
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))},settings=createBrowserBehaviorSettings({storage});
- settings.apply({off:{catz:[20045,20025,20015],dogz:[20081]}});assert.deepEqual(settings.snapshot().off,{dogz:[20081],catz:[20015],pigz:[],bunnyz:[]});
+ settings.apply({off:{catz:[20045,20025,20015],dogz:[20081]}});assert.deepEqual(settings.snapshot().off,{dogz:[20081],catz:[20015],pigz:[],bunnyz:[],horsez:[]});
  const veto=nativeBehaviorVeto(settings.snapshot().off);
  const cat=fixture(CAT,GOALS);cat.world.nativeBehaviorVeto=veto;assert.deepEqual(cat.run().events.filter(e=>e[0]==='filter').map(e=>e[1]),[20045,20042,20010,20081],'idle stays; runAround is cleared for dogs only');
  const dog=fixture(DOG,GOALS);dog.world.nativeBehaviorVeto=veto;assert.deepEqual(dog.run().events.filter(e=>e[0]==='filter').map(e=>e[1]),[20015,20045,20042,20010],'chaseSprite is cleared for cats only');
@@ -156,9 +158,9 @@ test('the stored choice: one versioned record, read back, validated, and told to
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))};
  assert.equal(BROWSER_BEHAVIOR_OPTIONS_KEY,'petz-port.behavior-options');
  const settings=createBrowserBehaviorSettings({storage}),heard=[];settings.subscribe(value=>heard.push(value));
- assert.deepEqual(settings.snapshot(),{off:{dogz:[],catz:[],pigz:[],bunnyz:[]}});assert.equal(values.size,0,'the default is not written');
+ assert.deepEqual(settings.snapshot(),{off:{dogz:[],catz:[],pigz:[],bunnyz:[],horsez:[]}});assert.equal(values.size,0,'the default is not written');
  settings.apply({off:{catz:[20042,20015],pigz:[20110]}});
- assert.deepEqual(JSON.parse(values.get(BROWSER_BEHAVIOR_OPTIONS_KEY)),{version:1,off:{dogz:[],catz:[20015,20042],pigz:[20110],bunnyz:[]}});assert.equal(heard.length,1);assert.deepEqual(heard[0],settings.snapshot());
+ assert.deepEqual(JSON.parse(values.get(BROWSER_BEHAVIOR_OPTIONS_KEY)),{version:1,off:{dogz:[],catz:[20015,20042],pigz:[20110],bunnyz:[],horsez:[]}});assert.equal(heard.length,1);assert.deepEqual(heard[0],settings.snapshot());
  settings.apply(settings.snapshot());assert.equal(heard.length,1,'an unchanged choice writes and tells nothing');
  // A snapshot is a copy.
  settings.snapshot().off.catz.push(20081);assert.deepEqual(settings.snapshot().off.catz,[20015,20042]);
@@ -167,13 +169,13 @@ test('the stored choice: one versioned record, read back, validated, and told to
  const opening=settings.snapshot();settings.apply({off:{dogz:[20015]}});settings.apply(opening);assert.deepEqual(settings.snapshot(),opening);
  for(const bad of [null,{},{off:null},{off:{catz:'20015'}},{off:{catz:[20015.5]}},{off:{dogz:['20015']}}])assert.throws(()=>settings.apply(bad),/Invalid behavior options/);
  // Records this version cannot read count as nothing cleared; unknown ids in a readable one are dropped.
- for(const text of ['{','null','[]',JSON.stringify({version:2,off:{catz:[20015]}}),JSON.stringify({version:1,off:7})]){values.set(BROWSER_BEHAVIOR_OPTIONS_KEY,text);assert.deepEqual(createBrowserBehaviorSettings({storage}).snapshot().off,{dogz:[],catz:[],pigz:[],bunnyz:[]},text);}
- values.set(BROWSER_BEHAVIOR_OPTIONS_KEY,JSON.stringify({version:1,off:{catz:[20015,20045,1],horsez:[20015]}}));assert.deepEqual(createBrowserBehaviorSettings({storage}).snapshot().off,{dogz:[],catz:[20015],pigz:[],bunnyz:[]});
+ for(const text of ['{','null','[]',JSON.stringify({version:2,off:{catz:[20015]}}),JSON.stringify({version:1,off:7})]){values.set(BROWSER_BEHAVIOR_OPTIONS_KEY,text);assert.deepEqual(createBrowserBehaviorSettings({storage}).snapshot().off,{dogz:[],catz:[],pigz:[],bunnyz:[],horsez:[]},text);}
+ values.set(BROWSER_BEHAVIOR_OPTIONS_KEY,JSON.stringify({version:1,off:{catz:[20015,20045,1],fishz:[20015]}}));assert.deepEqual(createBrowserBehaviorSettings({storage}).snapshot().off,{dogz:[],catz:[20015],pigz:[],bunnyz:[],horsez:[]});
  // The record did not change with the toy, room and game-started goals (they are more ids in the same lists): a
  // record the first version wrote reads as it was, and one with the new ids is kept.
  const first=JSON.stringify({version:1,off:{dogz:[20015],catz:[20042,20081],pigz:[20110],bunnyz:[20013]}});values.set(BROWSER_BEHAVIOR_OPTIONS_KEY,first);
- const kept=createBrowserBehaviorSettings({storage});assert.deepEqual(kept.snapshot().off,JSON.parse(first).off);
- kept.apply({off:{dogz:[20015,20113,20069],catz:[20042,20081,20047],pigz:[20110],bunnyz:[20013]}});assert.deepEqual(JSON.parse(values.get(BROWSER_BEHAVIOR_OPTIONS_KEY)),{version:1,off:{dogz:[20015,20069,20113],catz:[20042,20047,20081],pigz:[20110],bunnyz:[20013]}});
+ const kept=createBrowserBehaviorSettings({storage});assert.deepEqual(kept.snapshot().off,{...JSON.parse(first).off,horsez:[]});
+ kept.apply({off:{dogz:[20015,20113,20069],catz:[20042,20081,20047],pigz:[20110],bunnyz:[20013]}});assert.deepEqual(JSON.parse(values.get(BROWSER_BEHAVIOR_OPTIONS_KEY)),{version:1,off:{dogz:[20015,20069,20113],catz:[20042,20047,20081],pigz:[20110],bunnyz:[20013],horsez:[]}});
  // Storage that throws: the game still runs, with the choice kept for this session.
  const broken=createBrowserBehaviorSettings({storage:{getItem(){throw Error('blocked');},setItem(){}}});assert.deepEqual(broken.snapshot().off.catz,[]);
 });

@@ -51,14 +51,14 @@ import {NATIVE_ADOPTED_PET_NAME_MAX} from './native-pet-save-path.js';
 const nil=x=>x===null||x===0||x===undefined;
 const refuse=(code,args={})=>{throw Object.assign(Error('Editor: '+code),{petEditorCode:code,petEditorArgs:args});};
 // The kind of a catalog or roster row: +310 is the species, +314 bit 3 marks the pig and the bunny.
-export const browserPetEditorKind=row=>(row.field314>>>3)&1?(row.field310===0?'bunny':'pig'):(row.field310===0?'cat':'dog');
+export const browserPetEditorKind=row=>/\\horsez\\|\.horse$/i.test(text(row.field202))?'horse':(row.field314>>>3)&1?(row.field310===0?'bunny':'pig'):(row.field310===0?'cat':'dog');
 const text=bytes=>{const end=bytes.indexOf(0);return nativeAnsiText(end<0?bytes:bytes.subarray(0,end));};
 // A custom addition, replacement or pack can have the same name as a
 // shipped breed. The provider identifies which file will actually load.
 export function penBreedProviders(breeds,overrides,trialOverrides){
- return breeds.filter(({provider,custom})=>{
+ return breeds.filter(({provider,custom,shipped})=>{
   const file=provider.modules[0].container;
-  return !custom&&(!overrides?.has(file)||trialOverrides?.has(file));
+  return (!custom||shipped)&&(!overrides?.has(file)||trialOverrides?.has(file));
  });
 }
 // drive: the game's pet storage, as Tools > Breed gets it (browser-native-application.js cheatDrive).

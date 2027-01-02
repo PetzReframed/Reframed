@@ -9,6 +9,9 @@ SPECIES = (
     {'key': 'dogz', 'folder': 'Dogz', 'extension': '.dog', 'animal': 'dog', 'engine': 'dog'},
     {'key': 'pigz', 'folder': 'Pigz', 'extension': '.pig', 'animal': 'pig', 'engine': 'dog', 'breed': 'Pig'},
     {'key': 'bunnyz', 'folder': 'Bunnyz', 'extension': '.bunny', 'animal': 'bunny', 'engine': 'cat', 'breed': 'Bunny'},
+    {'key': 'horsez', 'folder': 'Horsez', 'extension': '.horse', 'animal': 'horse', 'engine': 'cat', 'port': True},
 )
 # An engine's number in the original: LoadInfo +310 of a breed or pet file.
 ENGINE_TYPES = {'cat': 0, 'dog': 1}
+# Multi-breed species added by this port.
+PORT_SPECIES = tuple(row for row in SPECIES if row.get('port'))

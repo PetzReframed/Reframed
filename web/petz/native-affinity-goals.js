@@ -36,6 +36,8 @@ export const NATIVE_AFFINITY_GOAL_DEFINITIONS=Object.freeze({
  // of 24 to 37 choose the goal the sender is running (its own index), through this goal's Filter and the buddy range.
  // The bytes are sleepTogether's, with its adult rule 1. Both pets are the Bunny (its breed module).
  napWithBuddy:Object.freeze({flags:Object.freeze([0,0,1,0,0,0,0,0]),partner:'bunny',adultRule:1,rooting:false,priority:null}),
+ // Horsez: Groom Withers With Buddy, Groom Other's Execute 53fe00 (paired actions 341/342), adult rule 1.
+ groomWithersWithBuddy:Object.freeze({flags:Object.freeze([1,1,1,0,0,1,0,0]),partner:'horse',adultRule:1,rooting:false,priority:null}),
 });
 const BASE=Object.freeze({address:0x5b9cc0}),tables=new Map(),names=new Map(),labels=new Map();
 for(const goal of NATIVE_AFFINITY_GOALS){const table=Object.freeze({affinityGoal:goal.name});tables.set(goal.name,table);names.set(table,goal.name);labels.set(goal.name,Object.freeze({text:goal.name}));}

@@ -47,6 +47,8 @@ export const BROWSER_WEATHER_FAST_KEY='petz-port.weather-fast';
 export const BROWSER_PIGS_BUNNIES_CONTROL='menu.options.general_options.pigs_bunnies';
 export const BROWSER_PIGS_BUNNIES_KEY='petz-port.pigs-bunnies';
 export const BROWSER_PIGS_BUNNIES_KEYS=Object.freeze({pig:'petz-port.pigs',bunny:'petz-port.bunnies'});
+export const BROWSER_HORSES_KEY='petz-port.horses';
+export const createBrowserHorsesSetting=options=>booleanSetting(BROWSER_HORSES_KEY,{fallback:true,...options});
 export function createBrowserPigsBunniesSetting({storage=null,fallback=true,initial=null}={}){
  const on={pig:fallback!==false,bunny:fallback!==false};
  if(initial!==null&&initial!==undefined)for(const which of ['pig','bunny'])on[which]=typeof initial==='object'?initial[which]===true:initial===true;

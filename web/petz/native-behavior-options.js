@@ -30,11 +30,13 @@ import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 // bug bugs/original/nesting-and-put-to-bed-search-an-empty-list.md), the Back Yard's bark (behavior-traits.md),
 // mate (pigs-and-bunnies.md) and the paired goals (docs/petz/interface/options-windows.md, Behavior Options, and the
 // pair goals of goals.md's plans). A goal without a row has nothing established beyond its kinds of pet.
-export const NATIVE_BEHAVIOR_SPECIES=Object.freeze(['dogz','catz','pigz','bunnyz']);
-const D='dogz',C='catz',P='pigz',B='bunnyz';
+export const NATIVE_BEHAVIOR_SPECIES=Object.freeze(['dogz','catz','pigz','bunnyz','horsez']);
+const D='dogz',C='catz',P='pigz',B='bunnyz',H='horsez';
 const SEARCHED=[20003,20004,20005,20006,20007,20010,20012,20013,20014,20015,20016,20017,20018,20020,20021,20023,20024,20025,20029,20030,20031,20032,20034,20035,20039,20040,20041,20042,20043,20045,20046,20047,20050,20051,20054,20055,20056,20057,20058,20060,20061,20063,20064,20065,20066,20068,20071,20072,20074,20075,20076,20079,20080,20081,20082,20083,20084,20085,20086,20087,20088,20089,20091,20092,20093,20095,20098,20099,20100,20101,20102,20103,20105,20106,20107,20108];
 // Pig.dog's own goals (native-special-breed-initialization.js): every Filter refuses a pet that is not the Pig.
-const MODULE={20110:'GoalRooting',20120:'GoalNaughtyMakeAMess',20119:'GoalPigRollOnGround',20121:'GoalPigPushWithNose'};
+// Horsez's own goals (native-horse-behavior.js): every Filter refuses a pet that is not a horse.
+const MODULE={20110:'GoalRooting',20120:'GoalNaughtyMakeAMess',20119:'GoalPigRollOnGround',20121:'GoalPigPushWithNose',
+ 20130:'GoalGraze',20131:'GoalCanterAndBuck',20132:'GoalPawGround',20133:'GoalEquineRoll'};
 // Goals of toys and rooms: [class id, the module's own goal name, where it comes from]. Read in the registration
 // modules (native-plush-behavior.js, native-back-yard-behavior.js, native-family-room-behavior-registration.js,
 // native-music-box-behavior.js, native-enchanted-box-properties.js, native-snow-scene-behavior-registration.js,
@@ -53,7 +55,9 @@ const TOYZ=[[20111,'catPlushToy_behavior','Catz Plush'],[20112,'dogPlushToy_beha
 const STARTED=[20001,20009,20019,20049,20069];
 const ONLY={20012:[C],20018:[C],20034:[C],20042:[C],20056:[C],20085:[C],20087:[C],20050:[D,C],20013:[C,B],20098:[C,B],
  20010:[D,P],20023:[D,P],20024:[D,P],20066:[D,P],20092:[D,P],20099:[D,P],20102:[D,P],20103:[D,P],20105:[D,P],
+ 20047:[D,C,P,B],
  20110:[P],20119:[P],20120:[P],20121:[P],
+ 20130:[H],20131:[H],20132:[H],20133:[H],
  20113:[D,P]}; //Back Yard Filter 100011f0: adjective 1 only
 const LOCKED=new Set([20045,20025,20088,20065,20068,20100,20060,20061]);
 const PAIRED=['pair'];
@@ -91,7 +95,8 @@ export const NATIVE_AFFINITY_GOALS=Object.freeze([
  [0x7102,'rootTogether',P],
  [0x7103,'playChaseWithBuddy',D],
  [0x7104,'napWithBuddy',B],
-].map(([id,name,species])=>Object.freeze({id,name,group:'affinity',species:Object.freeze([species]),locked:false,port:true,about:Object.freeze(species===P||species===B?[name,'pigsBunniesSwitch']:[name])})));
+ [0x7105,'groomWithersWithBuddy',H],
+].map(([id,name,species])=>Object.freeze({id,name,group:'affinity',species:Object.freeze([species]),locked:false,port:true,about:Object.freeze(species===P||species===B?[name,'pigsBunniesSwitch']:species===H?[name,'horsezSwitch']:[name])})));
 export const nativeAffinityGoal=species=>NATIVE_AFFINITY_GOALS.find(goal=>goal.species.includes(species))??null;
 // The class ids a tab may clear: on that tab and not locked.
 const clearable=Object.freeze(Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,new Set([...nativeBehaviorGoals(species),...NATIVE_AFFINITY_GOALS.filter(goal=>goal.species.includes(species))].filter(goal=>!goal.locked).map(goal=>goal.id))])));
@@ -106,10 +111,16 @@ export function nativeBehaviorVeto(off){
  const valid=normalizeNativeBehaviorOff(off);if(NATIVE_BEHAVIOR_SPECIES.every(species=>valid[species].length===0))return null;
  return Object.freeze(Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,valid[species].length?new Set(valid[species]):null])));
 }
+// Shared field0-only check for Horsez (.horse) breed vtables (synthesized .horse children reuse Tabby.cat's evidence).
+export function isNativeHorseBreedTable(table){
+ return table?.animal==='horse'||/^horsez\/|\.horse$/i.test(table?.module?.container??'')||getNativeBreedVtableEvidence(table)?.kind==='horse';
+}
 // The tab a pet belongs to, from its breed class: the Pig and the Bunny by their modules, any other breed by its
 // file's ending, the two base classes CatSprite 5b88c0 and DogSprite 5b92d8; anything else has no tab (never vetoed).
 export function nativeBehaviorSpecies(actor){
- const table=actor?.execution?.field0,evidence=getNativeBreedVtableEvidence(table);
+ const table=actor?.execution?.field0;
+ if(isNativeHorseBreedTable(table))return H;
+ const evidence=getNativeBreedVtableEvidence(table);
  if(evidence)return evidence.kind==='pig'?P:evidence.kind==='bunny'?B:evidence.name.endsWith('.cat')?C:evidence.name.endsWith('.dog')?D:null;
  return table?.address===0x5b88c0?C:table?.address===0x5b92d8?D:null;
 }

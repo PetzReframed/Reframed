@@ -11,7 +11,7 @@ import {createBrowserBehaviorSettings,BROWSER_BEHAVIOR_OPTIONS_KEY} from '../../
 
 const CAT={address:0x5b88c0},DOG={address:0x5b92d8};
 const pet=(table,female,extra={})=>({execution:{field0:table,field4900:-1,field4b64:{flag5bbb0:female?1:0,field5bb90:null},...extra}});
-const NONE=Object.freeze({dogz:[],catz:[],pigz:[],bunnyz:[],pairs:[]});
+const NONE=Object.freeze({dogz:[],catz:[],pigz:[],bunnyz:[],horsez:[],pairs:[]});
 
 test('every tab has its own kind\'s rules and the rules between its kind and another, in the catalog\'s order: by pair, courtship, mating, litter',()=>{
  assert.equal(NATIVE_AFFINITY_RULES.length,29);
@@ -21,8 +21,9 @@ test('every tab has its own kind\'s rules and the rules between its kind and ano
  assert.deepEqual(names('catz'),[...own,'dogzCatzCourtship','dogzCatzMateScene','dogzCatzLitter','catzPigzCourtship','catzPigzMateScene','catzPigzLitter','catzBunnyzMateScene','catzBunnyzLitter',...later]);
  assert.deepEqual(names('pigz'),[...own,'dogzPigzMateScene','dogzPigzLitter','catzPigzCourtship','catzPigzMateScene','catzPigzLitter','pigzBunnyzCourtship','pigzBunnyzMateScene','pigzBunnyzLitter',...later]);
  assert.deepEqual(names('bunnyz'),[...own,'dogzBunnyzCourtship','dogzBunnyzMateScene','dogzBunnyzLitter','catzBunnyzMateScene','catzBunnyzLitter','pigzBunnyzCourtship','pigzBunnyzMateScene','pigzBunnyzLitter',...later]);
- assert.ok(NATIVE_BEHAVIOR_SPECIES.every(species=>names(species).length===21));
- // A rule between kinds is on exactly its kinds' tabs: a pair's on its two, Mixed looks on all four.
+ assert.deepEqual(names('horsez'),[...own,...later]);
+ assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>names(species).length),[21,21,21,21,13]);
+ // A rule between kinds is on exactly its kinds' tabs: a pair's on its two, Mixed looks on all five.
  for(const rule of NATIVE_AFFINITY_RULES.filter(rule=>rule.kinds))assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.filter(species=>names(species).includes(rule.name)),NATIVE_BEHAVIOR_SPECIES.filter(species=>rule.kinds.includes(species)),rule.name);
  assert.deepEqual(NATIVE_AFFINITY_RULES.find(rule=>rule.name==='mixedLooks').kinds,NATIVE_BEHAVIOR_SPECIES);
  assert.deepEqual(NATIVE_AFFINITY_RULES.filter(rule=>rule.needs).map(rule=>[rule.name,rule.needs]),[['femaleMateScene','femaleCourtship'],['maleMateScene','maleCourtship'],['femaleLitter','femaleMateScene'],['maleLitter','maleMateScene'],
@@ -39,23 +40,24 @@ test('every tab has its own kind\'s rules and the rules between its kind and ano
  assert.deepEqual(NATIVE_AFFINITY_FRIENDLY_GOALS,[20003,20007,20035,20041,20046,20051,20055,20086,20091,0x7101]);assert.deepEqual(NATIVE_AFFINITY_FIGHT_GOALS,[20012,20066,20108]);
 });
 
-test('the port\'s goals, one a tab in the order they are registered: Groom Buddy (Catz), Root Together (Pigz), Play Chase With Buddy (Dogz), Nap With Buddy (Bunnyz), each cleared like any goal of its own tab',()=>{
+test('the port\'s goals, one a tab in the order they are registered: Groom Buddy (Catz), Root Together (Pigz), Play Chase With Buddy (Dogz), Nap With Buddy (Bunnyz), Groom Withers With Buddy (Horsez), each cleared like any goal of its own tab',()=>{
  assert.deepEqual(NATIVE_AFFINITY_GOALS.map(goal=>[goal.id,goal.name,goal.species,goal.about]),[
   [0x7101,'groomBuddy',['catz'],['groomBuddy']],[0x7102,'rootTogether',['pigz'],['rootTogether','pigsBunniesSwitch']],
-  [0x7103,'playChaseWithBuddy',['dogz'],['playChaseWithBuddy']],[0x7104,'napWithBuddy',['bunnyz'],['napWithBuddy','pigsBunniesSwitch']]]);
- assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>nativeAffinityGoal(species)?.name??null),['playChaseWithBuddy','groomBuddy','rootTogether','napWithBuddy']);
- const all=[0x7101,0x7102,0x7103,0x7104];
- assert.deepEqual(normalizeNativeBehaviorOff({dogz:all,catz:[...all].reverse(),pigz:all,bunnyz:all}),{dogz:[0x7103],catz:[0x7101],pigz:[0x7102],bunnyz:[0x7104]});
- assert.deepEqual([...nativeBehaviorVeto({catz:[0x7101]}).catz],[0x7101]);assert.deepEqual([...nativeBehaviorVeto({dogz:[0x7103],bunnyz:[0x7104]}).bunnyz],[0x7104]);
- // They are not rows of the Goals lists, whose counts are as before.
- assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>nativeBehaviorGoals(species).length),[84,83,87,75]);
+  [0x7103,'playChaseWithBuddy',['dogz'],['playChaseWithBuddy']],[0x7104,'napWithBuddy',['bunnyz'],['napWithBuddy','pigsBunniesSwitch']],
+  [0x7105,'groomWithersWithBuddy',['horsez'],['groomWithersWithBuddy','horsezSwitch']]]);
+ assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>nativeAffinityGoal(species)?.name??null),['playChaseWithBuddy','groomBuddy','rootTogether','napWithBuddy','groomWithersWithBuddy']);
+ const all=[0x7101,0x7102,0x7103,0x7104,0x7105];
+ assert.deepEqual(normalizeNativeBehaviorOff({dogz:all,catz:[...all].reverse(),pigz:all,bunnyz:all,horsez:all}),{dogz:[0x7103],catz:[0x7101],pigz:[0x7102],bunnyz:[0x7104],horsez:[0x7105]});
+ assert.deepEqual([...nativeBehaviorVeto({catz:[0x7101]}).catz],[0x7101]);assert.deepEqual([...nativeBehaviorVeto({dogz:[0x7103],bunnyz:[0x7104],horsez:[0x7105]}).bunnyz],[0x7104]);
+ // They are not rows of the Goals lists, whose counts are as before (plus Horsez's own four goals).
+ assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>nativeBehaviorGoals(species).length),[84,83,87,75,76]);
  for(const species of NATIVE_BEHAVIOR_SPECIES)assert.ok(!nativeBehaviorGoals(species).some(goal=>all.includes(goal.id)),species);
 });
 
 test('a choice is made valid; a rule is in effect only with what it needs; with none in effect the game sees null',()=>{
  for(const value of [null,undefined,{},7,{catz:'x'},{pairs:{}}])assert.deepEqual(normalizeNativeAffinity(value),NONE);
  assert.deepEqual(normalizeNativeAffinity({catz:['maleLitter','femaleCourtship','femaleCourtship','dogzCatzCourtship','nope'],pairs:['courtshipLasts','pigzBunnyzCourtship','dogzCatzCourtship'],horsez:['femaleCourtship']}),
-  {...NONE,catz:['femaleCourtship','maleLitter'],pairs:['dogzCatzCourtship','pigzBunnyzCourtship']});
+  {...NONE,catz:['femaleCourtship','maleLitter'],horsez:['femaleCourtship'],pairs:['dogzCatzCourtship','pigzBunnyzCourtship']});
  assert.equal(nativeAffinityRules(null),null);assert.equal(nativeAffinityRules(NONE),null);
  assert.equal(nativeAffinityRules({catz:['femaleLitter','femaleMateScene']}),null,'neither has its courtship');
  assert.deepEqual([...nativeAffinityRules({catz:['femaleCourtship','femaleLitter']}).kinds.catz],['femaleCourtship'],'the litter needs the scene');
@@ -177,16 +179,16 @@ test('the Breed tool\'s question by kinds and sexes: a female and a male of one 
 
 test('the rules are kept in the Behavior Options record only while one is ticked, read back, validated and told to the game',()=>{
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))},settings=createBrowserBehaviorSettings({storage}),heard=[];settings.subscribe(()=>heard.push(settings.affinity()));
- assert.deepEqual(settings.affinity(),NONE);assert.deepEqual(settings.snapshot(),{off:{dogz:[],catz:[],pigz:[],bunnyz:[]}},'the snapshot is the goals\' alone, as before');
+ assert.deepEqual(settings.affinity(),NONE);assert.deepEqual(settings.snapshot(),{off:{dogz:[],catz:[],pigz:[],bunnyz:[],horsez:[]}},'the snapshot is the goals\' alone, as before');
  settings.apply({off:{},affinity:{catz:['femaleCourtship'],pairs:['dogzCatzCourtship']}});
- assert.deepEqual(JSON.parse(values.get(BROWSER_BEHAVIOR_OPTIONS_KEY)),{version:1,off:{dogz:[],catz:[],pigz:[],bunnyz:[]},affinity:{...NONE,catz:['femaleCourtship'],pairs:['dogzCatzCourtship']}});assert.equal(heard.length,1);
+ assert.deepEqual(JSON.parse(values.get(BROWSER_BEHAVIOR_OPTIONS_KEY)),{version:1,off:{dogz:[],catz:[],pigz:[],bunnyz:[],horsez:[]},affinity:{...NONE,catz:['femaleCourtship'],pairs:['dogzCatzCourtship']}});assert.equal(heard.length,1);
  // A value without affinity leaves the rules as they are; the same choice again writes and tells nothing.
  settings.apply({off:{catz:[20015]}});assert.deepEqual(settings.affinity().catz,['femaleCourtship']);assert.equal(heard.length,2);
  settings.apply({off:{catz:[20015]},affinity:settings.affinity()});assert.equal(heard.length,2);
  assert.deepEqual(createBrowserBehaviorSettings({storage}).affinity(),settings.affinity(),'read back by the next game');
  settings.affinity().catz.push('maleLitter');assert.deepEqual(settings.affinity().catz,['femaleCourtship'],'a copy');
  // Every rule unticked: the record is the goals' alone again.
- settings.apply({off:{catz:[20015]},affinity:NONE});assert.deepEqual(JSON.parse(values.get(BROWSER_BEHAVIOR_OPTIONS_KEY)),{version:1,off:{dogz:[],catz:[20015],pigz:[],bunnyz:[]}});
+ settings.apply({off:{catz:[20015]},affinity:NONE});assert.deepEqual(JSON.parse(values.get(BROWSER_BEHAVIOR_OPTIONS_KEY)),{version:1,off:{dogz:[],catz:[20015],pigz:[],bunnyz:[],horsez:[]}});
  for(const bad of [{off:{},affinity:null},{off:{},affinity:7},{off:{},affinity:{catz:'femaleCourtship'}},{off:{},affinity:{pairs:[1]}}])assert.throws(()=>settings.apply(bad),/Invalid behavior options/);
  // A record written before the rules, and one with unknown names, read as valid choices.
  values.set(BROWSER_BEHAVIOR_OPTIONS_KEY,JSON.stringify({version:1,off:{catz:[20015]}}));assert.deepEqual(createBrowserBehaviorSettings({storage}).affinity(),NONE);

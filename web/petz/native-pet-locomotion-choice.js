@@ -2,6 +2,20 @@ import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {randomSample} from './goal-selection.js';
 
+// Equine gait distance/energy thresholds for Horsez (.horse).
+export const HORSE_GAIT_THRESHOLDS = Object.freeze({
+ walkMax: 160,
+ trotMax: 320,
+ canterMax: 520,
+ gallopEnergyMin: 30,
+});
+export function horseGaitForDistance(distance, energy = 50) {
+ if (distance > HORSE_GAIT_THRESHOLDS.canterMax && energy >= HORSE_GAIT_THRESHOLDS.gallopEnergyMin) return 'gallop';
+ if (distance > HORSE_GAIT_THRESHOLDS.trotMax) return 'canter';
+ if (distance > HORSE_GAIT_THRESHOLDS.walkMax) return 'trot';
+ return 'walk';
+}
+
 // State4 ordinary action choice525f50..52665f. These are the caller's live
 // automatic bytes, including the target pointer, distance and selection flags.
 export function createNativePetLocomotionChoice(world){

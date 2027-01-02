@@ -7,16 +7,16 @@ import {inspectLnzFields} from '../../web/petz/editor/lnz-fields.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {changedResources} from './editor-assets.js';
 
-export const folders={palette:'palettes',texture:'textures',skin:'skinz',music:'songz',cat:'catz',dog:'dogz',pig:'pigz',bunny:'bunnyz',toy:'toyz',clothes:'clothes',sound:'sounds'};
+export const folders={palette:'palettes',texture:'textures',skin:'skinz',music:'songz',cat:'catz',dog:'dogz',pig:'pigz',bunny:'bunnyz',horse:'horsez',toy:'toyz',clothes:'clothes',sound:'sounds'};
 export const overrideKind=kind=>['toy','clothes','pig','bunny'].includes(kind);
 const key='petz.editor.overlays';
 const adjectivesKey='petz.editor.itemAdjectives';
-const breedKinds=['cat','dog','pig','bunny'];
+const breedKinds=['cat','dog','pig','bunny','horse'];
 const itemKinds=['toy','clothes'];
-const breedFolders=['catz','dogz','pigz','bunnyz'];
+const breedFolders=['catz','dogz','pigz','bunnyz','horsez'];
 // Install loose textures and palettes before breeds, clothes and voices, and
 // install all supporting files before pets so live rescans find them immediately.
-const installPriority={texture:0,palette:1,cat:2,dog:2,pig:2,bunny:2,clothes:3,toy:3,sound:4,skin:5,music:5};
+const installPriority={texture:0,palette:1,cat:2,dog:2,pig:2,bunny:2,horse:2,clothes:3,toy:3,sound:4,skin:5,music:5};
 
 export async function assetHash(bytes){
  const hash=await crypto.subtle.digest('SHA-256',bytes);

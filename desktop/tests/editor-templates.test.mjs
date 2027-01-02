@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createEditorTemplates} from '../src/editor-templates.js';
+import {breedPortrait} from '../src/editor-assets.js';
 import {rebuildNativeApplicationJxl,writeNativeApplicationJxl} from '../../web/shared/browser-packet-form.js';
 
 const hash=data=>createHash('sha256').update(data).digest('hex');
@@ -98,4 +99,37 @@ test('palette uses the verified PALETTE bitmap range and returns a fresh BGR0 co
  (await palette()).fill(0);
  assert.deepEqual(await palette(),bmp.slice(54,1078));
  assert.deepEqual(requests,['manifest.json',entry.file,bytes.file]);
+});
+
+test('horse templates load lazily from shipped Horsez breeds and stay silent on startup',async()=>{
+ const {options,manifest}=installed();
+ const horseRequests=[];
+ const baseFetch=options.fetchImpl;
+ options.fetchImpl=async(path,init)=>{
+  if(path==='/api/petz/horsez/breeds.json'){
+   horseRequests.push(path);
+   return Response.json({format:'reframed-horsez-breeds-v1',files:[]});
+  }
+  return baseFetch(path,init);
+ };
+ const {templates,template}=await createEditorTemplates(options);
+ assert.deepEqual(horseRequests,[]);
+ assert.deepEqual(await templates('horse'),[]);
+ assert.deepEqual(horseRequests,['/api/petz/horsez/breeds.json']);
+ await assert.rejects(template('horse','Horsez/Missing.horse'),/Unknown installed template/);
+ assert.equal(manifest.format,'petz-native-application-v2');
+});
+
+test('breedPortrait falls back to the single non-texture BMP for renamed horse modules',()=>{
+ const lnz=new TextEncoder().encode('[Texture List]\n\\art\\textures\\MBaySleek.bmp 1 256 256\n\\art\\textures\\MBayMane.bmp 1 256 256\n');
+ const rows=[
+  {type:'LNZ',name:'TB',offset:0,size:lnz.length},
+  {type:'BMP',name:'TABBY',offset:lnz.length,size:1},
+  {type:'BMP',name:'MBAYSLEEK',offset:lnz.length,size:1},
+  {type:'BMP',name:'MBAYMANE',offset:lnz.length,size:1},
+ ];
+ const strings=new Map([[1000,'Mustang'],[1001,'Mustang']]);
+ assert.equal(breedPortrait(rows,strings,lnz).name,'TABBY');
+ const exactStrings=new Map([[1000,'Tabby'],[1001,'Mustang']]);
+ assert.equal(breedPortrait(rows,exactStrings,lnz).name,'TABBY');
 });

@@ -279,3 +279,6 @@ tests/babyz/raw-poses.test.mjs
 tests/babyz/house-bundle-cutover.test.mjs
 tests/babyz/perf-babyz-lag.test.mjs
 tests/oddballz/perf-oddballz-lag.test.mjs
+tests/petz/breed-converter.test.mjs
+tests/petz/native-horse-hair-physics.test.mjs
+tests/petz/native-horse-behavior.test.mjs

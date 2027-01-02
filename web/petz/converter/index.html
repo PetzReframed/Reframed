@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Breed Converter · Reframed</title>
+  <meta name="description" content="Move a Petz 4, Petz 5 or Reframed pet to another breed, or package a pet's look into a standalone adoptable breed file.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Reframed">
+  <meta property="og:title" content="Breed Converter">
+  <meta property="og:description" content="Move a Petz 4, Petz 5 or Reframed pet to another breed, or package a pet's look into a standalone adoptable breed file.">
+  <meta property="og:image" content="/petz/converter/icon-512.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="Two pet tags joined by an arrow in a yellow frame">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#0055e6">
+  <link rel="icon" type="image/png" href="/petz/converter/icon.png">
+  <link rel="stylesheet" href="/shared/xp-window.css">
+  <link rel="stylesheet" href="/petz/converter/style.css">
+  <script type="module" src="/petz/converter/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/petz/converter/icon.png" width="24" height="24" alt="">
+      <h1>Breed Converter</h1>
+      <a href="/" title="Back to Reframed" aria-label="Back to Reframed">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="3"/>
+        </svg>
+      </a>
+    </header>
+    <div class="workspace">
+      <section class="options">
+        <h2>Your pet <span>Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
+        <label id="drop">
+          <input id="pet" type="file" accept=".pet,.json">
+          <strong id="filename">Choose a .pet or .pet.json file…</strong>
+          <span id="drop-hint">or drag one here</span>
+        </label>
+        <details id="hex" class="drawer">
+          <summary>Hex options <span>Breed, palette &amp; textures</span></summary>
+          <div class="file">
+            <label class="button">Breed…<input id="breed-file" type="file" accept=".cat,.dog,.pig,.bunny,.horse,.json,.zip"></label>
+            <span id="breed-file-name">Optional custom breed file</span>
+            <button type="button" id="remove-breed" aria-label="Remove breed" hidden>×</button>
+          </div>
+          <div class="file">
+            <label class="button">Palette…<input id="palette-file" type="file" accept=".bmp,.json,.act"></label>
+            <span id="palette-file-name">.palette.json, .bmp or .act</span>
+            <button type="button" id="remove-palette" aria-label="Remove palette" hidden>×</button>
+          </div>
+          <div class="file">
+            <label class="button">Textures…<input id="texture-files" type="file" accept=".bmp" multiple></label>
+            <span>One or more BMP files</span>
+            <button type="button" id="remove-textures" aria-label="Remove textures" hidden>×</button>
+          </div>
+          <div id="texture-chips" class="texture-chips" hidden></div>
+          <p>Companion files stay on your device and are bundled when creating a breed ZIP.</p>
+          <label><input type="checkbox" id="irises"> Use iris textures</label>
+          <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
+          <button type="button" id="reset-hex" disabled>Reset hex options</button>
+        </details>
+
+        <fieldset id="output-mode">
+          <legend>Output</legend>
+          <label><input type="radio" name="mode" value="pet" checked> Move pet to another breed</label>
+          <label><input type="radio" name="mode" value="breed"> Create an adoptable breed</label>
+        </fieldset>
+
+        <fieldset id="target-fields" class="field-grid">
+          <legend>Target breed</legend>
+          <label for="target-species">Species</label>
+          <select id="target-species"></select>
+          <label for="target-breed">Template breed</label>
+          <select id="target-breed"></select>
+          <label for="pet-name" class="mode-pet">Pet name</label>
+          <input id="pet-name" class="mode-pet" type="text" maxlength="63" autocomplete="off" placeholder="Keep current name">
+          <label for="pet-format" class="mode-pet">Target game</label>
+          <select id="pet-format" class="mode-pet">
+            <option value="pet">Petz Reframed / Petz 5 (.pet)</option>
+            <option value="pet.json">Reframed editable (.pet.json)</option>
+          </select>
+          <label for="breed-name" class="mode-breed" hidden>Breed name</label>
+          <input id="breed-name" class="mode-breed" type="text" maxlength="63" autocomplete="off" placeholder="File stem" hidden>
+          <label for="listed-name" class="mode-breed" hidden>Listed name</label>
+          <input id="listed-name" class="mode-breed" type="text" maxlength="63" autocomplete="off" placeholder="Pick A Pet label" hidden>
+          <label for="default-pet-name" class="mode-breed" hidden>Default pet name</label>
+          <input id="default-pet-name" class="mode-breed" type="text" maxlength="63" autocomplete="off" placeholder="Arrival name" hidden>
+          <label for="breed-id" class="mode-breed" hidden>Breed ID</label>
+          <input id="breed-id" class="mode-breed" type="number" min="1" max="32767" step="1" hidden>
+          <label for="juvenile-mode" class="mode-breed" hidden>Juvenile look</label>
+          <select id="juvenile-mode" class="mode-breed" hidden>
+            <option value="keep">Keep saved juvenile LNZ</option>
+            <option value="auto">Auto-scale juvenile from adult LNZ</option>
+          </select>
+          <label for="juvenile-scale" class="mode-breed" hidden>Juvenile scale (%)</label>
+          <input id="juvenile-scale" class="mode-breed" type="number" min="25" max="100" step="1" value="70" hidden>
+          <label for="breed-package" class="mode-breed" hidden>Package</label>
+          <select id="breed-package" class="mode-breed" hidden>
+            <option value="zip">Breed ZIP (.zip with textures)</option>
+            <option value="json">Breed JSON (.json text only)</option>
+          </select>
+        </fieldset>
+
+        <details id="anatomy-drawer" class="drawer">
+          <summary>Anatomy &amp; parts <span id="parts-count">Load a pet to inspect</span></summary>
+          <label><input type="checkbox" id="remap-skeleton"> Map joints across Cat and Dog skeletons</label>
+          <label><input type="checkbox" id="restore-tail"> Restore hidden tail base balls</label>
+          <label id="dynamic-hair-label" hidden><input type="checkbox" id="bind-hair"> Bind selected hair groups to dynamic parts</label>
+          <p id="anatomy-hint">Attachment groups found in the loaded pet appear below.</p>
+          <div id="group-list" class="group-list" hidden></div>
+        </details>
+      </section>
+
+      <section class="preview">
+        <h2>Preview <span id="source-info"></span></h2>
+        <div class="preview-toolbar">
+          <select id="preview-which" aria-label="Preview version">
+            <option value="converted">Converted</option>
+            <option value="source">Source</option>
+          </select>
+          <select id="preview-stage" aria-label="Life stage">
+            <option value="adult">Adult</option>
+            <option value="juvenile">Child</option>
+          </select>
+          <select id="preview-clip" aria-label="Animation clip"></select>
+          <button type="button" id="preview-play" disabled>Pause</button>
+          <label><input type="checkbox" id="preview-blink"> Blink</label>
+          <select id="preview-bg" aria-label="Background">
+            <option value="sage">Sage</option>
+            <option value="clear">Transparent</option>
+            <option value="white">White</option>
+          </select>
+        </div>
+        <div id="stage">
+          <p id="status" role="status">No pet selected</p>
+          <canvas id="preview-canvas" width="520" height="360" hidden></canvas>
+        </div>
+        <div id="summary" hidden></div>
+        <p id="warnings" role="status" hidden></p>
+      </section>
+    </div>
+
+    <section class="export">
+      <h2>Download</h2>
+      <p class="note">Your uploaded files stay in this browser and are never sent to the server.</p>
+      <div class="row">
+        <button type="button" id="download" disabled>Download converted file</button>
+      </div>
+    </section>
+
+    <footer>
+      <a href="/">Back to Reframed</a>
+      <output id="result" role="status"></output>
+    </footer>
+  </main>
+</body>
+</html>

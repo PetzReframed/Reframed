@@ -10,6 +10,13 @@ import re
 import shutil
 import stat
 
+from server.petz.horsez_assets import (
+    DEFAULT_PETZ_ROOT as HORSEZ_SOURCE,
+    HORSEZ_BREEDS,
+    build_horsez_breeds_bytes,
+    horsez_sources_available,
+    read_horsez_breeds_bytes,
+)
 from server.petz.restored_room_files import restored_room_inventory
 from server.shared.babyz_house import ASSET_LIMIT as BABYZ_ASSET_LIMIT, HOUSE_MARKER, referenced_assets, stock_page_digest
 
@@ -391,6 +398,10 @@ class RuntimeAssets:
     def backyard_ant_model(self):
         return self.root / BACKYARD_ANT_MODEL if any(
             row['path'] == BACKYARD_ANT_MODEL for row in self.manifest.get('files', [])) else None
+    @property
+    def horsez_breeds(self):
+        return self.root / HORSEZ_BREEDS if any(
+            row['path'] == HORSEZ_BREEDS for row in self.manifest.get('files', [])) else None
 
 
 def load_runtime_assets(root):
@@ -419,6 +430,9 @@ def load_runtime_assets(root):
     if BACKYARD_ANT_MODEL in names:
         read_backyard_ant_model(checked_path(root, BACKYARD_ANT_MODEL))
         expected.add(BACKYARD_ANT_MODEL)
+    if HORSEZ_BREEDS in names:
+        read_horsez_breeds_bytes(checked_path(root, HORSEZ_BREEDS))
+        expected.add(HORSEZ_BREEDS)
     if any(name.startswith('widescreen/') for name in names):
         expected.update('widescreen/' + name for name in WIDESCREEN_FILES)
         expected.update(names.intersection('widescreen/' + name for name in OPTIONAL_WIDESCREEN_FILES))
@@ -461,7 +475,7 @@ def load_runtime_assets(root):
 
 
 def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None, widescreen_art=None, ant_model=None,
-                          babyz_house=None, babyz_bundle=None):
+                          horsez_breeds=None, babyz_house=None, babyz_bundle=None):
     """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.petz.assets
     build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
     bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
@@ -494,6 +508,17 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None, rest
         source = checked_path(model.parent, model.name)
         approved_hashes[BACKYARD_ANT_MODEL] = hashlib.sha256(read_backyard_ant_model(source)).hexdigest()
         sources[BACKYARD_ANT_MODEL] = source
+    generated = {}
+    if horsez_breeds is not None:
+        horsez_path = Path(horsez_breeds).absolute()
+        if horsez_path.is_dir():
+            body = build_horsez_breeds_bytes(horsez_path)
+            approved_hashes[HORSEZ_BREEDS] = hashlib.sha256(body).hexdigest()
+            generated[HORSEZ_BREEDS] = body
+        else:
+            source = checked_path(horsez_path.parent, horsez_path.name)
+            approved_hashes[HORSEZ_BREEDS] = hashlib.sha256(read_horsez_breeds_bytes(source)).hexdigest()
+            sources[HORSEZ_BREEDS] = source
     if widescreen_art is not None:
         for name in WIDESCREEN_FILES | OPTIONAL_WIDESCREEN_FILES:
             source = checked_path(widescreen_art, name)
@@ -542,6 +567,11 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None, rest
         # load_runtime_assets checks the copied bytes against this digest, including a source changed during copy.
         digest = approved_hashes[name] if name in approved_hashes else digest_file(target)
         rows.append({'path': name, 'size': target.stat().st_size, 'sha256': digest})
+    for name, body in sorted(generated.items()):
+        target = checked_path(destination, name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(body)
+        rows.append({'path': name, 'size': len(body), 'sha256': approved_hashes[name]})
     descriptor = {'format': FORMAT, 'files': sorted(rows, key=lambda row: row['path']), 'voice': voice}
     checked_path(destination, DESCRIPTOR).write_bytes(canonical(descriptor))
     return load_runtime_assets(destination)
@@ -559,6 +589,9 @@ if __name__ == '__main__':
                         help='Folder of widescreen room extensions (default: the project artwork when available)')
     parser.add_argument('--ant-model', type=Path, default=BACKYARD_ANT_SOURCE,
                         help='Converted Back Yard ant model packet (default: the project model)')
+    parser.add_argument('--horsez-breeds', type=Path,
+                        default=HORSEZ_SOURCE if horsez_sources_available(HORSEZ_SOURCE) else None,
+                        help='Horsez source tree (resources/petz) or prebuilt breeds.json packet')
     args = parser.parse_args()
-    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms, widescreen_art=args.widescreen_art, ant_model=args.ant_model, babyz_house=args.babyz_house, babyz_bundle=args.babyz_bundle)
+    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms, widescreen_art=args.widescreen_art, ant_model=args.ant_model, horsez_breeds=args.horsez_breeds, babyz_house=args.babyz_house, babyz_bundle=args.babyz_bundle)
     print(json.dumps({'format': FORMAT, 'files': len(assets.manifest['files']), 'bytes': sum(r['size'] for r in assets.manifest['files']), 'voice': assets.manifest['voice']}))

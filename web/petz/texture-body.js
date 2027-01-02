@@ -25,6 +25,7 @@ import { prepareNativeLiveMoveFrames, prepareNativeLiveBaseProjectFrames,
   prepareNativeLiveAddedProjectFrames } from "./native-live-move-project.js";
 import { prepareNativeLiveCoordinateTransform } from "./native-live-coordinate-transform.js";
 import { prepareNativeLiveHeadRotationModel } from "./native-live-head-rotation.js";
+import { createHorseHairState, stepHorseHairState } from "./native-horse-hair-physics.js";
 
 export const BODY_SCALE = .75;
 
@@ -1058,7 +1059,7 @@ export function dispatchNativeSceneContacts(state, input) {
       throw new Error("Cued scene contacts require a signed point, explicit cat/dog species and a synchronous contact sink.");
     }
     const event = { kind: "scene-contact", key, point: { x: point.x, y: point.y },
-      species: input.species === "cat" ? 0 : 1, contactKind, flag: !predicate };
+      species: input.species === "cat" || input.species === "horse" ? 0 : 1, contactKind, flag: !predicate };
     const response = input.emitContact({ ...event, point: { ...event.point } });
     if (response !== undefined) throw new Error("Native contact sinks must complete synchronously without a return value.");
     events.push(event);
@@ -2557,14 +2558,14 @@ function rawAnatomyModel(base, { extensions, legs }) {
   bodyTextureRequests(base);
   const validOffsets = (value, names) => value && names.every(name => Number.isInteger(value[name]) &&
     value[name] >= -2147483648 && value[name] <= 2147483647);
-  if ((base.species !== "cat" && base.species !== "dog") || base.baseBallCount !== 67 || base.balls.length !== 67 ||
+  if ((base.species !== "cat" && base.species !== "dog" && base.species !== "horse") || base.baseBallCount !== 67 || base.balls.length !== 67 ||
       (extensions && !validOffsets(base.extensions, ["body", "face"])) ||
       (legs && !validOffsets(base.legs, ["front", "hind"])) ||
       !Array.isArray(base.rawFrames) || base.rawFrames.length !== base.frames.length) {
-    throw new Error("Anatomical extensions require a stock cat/dog skeleton, integer offsets and aligned raw frames.");
+    throw new Error("Anatomical extensions require a stock cat/dog/horse skeleton, integer offsets and aligned raw frames.");
   }
   bodyTextureRequests({ ...base, frames: base.rawFrames });
-  const frames = prepareNativeLiveAnatomyFrames(base.species, base.rawFrames, {
+  const frames = prepareNativeLiveAnatomyFrames(base.species === "horse" ? "cat" : base.species, base.rawFrames, {
     body: extensions ? base.extensions.body : null, face: extensions ? base.extensions.face : null,
     front: legs ? base.legs.front : null, hind: legs ? base.legs.hind : null,
   });
@@ -2578,6 +2579,7 @@ function rawAnatomyModel(base, { extensions, legs }) {
 const EAR_RULES = {
   cat: [[24, 9], [24, 11]],
   dog: [[52, 5], [52, 29], [5, 6], [29, 30]],
+  horse: [[24, 9], [24, 11]],
 };
 function projectRawFrames(base, source, rules, label) {
   bodyTextureRequests({ ...base, frames: source });
@@ -2604,7 +2606,7 @@ function rawEarModel(base, source) {
   if (!Array.isArray(source) || source.length !== base.frames.length) {
     throw new Error("Ear extension requires aligned raw frames.");
   }
-  const frames = prepareNativeLiveEarFrames(base.species, source, percent);
+  const frames = prepareNativeLiveEarFrames(base.species === "horse" ? "cat" : base.species, source, percent);
   return { ...base, frames, earStats: { balls: rules.length, percent, positions: percent !== 100 } };
 }
 
@@ -2620,7 +2622,7 @@ function rawEnlargementModel(base, area, source) {
   if (base.balls.length !== base.baseBallCount || !spec ||
       !int32(spec.percent) || !int32(spec.balance) ||
       (area === "head" && (!Number.isInteger(spec.pivot) || spec.pivot < 0 || spec.pivot >= base.baseBallCount)) ||
-      (area === "feet" && ((base.species !== "cat" && base.species !== "dog") || base.baseBallCount !== 67)) ||
+      (area === "feet" && ((base.species !== "cat" && base.species !== "dog" && base.species !== "horse") || base.baseBallCount !== 67)) ||
       !Array.isArray(spec.balls) || spec.balls.length > base.baseBallCount ||
       new Set(spec.balls).size !== spec.balls.length ||
       spec.balls.some(id => !Number.isInteger(id) || id < 0 || id >= base.baseBallCount) ||
@@ -2640,8 +2642,9 @@ function rawEnlargementModel(base, area, source) {
   const pointPercent = (spec.percent - spec.balance) | 0;
   const sizePercent = (spec.percent + spec.balance) | 0;
   // The native caller tests the first value, not the effective percentage.
-  const frames = area === "feet" ? prepareNativeLiveFeetFrames(base.species, source, spec.percent, spec.balance)
-    : Object.hasOwn(spec, "bodyAreas") ? prepareNativeLiveHeadFrames(base.species, source, spec)
+  const anatomySpecies = base.species === "horse" ? "cat" : base.species;
+  const frames = area === "feet" ? prepareNativeLiveFeetFrames(anatomySpecies, source, spec.percent, spec.balance)
+    : Object.hasOwn(spec, "bodyAreas") ? prepareNativeLiveHeadFrames(anatomySpecies, source, spec)
       : projectRawFrames(base, source, spec.percent === 100 ? [] : spec.balls.map(target => ({
         anchor: spec.pivot, target, percent: pointPercent,
       })), label);
@@ -3221,6 +3224,21 @@ export function prepareBodyModel(base, {
   if (headRotations !== null) {
     bodyTextureRequests(model);
     model = prepareNativeLiveHeadRotationModel(model, headRotations);
+  }
+  if (model.horseHair && model.frames.length > 0) {
+    const sim = createHorseHairState(model.horseHair, model.frames[0]);
+    if (sim) {
+      const nextFrames = model.frames.map((frame, idx) => {
+        const res = stepHorseHairState(model.horseHair, sim, frame, { steps: idx === 0 ? 12 : 1 });
+        if (!res.positions.size) return frame;
+        const copy = frame.slice();
+        for (const [ball, pos] of res.positions) {
+          if (ball >= 0 && ball < copy.length) copy[ball] = pos;
+        }
+        return copy;
+      });
+      model = { ...model, frames: nextFrames };
+    }
   }
   if (actorRotations !== null) actorRotations = actorRotations.map((rotation, frame) =>
     resolveActorRotation(model, rotation, model.frameRotations[frame]));

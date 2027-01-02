@@ -17,7 +17,7 @@ import {randomSample} from './goal-selection.js';
 // carrier's kind (native-pet-mating.js). Mixed looks is one setting for every pair, shown on all four tabs: it needs
 // any pair's litter rule (its needs are a list, any of which will do) and mixes the looks of a litter of two kinds
 // (native-affinity-looks.js).
-const D='dogz',C='catz',P='pigz',B='bunnyz';
+const D='dogz',C='catz',P='pigz',B='bunnyz',H='horsez';
 export const NATIVE_AFFINITY_RULES=Object.freeze([
  ['femaleCourtship','sameSex'],['maleCourtship','sameSex'],
  ['femaleMateScene','sameSex','femaleCourtship'],['maleMateScene','sameSex','maleCourtship'],
@@ -28,7 +28,7 @@ export const NATIVE_AFFINITY_RULES=Object.freeze([
  ['catzPigzCourtship','acrossKinds',null,[C,P]],['catzPigzMateScene','acrossKinds','catzPigzCourtship',[C,P]],['catzPigzLitter','acrossKinds','catzPigzMateScene',[C,P]],
  ['catzBunnyzMateScene','acrossKinds',null,[C,B]],['catzBunnyzLitter','acrossKinds','catzBunnyzMateScene',[C,B]],
  ['pigzBunnyzCourtship','acrossKinds',null,[P,B]],['pigzBunnyzMateScene','acrossKinds','pigzBunnyzCourtship',[P,B]],['pigzBunnyzLitter','acrossKinds','pigzBunnyzMateScene',[P,B]],
- ['mixedLooks','acrossKinds',['dogzCatzLitter','dogzPigzLitter','dogzBunnyzLitter','catzPigzLitter','catzBunnyzLitter','pigzBunnyzLitter'],[D,C,P,B]],
+ ['mixedLooks','acrossKinds',['dogzCatzLitter','dogzPigzLitter','dogzBunnyzLitter','catzPigzLitter','catzBunnyzLitter','pigzBunnyzLitter'],[D,C,P,B,H]],
  ['raisingYoung','ageFamily'],['pregnantCourtship','ageFamily'],['multiFatherLitter','ageFamily','pregnantCourtship'],
  ['enemiesBecomeFriends','overTime'],['friendsFallOut','overTime'],['courtshipLasts','overTime'],
 ].map(([name,group,needs=null,kinds=null])=>Object.freeze({name,group,needs:Array.isArray(needs)?Object.freeze(needs):needs,kinds:kinds&&Object.freeze(kinds),port:true}))); //port: only this port has the rule (Behavior Options marks it "(Reframed)")

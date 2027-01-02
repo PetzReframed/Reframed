@@ -27,10 +27,10 @@ function paletteColors(bytes) {
 // pictures, palette declaration and stock parent. Never install the module.
 function breedPictures(file, bytes, species) {
   if (isReframedBreedBytes(bytes)) {
-    const desc = inspectReframedBreed(file.name, bytes);
-    if (desc.species !== species) {
-      throw new HexFileError("Remove " + file.name + " or choose a breed file for this " + species + ".");
-    }
+  const desc = inspectReframedBreed(file.name, bytes);
+  if (desc.species !== species && !(desc.animal === "horse" && species === "cat")) {
+    throw new HexFileError("Remove " + file.name + " or choose a breed file for this " + species + ".");
+  }
     const pictures = new Map();
     if (isZipBytes(bytes)) {
       const entries = readReframedZip(bytes);

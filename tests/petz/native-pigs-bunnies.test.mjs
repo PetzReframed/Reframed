@@ -98,7 +98,7 @@ test('every gate keeps the original condition and adds only a switch-guarded pig
  // Adopt Now 4de7a0 neuters flag-0x8 breeds unless the switch is on.
  assert.match(source('native-adoption-adopt-now.js'),/if\(\(\(descriptor\.field314>>>3\)&1\)&&!nativeSpecialBreedOn\(world,descriptor\.field310\)\)info\(\)\.flag5bbb1=1;/);
  // GoalMate::Filter 543020, PlanMate 55f9f0 and PetSprite::Mate 57f1b0.
- assert.match(source('native-goal-candidate-filters.js'),/if\(!low\(v\(0x14\)\)&&!low\(v\(0x18\)\)&&nativePigBunnyBreed\(world,pet\)===null\)return finish\(0\);/);
+ assert.match(source('native-goal-candidate-filters.js'),/if\(!low\(v\(0x14\)\)&&!low\(v\(0x18\)\)&&nativePigBunnyBreed\(world,pet\)===null&&!\(world\.nativeHorses!==false&&isNativeHorseBreedTable\(pet\.execution\.field0\)\)\)return finish\(0\);/);
  assert.match(source('native-plan-mate.js'),/\(!low\(v\(0x14\)\)&&!low\(v\(0x18\)\)&&!nativeSamePigBunnyBreed\(world,actor,peer\)\)/);
  // Mate's gate also gives way to Behavior Options > Affinity Goals' litter of two kinds (crossLitter: its pair's litter
  // rule and the pig's or the bunny's switch, native-affinity-mate.test.mjs).

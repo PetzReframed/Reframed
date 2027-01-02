@@ -361,6 +361,13 @@ export function exportTargetFile(target,folder,file,{force=false,resolveBreedPar
   const stem=file.name.replace(/\.(?:env|playscene\.zip|playscene\.json|zip|json)$/i,'');
   return{...file,name:stem+'.env',bytes:compileReframedPlaysceneToEnv(file.bytes).bytes};
  }
+ if((target==='petz5'||target==='petz4')&&file&&(folder==='horsez'||/\.horse(?:\.(?:json|zip))?$/i.test(file.name))){
+  return refuse('horsez-reframed-only',file.name);
+ }
+ if((target==='petz5'||target==='petz4')&&folder==='petz'&&file?.bytes instanceof Uint8Array){
+  const p=file.bytes.length>=HEADER?cstring(file.bytes,0x202,260).replaceAll('/','\\').toLowerCase():'';
+  if(p.includes('\\resource\\horsez\\')||p.endsWith('.horse'))return refuse('horsez-reframed-only',file.name);
+ }
  if(target==='petz5'&&file&&['catz','dogz','pigz','bunnyz'].includes(folder)&&isReframedBreedBytes(file.bytes)){
   const desc=inspectReframedBreed(file.name,file.bytes);
   const parentBytes=resolveBreedParent?.(desc.parent);
