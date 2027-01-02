@@ -67,7 +67,7 @@ test('the start hands the stored breed and palette files to the breed loader and
  const asked=[],open=async()=>({loadFiles:async(options={})=>{asked.push(options.folders??null);return{files:files.filter(f=>!options.folders||options.folders.includes(f.folder)),damaged:[]};},records:async()=>({rows:files.map(({bytes,...row})=>row),damaged:[]}),read:async key=>files.find(f=>f.key===key)??null,close(){}});
  // A palette that is switched off is left out; a breed's box only switches off the offer, so its file is handed over.
  const handed=await loadBrowserLocalBreedFiles({open,off:['palettes\\other.bmp','catz\\hexcat.cat']});
- assert.deepEqual(handed.map(f=>f.fileName),['Hexcat.cat','HexPal.bmp']);assert.equal(handed[0].bytes,breed);assert.deepEqual(asked,[['catz','dogz','pigz','bunnyz','palettes']]);
+ assert.deepEqual(handed.map(f=>f.fileName),['Hexcat.cat','HexPal.bmp']);assert.equal(handed[0].bytes,breed);assert.deepEqual(asked,[['catz','dogz','pigz','bunnyz','horsez','palettes']]);
  // The loader put the breed in its folder before the mount: the window does not take it for one of the game's own.
  const fs=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz\\Resource\\Catz\\Calico.cat',bytes:Uint8Array.of(1)},{path:'C:\\Petz\\Resource\\Catz\\Hexcat.cat',bytes:breed}],directories:['C:\\Petz',SKINZ,SONGZ],currentDirectory:'C:\\Petz'});
  const breeds=()=>({mounted:[{fileName:'Hexcat.cat',replaces:null,palette:'HexPal',paletteFound:true}],failed:[],palettes:['HexPal']});
