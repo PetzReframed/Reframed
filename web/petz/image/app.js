@@ -84,6 +84,29 @@ import {
   resolveAutoToySocket,
   toySocketsForGame,
 } from "./toy-attachments.js";
+import {
+  DEFAULT_SETUP_ARCHIVE_FORMAT,
+  IMAGE_MAKER_SETUPS_FOLDER,
+  IMAGE_MAKER_SETUPS_RECYCLE_SCOPE,
+  createImageMakerSetupsFileManager,
+  encodeAnimationSetupsZip,
+  exportAllSetupsZip,
+  imageMakerSetupRefusal,
+  importSetupsIntoLibrary,
+  isDesktopImageMakerResources,
+  listSavedAnimationSetups,
+  normalizeAnimationSetupFilename,
+  openImageMakerSetupsStore,
+  readStoredSetupArchiveFormat,
+  resolveTreeFolderPaths,
+  serializeAnimationSetupBytes,
+  validateAnimationSetupBytes,
+  writeStoredSetupArchiveFormat,
+} from "./setups.js";
+import { createFileManagerFolders } from "../../shared/browser-file-manager-folders.js";
+import { createBrowserI18n } from "../../shared/browser-i18n.js";
+import { isZipBytes } from "../../shared/reframed-package-zip.js";
+import { createRecycleBin } from "../browser-recycle-bin.js";
 
 suppressBrowserContextMenu(window);
 
@@ -280,8 +303,18 @@ const lidRightSlantValue = byId("lid-right-slant-value");
 const blinkRow = byId("blink-row");
 const blinkCheck = byId("blink");
 const applyCameraAllStepsBtn = byId("apply-camera-all-steps");
+const savedSetupsCountEl = byId("saved-setups-count");
 const posePresetBar = byId("pose-preset-bar");
+const setupArchiveFormatSelect = byId("setup-archive-format");
+const openSetupsManagerBtn = byId("open-setups-manager");
+const saveSetupNameInput = byId("save-setup-name");
+const saveSetupBtn = byId("save-setup-btn");
+const savedSetupsListEl = byId("saved-setups-list");
+const savedSetupActionsEl = byId("saved-setup-actions");
+const applySavedSetupBtn = byId("apply-saved-setup");
+const deleteSavedSetupBtn = byId("delete-saved-setup");
 const exportPoseJsonBtn = byId("export-pose-json");
+const importPoseLabel = byId("import-pose-label");
 const importPoseJsonInput = byId("import-pose-json");
 const poseJsonStatus = byId("pose-json-status");
 
@@ -2656,9 +2689,7 @@ function syncPlacementControls() {
   applyCameraAllStepsBtn.hidden = !hasSession || !is3d || !multiSteps;
   cameraFieldset.disabled = !hasSession || (!is3d && !visible);
   camera3d.classList.toggle("disabled", hasSession && !is3d && visible);
-  exportPoseJsonBtn.disabled = !hasSession;
-  importPoseJsonInput.disabled = !hasSession;
-  posePresetBar.classList.toggle("disabled", !hasSession);
+  syncSavedSetupsControlsUi();
   if (!visible) {
     stepPlacementControls.hidden = true;
     return;
@@ -5905,6 +5936,7 @@ function addPets(fileList) {
   const bmpFiles = [];
   const paletteOnlyFiles = [];
   const jsonPoseFiles = [];
+  const setupZipCandidates = [];
   const sceneFiles = [];
   for (const file of files) {
     if (/\.clo(?:\.json|\.zip)?$/i.test(file.name)) clothFiles.push(file);
@@ -5912,15 +5944,19 @@ function addPets(fileList) {
     else if (/\.palette\.json$/i.test(file.name) || /\.act$/i.test(file.name)) paletteOnlyFiles.push(file);
     else if (/\.bmp$/i.test(file.name)) bmpFiles.push(file);
     else if (/\.(?:pet\.json|baby\.json|egg\.json|toy\.json|toy\.zip)$/i.test(file.name)) sceneFiles.push(file);
+    else if (/\.breed\.zip$/i.test(file.name)) breedFiles.push(file);
+    else if (/\.zip$/i.test(file.name)) setupZipCandidates.push(file);
     else if (/\.json$/i.test(file.name)) jsonPoseFiles.push(file);
     else sceneFiles.push(file);
   }
   if (clothFiles.length) uploadClothFiles(clothFiles);
   if (paletteOnlyFiles.length) uploadPaletteFiles(paletteOnlyFiles, "hex");
   if (bmpFiles.length) uploadSessionTextures(bmpFiles, { alsoRegisterPalettes: true });
-  if (jsonPoseFiles.length && !sceneFiles.length && activePet()?.sessionInfo) {
-    void importPoseJsonFile(jsonPoseFiles[0]);
-    if (!clothFiles.length && !paletteOnlyFiles.length && !bmpFiles.length && !breedFiles.length) return;
+  if (jsonPoseFiles.length || setupZipCandidates.length) {
+    void importSetupFiles([...setupZipCandidates, ...jsonPoseFiles], {
+      applyFirstToActive: Boolean(!sceneFiles.length && activePet()?.sessionInfo),
+    });
+    if (!sceneFiles.length && !clothFiles.length && !paletteOnlyFiles.length && !bmpFiles.length && !breedFiles.length) return;
   }
 
   let lastAdded = null;
@@ -8030,59 +8066,541 @@ function applyPoseJsonObject(entry, parsed) {
   return { needsRebuild, clipSkippedNote };
 }
 
-exportPoseJsonBtn.onclick = () => {
-  const entry = activePet();
-  if (!entry?.sessionInfo) return;
-  const payload = serializeEntryPoseJson(entry);
-  const formatted = JSON.stringify(payload, null, 2) + "\n";
-  const filename = `${sanitizeStem(entry.file?.name ?? entry.name)}-pose.json`;
-  triggerDownload(new Blob([formatted], { type: "application/json" }), filename);
-  setPoseJsonStatus(`Saved ${filename}`, false);
-};
+const setupsI18n = createBrowserI18n();
+let setupArchiveFormat = DEFAULT_SETUP_ARCHIVE_FORMAT;
+let savedSetups = [];
+let selectedSavedSetupKey = "";
+let setupsTree = null;
+let setupsRecycleBin = null;
+let setupsFileManager = null;
 
-async function importPoseJsonFile(file) {
+function getLocalStorageSafe() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function ensureSetupsTree() {
+  if (!setupsTree) {
+    const storage = getLocalStorageSafe();
+    if (storage) {
+      setupsTree = createFileManagerFolders({ storage, game: "image-maker" });
+    }
+  }
+  return setupsTree;
+}
+
+function ensureSetupsRecycleBin() {
+  if (!setupsRecycleBin) {
+    setupsRecycleBin = createRecycleBin(IMAGE_MAKER_SETUPS_RECYCLE_SCOPE, {
+      indexedDB: globalThis.indexedDB,
+    });
+  }
+  return setupsRecycleBin;
+}
+
+function selectedSavedSetupRow() {
+  return savedSetups.find(row => row.key === selectedSavedSetupKey) ?? null;
+}
+
+function defaultSetupStemForEntry(entry) {
+  if (!entry?.sessionInfo) return "Animation-Setup";
+  const base = sanitizeStem(entry.file?.name ?? entry.name);
+  const steps = entry.chain?.length ?? 1;
+  if (steps > 1) return `${base}-${steps}-steps`;
+  if (entry.anim?.clipMode === "preset" && entry.anim.presetId) {
+    return `${base}-${sanitizeStem(entry.anim.presetId)}`;
+  }
+  const clip = activeClipConfig(entry)?.clip;
+  return Number.isInteger(clip) ? `${base}-clip-${clip}` : `${base}-pose`;
+}
+
+function syncSavedSetupsControlsUi() {
   const entry = activePet();
-  if (!file || !entry?.sessionInfo) return;
-  if (!file.size || file.size > 2 * 1024 * 1024) {
-    setPoseJsonStatus("Choose a pose JSON file no larger than 2 MB.", true);
+  const hasSession = Boolean(entry?.sessionInfo);
+  const selectedRow = selectedSavedSetupRow();
+  const isZip = setupArchiveFormat === "zip";
+
+  if (setupArchiveFormatSelect && setupArchiveFormatSelect.value !== setupArchiveFormat) {
+    setupArchiveFormatSelect.value = setupArchiveFormat;
+  }
+  if (saveSetupBtn) saveSetupBtn.disabled = !hasSession;
+  if (saveSetupNameInput && hasSession && !saveSetupNameInput.value.trim() && document.activeElement !== saveSetupNameInput) {
+    saveSetupNameInput.placeholder = `${defaultSetupStemForEntry(entry)}…`;
+  }
+  if (savedSetupActionsEl) {
+    savedSetupActionsEl.hidden = !selectedRow;
+  }
+  if (applySavedSetupBtn) {
+    applySavedSetupBtn.disabled = !hasSession || !selectedRow;
+  }
+  if (exportPoseJsonBtn) {
+    if (isZip) {
+      exportPoseJsonBtn.textContent = savedSetups.length > 0
+        ? "Backup setups ZIP"
+        : "Export setup ZIP";
+      exportPoseJsonBtn.disabled = savedSetups.length === 0 && !hasSession;
+    } else {
+      exportPoseJsonBtn.textContent = "Export pose JSON";
+      exportPoseJsonBtn.disabled = !selectedRow && !hasSession;
+    }
+  }
+  if (importPoseLabel) {
+    importPoseLabel.textContent = isZip ? "Import setups ZIP…" : "Import pose JSON…";
+  }
+  if (importPoseJsonInput) {
+    importPoseJsonInput.accept = isZip
+      ? ".zip,.json,application/zip,application/json"
+      : ".json,.zip,application/json,application/zip";
+  }
+}
+
+function renderSavedSetupsList() {
+  if (!savedSetupsListEl) return;
+  if (savedSetupsCountEl) {
+    savedSetupsCountEl.textContent = `${savedSetups.length} saved`;
+  }
+  if (selectedSavedSetupKey && !savedSetups.some(row => row.key === selectedSavedSetupKey)) {
+    selectedSavedSetupKey = savedSetups[0]?.key ?? "";
+  }
+  savedSetupsListEl.replaceChildren();
+  if (!savedSetups.length) {
+    const empty = document.createElement("div");
+    empty.className = "saved-setup-empty";
+    empty.textContent = "No saved animations yet. Save a setup or import a ZIP or JSON.";
+    savedSetupsListEl.append(empty);
+    syncSavedSetupsControlsUi();
     return;
   }
-  try {
-    const rawText = await file.text();
-    let parsed;
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      throw Error("Invalid JSON file. Export a pose JSON from Image Maker first.");
+  for (const row of savedSetups) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "saved-setup-item" + (row.key === selectedSavedSetupKey ? " selected" : "");
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", String(row.key === selectedSavedSetupKey));
+    btn.dataset.setupKey = row.key;
+    const folderPrefix = row.folderPath?.length ? row.folderPath.join(" / ") : "";
+    btn.title = [
+      folderPrefix ? `${folderPrefix} / ${row.name}` : row.name,
+      row.summary,
+      formatBytes(row.size),
+    ].join(" · ");
+
+    const main = document.createElement("span");
+    main.className = "saved-setup-main";
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "saved-setup-name";
+    nameSpan.textContent = row.stem;
+    main.append(nameSpan);
+    if (folderPrefix) {
+      const folderSpan = document.createElement("span");
+      folderSpan.className = "saved-setup-folder";
+      folderSpan.textContent = folderPrefix;
+      main.append(folderSpan);
     }
+
+    const tag = document.createElement("span");
+    tag.className = "saved-setup-tag";
+    tag.textContent = row.summary;
+    btn.append(main, tag);
+
+    btn.onclick = () => {
+      selectedSavedSetupKey = row.key;
+      renderSavedSetupsList();
+    };
+    btn.ondblclick = () => {
+      selectedSavedSetupKey = row.key;
+      renderSavedSetupsList();
+      if (activePet()?.sessionInfo && row.parsed) {
+        applyParsedSetupToActivePet(row.parsed, row.name);
+      }
+    };
+    btn.onkeydown = event => {
+      if (event.key === "Enter" && activePet()?.sessionInfo && row.parsed) {
+        event.preventDefault();
+        applyParsedSetupToActivePet(row.parsed, row.name);
+      } else if (event.key === "Delete") {
+        event.preventDefault();
+        selectedSavedSetupKey = row.key;
+        void deleteSelectedSavedSetup();
+      }
+    };
+    savedSetupsListEl.append(btn);
+  }
+  syncSavedSetupsControlsUi();
+}
+
+async function refreshSavedSetupsLibrary() {
+  let store = null;
+  try {
+    const desktopResources = isDesktopImageMakerResources();
+    if (!desktopResources && !globalThis.indexedDB) {
+      savedSetups = [];
+      renderSavedSetupsList();
+      return;
+    }
+    store = await openImageMakerSetupsStore({
+      create: desktopResources,
+      desktopResources,
+    });
+    const tree = ensureSetupsTree();
+    tree?.reload?.();
+    savedSetups = await listSavedAnimationSetups({ store, tree });
+  } catch (error) {
+    if (error?.code === "store" && error?.detail === "absent") {
+      savedSetups = [];
+    } else {
+      savedSetups = [];
+    }
+  } finally {
+    try {
+      store?.close?.();
+    } catch {}
+  }
+  renderSavedSetupsList();
+}
+
+function applyParsedSetupToActivePet(parsed, labelName) {
+  const entry = activePet();
+  if (!entry?.sessionInfo) {
+    setPoseJsonStatus("Load or select a character or toy first.", true);
+    return false;
+  }
+  try {
     const { needsRebuild, clipSkippedNote } = applyPoseJsonObject(entry, parsed);
     syncControlsFromActivePet();
-    setPoseJsonStatus(`Loaded ${file.name}${clipSkippedNote}`, false);
+    setPoseJsonStatus(`Applied ${labelName}${clipSkippedNote}`, false);
     if (needsRebuild) {
       rebuildPet(entry);
     } else {
       requestPetRender(entry, 0);
     }
+    return true;
   } catch (error) {
-    setPoseJsonStatus(error?.message || "Couldn’t load that pose JSON file.", true);
+    setPoseJsonStatus(error?.message || "Couldn’t apply that animation setup.", true);
+    return false;
+  }
+}
+
+function setSetupArchiveFormat(nextFormat, { persist = true } = {}) {
+  setupArchiveFormat = nextFormat === "json" ? "json" : "zip";
+  if (persist) {
+    writeStoredSetupArchiveFormat(getLocalStorageSafe(), setupArchiveFormat);
+  }
+  syncSavedSetupsControlsUi();
+  setupsFileManager?.syncFormat?.();
+}
+
+function restoreStoredSetupFormat() {
+  setupArchiveFormat = readStoredSetupArchiveFormat(getLocalStorageSafe());
+  syncSavedSetupsControlsUi();
+}
+
+setupArchiveFormatSelect.onchange = () => {
+  setSetupArchiveFormat(setupArchiveFormatSelect.value);
+};
+
+async function saveActivePetSetup() {
+  const entry = activePet();
+  if (!entry?.sessionInfo) return;
+  const rawTyped = saveSetupNameInput.value.trim() || defaultSetupStemForEntry(entry);
+  let store = null;
+  try {
+    const cleanName = normalizeAnimationSetupFilename(rawTyped);
+    const payload = serializeEntryPoseJson(entry);
+    const bytes = serializeAnimationSetupBytes(payload);
+    store = await openImageMakerSetupsStore();
+    const nowSec = Math.trunc(Date.now() / 1000);
+    const record = await store.put({
+      folder: IMAGE_MAKER_SETUPS_FOLDER,
+      name: cleanName,
+      bytes,
+      stat: { mtime: nowSec, ctime: nowSec },
+      replace: true,
+    });
+    selectedSavedSetupKey = record.key;
+    saveSetupNameInput.value = "";
+    setPoseJsonStatus(`Saved ${record.name} to Animations.`, false);
+  } catch (error) {
+    setPoseJsonStatus(
+      imageMakerSetupRefusal(error, setupsI18n.t) || "Couldn’t save that animation setup.",
+      true,
+    );
+    return;
+  } finally {
+    try {
+      store?.close?.();
+    } catch {}
+  }
+  await refreshSavedSetupsLibrary();
+}
+
+saveSetupBtn.onclick = () => {
+  void saveActivePetSetup();
+};
+saveSetupNameInput.onkeydown = event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    if (!saveSetupBtn.disabled) void saveActivePetSetup();
+  }
+};
+
+applySavedSetupBtn.onclick = () => {
+  const row = selectedSavedSetupRow();
+  if (!row?.parsed) return;
+  applyParsedSetupToActivePet(row.parsed, row.name);
+};
+
+async function deleteSelectedSavedSetup() {
+  const row = selectedSavedSetupRow();
+  if (!row) return;
+  let store = null;
+  try {
+    store = await openImageMakerSetupsStore();
+    const file = await store.read(row.key);
+    if (file) {
+      const tree = ensureSetupsTree();
+      const cat = tree?.category?.(IMAGE_MAKER_SETUPS_FOLDER) ?? null;
+      const folderPath = cat ? resolveTreeFolderPaths(cat).pathForFile(file.name) : [];
+      try {
+        await ensureSetupsRecycleBin().add(
+          { name: file.name, kind: "setups", size: file.size },
+          { bytes: file.bytes, stat: file.stat, folderPath },
+        );
+      } catch {
+        // Proceed with deletion if Recycle Bin IndexedDB is unavailable.
+      }
+      await store.remove(file.key, file.id);
+      cat?.removeFile?.(file.name);
+    }
+    setPoseJsonStatus(`Moved ${row.name} to the Recycle Bin.`, false);
+  } catch (error) {
+    setPoseJsonStatus(
+      imageMakerSetupRefusal(error, setupsI18n.t) || "Couldn’t delete that animation setup.",
+      true,
+    );
+    return;
+  } finally {
+    try {
+      store?.close?.();
+    } catch {}
+  }
+  await refreshSavedSetupsLibrary();
+}
+
+deleteSavedSetupBtn.onclick = () => {
+  void deleteSelectedSavedSetup();
+};
+
+function ensureSetupsFileManager() {
+  if (setupsFileManager) return setupsFileManager;
+  const layer = document.createElement("div");
+  layer.id = "image-maker-file-manager";
+  Object.assign(layer.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "10000",
+    pointerEvents: "none",
+  });
+  document.body.append(layer);
+  setupsFileManager = createImageMakerSetupsFileManager({
+    container: layer,
+    storage: getLocalStorageSafe(),
+    indexedDB: globalThis.indexedDB,
+    i18n: setupsI18n,
+    tree: ensureSetupsTree(),
+    bin: ensureSetupsRecycleBin(),
+    getFormat: () => setupArchiveFormat,
+    setFormat: fmt => setSetupArchiveFormat(fmt),
+    canApply: () => Boolean(activePet()?.sessionInfo),
+    onApplySetup: async (parsed, name) => {
+      applyParsedSetupToActivePet(parsed, name);
+    },
+    onLibraryChanged: async () => {
+      await refreshSavedSetupsLibrary();
+    },
+    download: ({ name, bytes }) => {
+      const mime = /\.zip$/i.test(name) ? "application/zip" : "application/json";
+      triggerDownload(new Blob([bytes], { type: mime }), name);
+    },
+  });
+  return setupsFileManager;
+}
+
+openSetupsManagerBtn.onclick = () => {
+  void ensureSetupsFileManager().open();
+};
+
+exportPoseJsonBtn.onclick = async () => {
+  const entry = activePet();
+  const selectedRow = selectedSavedSetupRow();
+  if (setupArchiveFormat === "zip") {
+    let store = null;
+    try {
+      const desktopResources = isDesktopImageMakerResources();
+      store = (desktopResources || globalThis.indexedDB)
+        ? await openImageMakerSetupsStore({ create: desktopResources, desktopResources }).catch(() => null)
+        : null;
+      const fallbackSetup = entry?.sessionInfo
+        ? {
+            name: `${defaultSetupStemForEntry(entry)}.json`,
+            payload: serializeEntryPoseJson(entry),
+          }
+        : null;
+      let zipResult;
+      if (store) {
+        zipResult = await exportAllSetupsZip({
+          store,
+          tree: ensureSetupsTree(),
+          fallbackSetup,
+        });
+      } else if (fallbackSetup) {
+        const cleanName = normalizeAnimationSetupFilename(fallbackSetup.name);
+        const bytes = serializeAnimationSetupBytes(fallbackSetup.payload);
+        const zipBytes = await encodeAnimationSetupsZip([{ name: cleanName, bytes, folderPath: [] }]);
+        zipResult = {
+          bytes: zipBytes,
+          count: 1,
+          filename: `${cleanName.replace(/\.json$/i, "")}-setup.zip`,
+        };
+      } else {
+        setPoseJsonStatus("Save an animation setup or load a character first.", true);
+        return;
+      }
+      triggerDownload(
+        new Blob([zipResult.bytes], { type: "application/zip" }),
+        zipResult.filename,
+      );
+      setPoseJsonStatus(
+        `Exported ${zipResult.count} setup${zipResult.count === 1 ? "" : "s"} to ${zipResult.filename}`,
+        false,
+      );
+    } catch (error) {
+      setPoseJsonStatus(
+        imageMakerSetupRefusal(error, setupsI18n.t) || "Couldn’t export setups ZIP.",
+        true,
+      );
+    } finally {
+      try {
+        store?.close?.();
+      } catch {}
+    }
+    return;
+  }
+
+  if (entry?.sessionInfo) {
+    const payload = serializeEntryPoseJson(entry);
+    const formatted = JSON.stringify(payload, null, 2) + "\n";
+    const filename = `${sanitizeStem(entry.file?.name ?? entry.name)}-pose.json`;
+    triggerDownload(new Blob([formatted], { type: "application/json" }), filename);
+    setPoseJsonStatus(`Saved ${filename}`, false);
+    return;
+  }
+  if (selectedRow) {
+    triggerDownload(
+      new Blob([selectedRow.bytes], { type: "application/json" }),
+      selectedRow.name,
+    );
+    setPoseJsonStatus(`Saved ${selectedRow.name}`, false);
+  }
+};
+
+async function importSetupFiles(fileList, { applyFirstToActive = true } = {}) {
+  const files = [...(fileList ?? [])].filter(Boolean);
+  if (!files.length) return;
+  let store = null;
+  try {
+    for (const file of files) {
+      const limit = /\.zip$/i.test(file.name)
+        ? 64 * 1024 * 1024
+        : 2 * 1024 * 1024;
+      if (!file.size || file.size > limit) {
+        setPoseJsonStatus(
+          /\.zip$/i.test(file.name)
+            ? "Choose a setups ZIP archive no larger than 64 MB."
+            : "Choose a pose JSON file no larger than 2 MB.",
+          true,
+        );
+        return;
+      }
+    }
+    const desktopResources = isDesktopImageMakerResources();
+    const canPersist = desktopResources || Boolean(globalThis.indexedDB);
+    if (canPersist) {
+      store = await openImageMakerSetupsStore({ desktopResources });
+      const saved = await importSetupsIntoLibrary({
+        store,
+        tree: ensureSetupsTree(),
+        inputs: files,
+        replace: true,
+      });
+      try {
+        store.close();
+      } catch {}
+      store = null;
+      if (saved.length) {
+        selectedSavedSetupKey = saved[0].key;
+      }
+      await refreshSavedSetupsLibrary();
+      if (applyFirstToActive && saved.length === 1 && activePet()?.sessionInfo && saved[0].parsed) {
+        applyParsedSetupToActivePet(saved[0].parsed, saved[0].name);
+      } else {
+        setPoseJsonStatus(
+          saved.length === 1
+            ? `Imported ${saved[0].name} into Saved animations.`
+            : `Imported ${saved.length} animation setups into Saved animations.`,
+          false,
+        );
+      }
+      return;
+    }
+
+    const first = files[0];
+    const rawBytes = new Uint8Array(await first.arrayBuffer());
+    if (isZipBytes(rawBytes) || /\.zip$/i.test(first.name)) {
+      const { decodeAnimationSetupsZip } = await import("./setups.js");
+      const decoded = await decodeAnimationSetupsZip(rawBytes);
+      if (applyFirstToActive && activePet()?.sessionInfo && decoded.entries[0]?.parsed) {
+        applyParsedSetupToActivePet(decoded.entries[0].parsed, decoded.entries[0].name);
+      }
+      return;
+    }
+    const { parsed } = validateAnimationSetupBytes(
+      normalizeAnimationSetupFilename(first.name),
+      rawBytes,
+    );
+    if (applyFirstToActive && activePet()?.sessionInfo) {
+      applyParsedSetupToActivePet(parsed, first.name);
+    }
+  } catch (error) {
+    setPoseJsonStatus(
+      imageMakerSetupRefusal(error, setupsI18n.t) || "Couldn’t import that animation setup.",
+      true,
+    );
+  } finally {
+    try {
+      store?.close?.();
+    } catch {}
   }
 }
 
 importPoseJsonInput.onchange = event => {
-  const file = event.target.files?.[0];
+  const files = [...(event.target.files ?? [])];
   event.target.value = "";
-  if (file) void importPoseJsonFile(file);
+  if (files.length) void importSetupFiles(files);
 };
 
 posePresetBar.ondragover = event => {
-  if (!activePet()?.sessionInfo) return;
   event.preventDefault();
 };
 posePresetBar.ondrop = event => {
-  if (!activePet()?.sessionInfo) return;
   event.preventDefault();
-  const file = [...(event.dataTransfer?.files ?? [])].find(f => /\.json$/i.test(f.name));
-  if (file) void importPoseJsonFile(file);
+  const files = [...(event.dataTransfer?.files ?? [])].filter(f =>
+    /\.(?:zip|json)$/i.test(f.name),
+  );
+  if (files.length) void importSetupFiles(files);
 };
 
 backgroundSelect.onchange = () => {
@@ -8629,7 +9147,9 @@ syncBackgroundControls();
 syncExpressionControls();
 syncClothesUi();
 restoreStoredTiming();
+restoreStoredSetupFormat();
 updateFormatUi();
 renderPetList();
+void refreshSavedSetupsLibrary();
 ensureLocalStorePalettes();
 void loadRuntimeConfig();

@@ -8,7 +8,7 @@ When the image is needed, it calls `game-container.yml` to build and validate a
 private image with approved prepared runtime assets. Trusted runs publish that
 image, build desktop installers, and [post unannounced changelog entries to Discord](#changelog-on-discord).
 Run **Manual: Publish** on `main` (or a `v*` tag) to build
-and publish the container images, all nine desktop installers, and unannounced
+and publish the container images, all twelve desktop installers, and unannounced
 Discord changelog entries together. None deploys a public site.
 
 ## Workflow catalog
@@ -19,7 +19,7 @@ Workflows are grouped by role in Actions:
 | --- | --- | --- | --- | --- |
 | Build | **Build: Game build and release** | [game-build.yml](../../.github/workflows/game-build.yml) | PR, 8-hour schedule, `v*` tags, reusable (`workflow_call`) | Source unit tests, engine artifact, `pr-gate`, container validation/publish, desktop release, Discord changelog |
 | Build | **Build: Game container** | [game-container.yml](../../.github/workflows/game-container.yml) | Reusable (`workflow_call`) | Container build, browser validation, pet picture renderer check, optional GHCR push |
-| Build | **Build: Desktop installers** | [desktop-release.yml](../../.github/workflows/desktop-release.yml) | Reusable (`workflow_call`), manual | Export game payloads from a published image, build and smoke-test nine Tauri installers, publish GitHub Releases |
+| Build | **Build: Desktop installers** | [desktop-release.yml](../../.github/workflows/desktop-release.yml) | Reusable (`workflow_call`), manual | Export game payloads from a published image, build and smoke-test twelve Tauri installers, publish GitHub Releases |
 | Check | **Check: Browser tests** | [browser-tests.yml](../../.github/workflows/browser-tests.yml) | PR (path-filtered), manual | Section-scoped asset-free browser checks (`fixtures`), Petz/Oddballz asset browser checks, manual stock Babyz house and Mods room checks |
 | Check | **Check: Desktop tests** | [desktop-tests.yml](../../.github/workflows/desktop-tests.yml) | PR (path-filtered), manual | Section-scoped desktop JS/AI Asset Editor tests and bundle, patched GLib check, Linux Rust `cargo test` |
 | Check | **Check: Windows compatibility** | [windows-tests.yml](../../.github/workflows/windows-tests.yml) | PR (path-filtered), manual | Windows ACM audio, font metrics and photo encoding checks |
@@ -85,17 +85,18 @@ Node reads browser sources as ES modules using `web/package.json`. Changes under
 ## Desktop installers
 
 After a production Docker image passes its checks and publishes, the desktop workflow reads that exact image by
-digest. It packages Petz, Oddballz and Babyz separately with Tauri 2. Each installer includes its game's browser code
+digest. It packages Petz, Oddballz, Babyz and Image Maker separately with Tauri 2. Each installer includes its browser code
 and data. The desktop application serves those files on loopback and keeps saves in its own WebView profile.
-The packaging tools run inside the published image with its filesystem read-only. A production release packages the browser code and game assets from that image. A verification run uses its game assets and builds the browser code, help pages and menus from the selected branch. The preparation job validates the shared web release once and writes all three game folders directly to a temporary output directory on the runner before uploading each archive.
+The packaging tools run inside the published image with its filesystem read-only. A production release packages the browser code and game assets from that image. A verification run uses its game assets and builds the browser code, help pages and menus from the selected branch. The preparation job validates the shared web release once and writes all four desktop payload folders directly to a temporary output directory on the runner before uploading each archive.
 After the export, the runner builds the [AI Asset Editor](../petz/interface/asset-editor.md) into the Petz payload with [the desktop build script](../../tools/shared/build_desktop_editor.mjs). The game image and the Oddballz and Babyz payloads do not contain that bundle.
 Use the game's backup and restore controls to transfer saves from a browser.
 
 The Petz payload includes its runtime settings, native application resources and Adoption Center locally. Shared Rehome listings and transfers use the desktop loopback API when the player enables sharing. The packager embeds no placeholder listings and requires no connection to the sharing service. Oddballz and Babyz packages omit the Petz Rehome settings.
 The Babyz payload copies the verified stock house with its shared, vendor and desktop voice files and omits the desktop resources directory because Babyz keeps saves and photos in its WebView profile.
+The Image Maker payload ([image_maker_desktop_payload.py](../../tools/petz/image_maker_desktop_payload.py)) stages `/tools/image-maker/` alongside verified Petz, Oddballz and Babyz bundles and stores saved animation setups on disk under `resources/image-maker/Animations/`.
 Crash and bug reports go the same way: the payload's runtime settings name no report server, and the desktop application forwards a report window's request for the chosen server's settings, and its Send, to the server chosen in Online Options (`desktop/src/reports.rs`, the public site by default), in Petz and Oddballz. The Petz package jobs run the forwarder's Rust tests (`desktop_reports_`) beside Rehome's (`desktop_rehoming_`).
 
-To verify installer changes, run **Build: Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all nine installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Build: Game build and release** publishes scheduled and tagged releases, and **Manual: Publish** runs the same release pipeline on demand.
+To verify installer changes, run **Build: Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all twelve installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Build: Game build and release** publishes scheduled and tagged releases, and **Manual: Publish** runs the same release pipeline on demand.
 
 | Platform | Installer for each game |
 | --- | --- |
@@ -107,7 +108,7 @@ All three games use the [Intel macOS runner](https://docs.github.com/en/actions/
 because GitHub repeatedly cancelled jobs waiting for an Apple silicon runner. The build targets both architectures.
 The installer check verifies both slices with `lipo` and runs the packaged app on Intel.
 
-Each native runner opens the packaged application before publication. The release job waits for all nine installers
+Each native runner opens the packaged application before publication. The release job waits for all twelve installers
 and verifies their uploaded SHA-256 digests. A version-tag build uses the corresponding GitHub release. A main
 build uses `desktop-<commit SHA>`. The workflow uses the repository's Actions token. The packages have no Windows
 publisher signature or Apple Developer ID notarization. [Download desktop releases](https://github.com/PetzReframed/Reframed/releases)
@@ -160,7 +161,7 @@ if one appears. Players on an older build that offers **Open release** must inst
 Older Petz builds that require the former package filename also need one manual installation of the current release.
 The application's identifier and save origin stay the same after installation. Versions are compared as SemVer.
 A tagged 1.x installation, for example, waits for a newer release than 1.x when main is publishing 0.x builds.
-Desktop preparation validates the version before downloading game data and passes it to all nine packaging jobs.
+Desktop preparation validates the version before downloading game data and passes it to all twelve packaging jobs.
 Tag `v1.2.3-rc.1` produces package version `1.2.3-rc.1`. Branch builds derive their version from the Git commit count
 of `HEAD` starting at minor version `1` (`0.<1 + count // 65535>.<count % 65535>`), so scheduled and manual releases
 advance monotonically above earlier `0.0.x` run-numbered packages regardless of which workflow built them. Commit
@@ -183,7 +184,7 @@ embedded at build time. Keep using the same key for releases that must update th
 With both keys unset, the platform jobs generate temporary signing keys for the release, sign the Windows executable,
 macOS universal application archive and Debian package, and pass the corresponding public keys to the per-game feeds.
 The DMG remains available for first-time macOS installs.
-If only one key is configured, release preparation stops before building the nine installers.
+If only one key is configured, release preparation stops before building the twelve installers.
 [Tauri updater signing and bundles](https://v2.tauri.app/plugin/updater/)
 
 In each package job the installed application verifies the exact update payload against the package signing key

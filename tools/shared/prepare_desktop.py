@@ -16,6 +16,7 @@ from server.shared.changelog import WEB_ROOT, game_root, read_changelog
 from server.shared.runtime_config import load_runtime_config
 from tools.babyz.desktop_payload import write_babyz_payload
 from tools.oddballz.desktop_payload import write_oddballz_payload
+from tools.petz.image_maker_desktop_payload import write_image_maker_payload
 
 
 def write_json(path, value):
@@ -93,6 +94,11 @@ def write_game(root, releases, game, runtime, oddballz_bundle, babyz_house=None)
         bundle = runtime.babyz_bundle_root if runtime else None
         digest = write_babyz_payload(root, house, bundle=bundle)
         config['buildId'] = releases.current.identifier if releases is not None else digest
+    elif game == 'image-maker':
+        digest, cross_game = write_image_maker_payload(root, runtime)
+        config['buildId'] = releases.current.identifier if releases is not None else digest
+        if cross_game:
+            config['gameChooser'] = True
     else:
         build = write_release(root, releases, game)
         config['buildId'] = build
@@ -116,13 +122,13 @@ def write_game(root, releases, game, runtime, oddballz_bundle, babyz_house=None)
 
 def prepare_desktop(game, web_release, out, assets=None, oddballz_bundle=None, babyz_house=None):
     sources = sum(source is not None for source in (assets, oddballz_bundle, babyz_house))
-    if game not in ('petz', 'oddballz', 'babyz', 'both', 'all') or sources != 1:
+    if game not in ('petz', 'oddballz', 'babyz', 'image-maker', 'both', 'all') or sources != 1:
         raise ValueError('Invalid desktop game or runtime asset selection')
     if oddballz_bundle is not None and game != 'oddballz':
         raise ValueError('Standalone Oddballz bundle requires --game oddballz')
     if babyz_house is not None and game != 'babyz':
         raise ValueError('Standalone Babyz house requires --game babyz')
-    if game != 'babyz' and web_release is None:
+    if game not in ('babyz', 'image-maker') and web_release is None:
         raise ValueError('Petz and Oddballz require a compiled web release directory')
     out = Path(out).absolute()
     if out.is_symlink() or (out.exists() and (not out.is_dir() or any(out.iterdir()))):
@@ -134,7 +140,10 @@ def prepare_desktop(game, web_release, out, assets=None, oddballz_bundle=None, b
         root = Path(temp) / 'payload'
         root.mkdir()
         if game in ('both', 'all'):
-            names = ('petz', 'oddballz', 'babyz') if game == 'all' else ('petz', 'oddballz')
+            names = ('petz', 'oddballz', 'babyz', 'image-maker') if game == 'all' else ('petz', 'oddballz')
+            if game == 'all' and (runtime.oddballz_bundle_root is None or runtime.babyz_house_root is None):
+                missing = 'Oddballz bundle' if runtime.oddballz_bundle_root is None else 'Babyz house'
+                raise ValueError(f'Prepared runtime has no {missing}')
             for name in names:
                 (root / name).mkdir()
                 write_game(root / name, releases, name, runtime, None, None)
@@ -147,7 +156,7 @@ def prepare_desktop(game, web_release, out, assets=None, oddballz_bundle=None, b
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--game', choices=('petz', 'oddballz', 'babyz', 'both', 'all'), required=True)
+    parser.add_argument('--game', choices=('petz', 'oddballz', 'babyz', 'image-maker', 'both', 'all'), required=True)
     parser.add_argument('--web-release', type=Path)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--assets', type=Path, help='Validated production runtime assets directory')

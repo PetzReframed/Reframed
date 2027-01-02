@@ -88,6 +88,10 @@ class DesktopUpdates(unittest.TestCase):
         for target, suffix in [('windows-x86_64', 'windows-x64.exe'), ('linux-x86_64', 'linux-x64.deb'),
                                ('darwin-aarch64', 'macos-universal.app.tar.gz')]:
             self.assertTrue(babyz['platforms'][target]['url'].endswith('/Babyz-Reframed-' + suffix))
+        image_maker = json.loads((self.assets / 'image-maker-update.json').read_text())
+        for target, suffix in [('windows-x86_64', 'windows-x64.exe'), ('linux-x86_64', 'linux-x64.deb'),
+                               ('darwin-aarch64', 'macos-universal.app.tar.gz')]:
+            self.assertTrue(image_maker['platforms'][target]['url'].endswith('/Image-Maker-Reframed-' + suffix))
         for game in updates.LABELS:
             feed = json.loads((self.assets / f'{game}-update.json').read_text())
             self.assertEqual((feed['version'], feed['game'], feed['tag']), (self.version, game, 'v1.2.3'))
@@ -187,7 +191,7 @@ class DesktopUpdates(unittest.TestCase):
         package.write_bytes(b'deb')
         config = self.root / 'config.json'
         config.write_text(json.dumps({'bundle': {'createUpdaterArtifacts': True}, 'plugins': {'updater': {'pubkey': 'smoke public key'}}}))
-        for game, binary in (('petz', 'petz-reframed'), ('babyz', 'babyz-reframed')):
+        for game, binary in (('petz', 'petz-reframed'), ('babyz', 'babyz-reframed'), ('image-maker', 'image-maker-reframed')):
             with self.subTest(game=game), patch('tools.shared.check_desktop_installer.run') as run:
                 verify(game, 'linux-x64', self.target, self.assets, config)
                 self.assertEqual(run.call_args_list[-1].args, ('xvfb-run', '-a', Path('/usr/bin') / binary,

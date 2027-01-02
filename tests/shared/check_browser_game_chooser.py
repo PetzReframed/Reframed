@@ -202,6 +202,14 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert image_tool.is_visible() and image_tool.get_attribute('href') == '/tools/image-maker/'
         image_box = image_tool.bounding_box()
         assert image_box['height'] >= 44 and image_box['y'] >= box['y'] + box['height'], (box, image_box)
+        image_downloads = []
+        for platform, file in zip(('Windows', 'macOS', 'Linux'), ASSETS[9:12], strict=True):
+            link = tools.get_by_role('link', name=f'Download Image Maker {platform}', exact=True)
+            assert link.is_visible() and link.get_attribute('href') == release + file, file
+            dl_box = link.bounding_box()
+            assert dl_box and dl_box['y'] >= image_box['y'] + image_box['height'] - 1, (image_box, dl_box)
+            assert dl_box['height'] >= 44 and 0 <= dl_box['x'] and dl_box['x'] + dl_box['width'] <= width, dl_box
+            image_downloads.append(release + file)
         first, second, third = (*(t['card'] for t in look['tiles']), soon['card'])
         if touch:
             assert first[1] + first[3] < second[1] and second[1] + second[3] < third[1] and first[0] == second[0] == third[0] and first[2] == second[2] == third[2], (look, soon)
@@ -219,11 +227,14 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
                 assert focus == {'href': href, 'ring': 'solid 3px'}, focus
                 focused.append(focus)
             result['keyboard'] = focused
-            # Tab skips the greyed card and reaches each tool in order.
+            # Tab skips the greyed card and reaches each tool and Image Maker's desktop installers in order.
             page.keyboard.press('Tab')
             assert page.evaluate(FOCUS) == {'href': '/tools/petz-player/', 'ring': 'solid 3px'}
             page.keyboard.press('Tab')
             assert page.evaluate(FOCUS) == {'href': '/tools/image-maker/', 'ring': 'solid 3px'}
+            for dl_href in image_downloads:
+                page.keyboard.press('Tab')
+                assert page.evaluate(FOCUS) == {'href': dl_href, 'ring': 'solid 3px'}
             page.locator('#oddballz-linux').focus()
             # Return from the last installer to Oddballz and launch it with Enter.
             for _ in range(3):
@@ -236,7 +247,8 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         linked, more = watched(context); linked.goto(origin + '/games/?runtime=main&assets=all')
         linked.wait_for_function("()=>document.querySelector('a[data-game=petz5]').getAttribute('href')==='/petz/?runtime=main&assets=all'")
         assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/petz/?runtime=main&assets=all', '/oddballz/']
-        assert linked.locator('nav a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [release + file for file in ASSETS]
+        assert linked.locator('nav a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [release + file for file in ASSETS[:6]]
+        assert linked.locator('section.tools a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [release + file for file in ASSETS[9:12]]
         linked.close(); assert not more, more
         if chooser_only:
             page.go_back()

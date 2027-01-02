@@ -279,3 +279,118 @@ test('installed Babyz smoke rejects desktop resources flag, missing voice engine
   assert.match((await runBabyzStartup({voiceAvailable: false})).failure, /voice engine unavailable/);
   assert.match((await runBabyzStartup({gamesHidden: false})).failure, /Choose another game/);
 });
+
+async function runImageMakerStartup({
+  resourcesFlag = true,
+  imageMakerFlag = true,
+  gameChooser = true,
+  desktopMarker = true,
+  backHidden = true,
+} = {}) {
+  let start, failure, polls = 0, readyArmed = false;
+  const clicks = [];
+  const storedResources = new Map();
+  const window = {
+    isSecureContext: true,
+    __REFRAMED_DESKTOP__: true,
+    __REFRAMED_DESKTOP_RESOURCES__: resourcesFlag,
+    __REFRAMED_DESKTOP_IMAGE_MAKER__: imageMakerFlag,
+    alert() {},
+    confirm() { return true; },
+    addEventListener(_, callback) { start = callback; },
+  };
+  window.top = window;
+  const location = {
+    origin: 'http://127.0.0.1:47554',
+    pathname: '/tools/image-maker/',
+    replace(href) { failure = new URL(href, 'http://localhost').searchParams.get('error'); },
+  };
+  const button = name => ({
+    disabled: false,
+    getClientRects: () => [{}],
+    click() { clicks.push(name); },
+  });
+  const byId = {
+    'saved-setups': {},
+    'open-setups-manager': {},
+    'image-maker-desktop-online': button('Online'),
+    'image-maker-desktop-updates': button('Updates'),
+    'image-maker-desktop-exit': button('Exit'),
+  };
+  const document = {
+    documentElement: {dataset: desktopMarker ? {reframedDesktop: 'true'} : {}},
+    body: {dispatchEvent: () => false},
+    getElementById: id => byId[id] ?? null,
+    querySelectorAll(selector) {
+      if (selector === 'script[type="module"][src]') {
+        return [{src: 'http://127.0.0.1:47554/petz/image/app.js'}];
+      }
+      if (selector === 'main > header > a[href="/"], main > footer > a[href="/"]') {
+        return [{hidden: backHidden}, {hidden: backHidden}];
+      }
+      return [];
+    },
+  };
+  const fixtureI18n = {createBrowserI18n: () => ({t: key => key === 'localFiles.folder.setups' ? 'Animations' : ''})};
+  async function fetch(path, options) {
+    if (path === '/api/runtime-config') return {ok: true, json: async () => ({desktopStorage: true, ...(gameChooser ? {gameChooser: true} : {})})};
+    if (path === '/api/native-application/manifest.json') {
+      return {json: async () => ({bytes: {files: [{file: 'petz.bin', size: 32}]}})};
+    }
+    if (path === '/api/native-application/petz.bin') {
+      return {status: 206, arrayBuffer: async () => new ArrayBuffer(16)};
+    }
+    if (path === '/api/oddballz/bundle/manifest.json') {
+      return {json: async () => ({packets: {core: {file: 'odd.bin', size: 32}}})};
+    }
+    if (path === '/api/oddballz/bundle/odd.bin') {
+      return {status: 206, arrayBuffer: async () => new ArrayBuffer(16)};
+    }
+    if (path === '/api/babyz/bundle/manifest.json') {
+      return {json: async () => ({packets: {core: {file: 'babyz.bin', size: 32}}})};
+    }
+    if (path === '/api/babyz/bundle/babyz.bin') {
+      return {status: 206, arrayBuffer: async () => new ArrayBuffer(16)};
+    }
+    if (path === '/__desktop/resources') {
+      return {ok: true, json: async () => ({path: 'resources/image-maker', files: []})};
+    }
+    if (path.startsWith('/__desktop/resources/setups/')) {
+      if (options?.method === 'PUT') {
+        const bytes = new Uint8Array(options.body);
+        storedResources.set(path, bytes);
+        return {ok: true, status: 200, json: async () => ({file: {id: 'setup-digest'}})};
+      }
+      if (options?.method === 'DELETE') {
+        storedResources.delete(path);
+        return {ok: true, status: 204};
+      }
+      const bytes = storedResources.get(path);
+      return {ok: Boolean(bytes), status: bytes ? 200 : 404, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)};
+    }
+    if (path === '/__desktop_smoke/ready' && options?.method === 'POST') {
+      readyArmed = true;
+      return {ok: true, text: async () => ''};
+    }
+    throw Error('Unexpected fetch: ' + path);
+  }
+  runInNewContext(smoke.replaceAll("await import(location.origin + '/shared/browser-i18n.js')", 'fixtureI18n'), {
+    window, document, location, fixtureI18n, URL, fetch, crypto, TextEncoder, performance,
+    MouseEvent: class MouseEvent { constructor(type, init) { this.type = type; Object.assign(this, init); } },
+    setTimeout(resolve) { if (++polls > 6) throw Error('Unexpected wait'); resolve(); },
+  });
+  await start();
+  return {failure, clicks, readyArmed, remainingResources: storedResources.size};
+}
+
+test('installed Image Maker smoke checks cross-game bundles, shared i18n, desktop setups resource store and Exit', async () => {
+  const result = await runImageMakerStartup();
+  assert.deepEqual(result, {failure: undefined, clicks: ['Exit'], readyArmed: true, remainingResources: 0});
+});
+
+test('installed Image Maker smoke rejects missing flags, desktop marker or visible Back to Reframed links', async () => {
+  assert.match((await runImageMakerStartup({resourcesFlag: false})).failure, /Image Maker desktop flags/);
+  assert.match((await runImageMakerStartup({imageMakerFlag: false})).failure, /Image Maker desktop flags/);
+  assert.match((await runImageMakerStartup({desktopMarker: false})).failure, /Missing Image Maker desktop document marker/);
+  assert.match((await runImageMakerStartup({backHidden: false})).failure, /Back to Reframed/);
+});

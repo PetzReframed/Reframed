@@ -24,6 +24,7 @@ const games=[['petz5','/petz/','Petz Reframed','Petz-Reframed','/icons/icon-192.
  ['oddballz','/oddballz/','Oddballz Reframed','Oddballz-Reframed','/oddballz/icons/icon-192.png']];
 const babyzGame=['babyz','/babyz/','Babyz Reframed','Babyz-Reframed','/babyz/icons/icon-192.png'];
 const allGames=[...games,babyzGame];
+const imageMakerDesktop='Image-Maker-Reframed';
 // The greyed card: [id, name, icon].
 const soon=['babyz','Babyz Reframed','/babyz/icons/icon-192.png'];
 const downloadUrls=game=>platforms.map(([,file])=>releases+game+'-'+file);
@@ -54,6 +55,13 @@ test('each game has a playable tile and three static installer links',()=>{
   }
  }
  assert.equal(tags(html).filter(e=>['button','input','select','form','iframe'].includes(e.tag)).length,0);
+ const toolCard=html.split('<div class="tool-card">')[1]?.split('</section>')[0]??'';
+ const toolElements=tags(toolCard),toolAnchors=toolElements.filter(e=>e.tag==='a');
+ assert.deepEqual(toolAnchors.map(e=>e.attributes.href),['/tools/image-maker/',...downloadUrls(imageMakerDesktop)]);
+ for(const [j,a] of toolAnchors.slice(1).entries()){
+  const label=a.attributes['aria-labelledby'].split(/\s+/).map(id=>toolElements.find(e=>e.attributes.id===id)?.text.trim());
+  assert.equal(label.join(' '),'Download Image Maker '+platforms[j][0]);
+ }
  assert.match(html,/<header>Reframed<\/header>/);
  assert.match(html,/<h1 id="chooser-title" data-i18n="chooser.title">Choose a game<\/h1>/);
  assert.match(html,/<nav aria-labelledby="chooser-title">/);
@@ -93,13 +101,13 @@ test('when Babyz is enabled its card has a playable tile and three desktop insta
   }
  }
  const doc=page(active),before=doc.querySelectorAll('[data-i18n]').map(e=>[e.dataset.i18n,e.textContent]);
- assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(3).fill(['chooser.download','Download']));
+ assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(4).fill(['chooser.download','Download']));
  assert.deepEqual(before.filter(([key])=>key==='chooser.play'),Array(3).fill(['chooser.play','Play in browser']));
  assert.deepEqual(before.filter(([key])=>key==='chooser.soon'),[]);
  mountGameChooser(doc,{t:key=>key==='chooser.game.babyz'?'Babyz':english[key],search:'?runtime=main&assets=all'});
  assert.deepEqual(doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href),
   ['/petz/?runtime=main&assets=all',...downloadUrls(allGames[0][3]),'/oddballz/',...downloadUrls(allGames[1][3]),
-   '/babyz/',...downloadUrls(allGames[2][3]),'/tools/petz-player/','/tools/image-maker/']);
+   '/babyz/',...downloadUrls(allGames[2][3]),'/tools/petz-player/','/tools/image-maker/',...downloadUrls(imageMakerDesktop)]);
 });
 
 test('the chooser loads only local resources and has no inline scripts or styles',()=>{
@@ -156,7 +164,7 @@ test('every public game, tool and diagnostics page carries a 12-tag link preview
 test('the texts come from the catalogue, and the page already carries the same English',()=>{
  const doc=page(),before=doc.querySelectorAll('[data-i18n]').map(e=>[e.dataset.i18n,e.textContent]);
  assert.deepEqual(before.filter(([key])=>key==='chooser.title'),[['chooser.title','Choose a game']]);
- assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(2).fill(['chooser.download','Download']));
+ assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(3).fill(['chooser.download','Download']));
  assert.deepEqual(before.filter(([key])=>key==='chooser.soon'),[['chooser.soon','Coming soon']]);
  for(const [key,text] of before)assert.equal(english[key],text,key);
  mountGameChooser(doc,{t:key=>'<'+key+'>'});
@@ -183,7 +191,7 @@ test('a query given to the chooser goes on to Petz 5 and to nothing else',()=>{
  const hrefs=doc=>doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href);
  for(const search of [undefined,'','?runtime=main&assets=all']){
   const doc=page();mountGameChooser(doc,{t:key=>key,search});
-  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3]),'/tools/petz-player/','/tools/image-maker/']);
+  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3]),'/tools/petz-player/','/tools/image-maker/',...downloadUrls(imageMakerDesktop)]);
  }
 });
 

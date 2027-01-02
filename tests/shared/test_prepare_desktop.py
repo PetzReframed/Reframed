@@ -195,11 +195,25 @@ class PrepareDesktopTests(unittest.TestCase):
             validation.assert_called_once_with(root / 'web')
             petz = root / 'petz'
             oddballz = root / 'oddballz-only'
+            image_maker = root / 'image-maker-only'
             prepare_desktop('petz', root / 'web', petz, assets=root / 'assets')
             prepare_desktop('oddballz', root / 'web', oddballz, assets=root / 'assets')
+            prepare_desktop('image-maker', root / 'web', image_maker, assets=root / 'assets')
+            self.assertTrue((image_maker / 'tools/image-maker/index.html').is_file())
+            self.assertTrue((image_maker / 'api/native-application/sizes.json').is_file())
+            self.assertTrue((image_maker / 'api/oddballz/bundle/manifest.json').is_file())
+            self.assertTrue((image_maker / 'api/babyz/bundle/manifest.json').is_file())
+            self.assertTrue((image_maker / 'shared/browser-image-maker-desktop.js').is_file())
+            self.assertTrue((image_maker / 'shared/browser-i18n.js').read_text(encoding='utf-8').startswith('const english=JSON.parse('))
+            image_config = json.loads((image_maker / 'api/runtime-config').read_bytes())
+            self.assertEqual(image_config['buildId'], build)
+            self.assertTrue(image_config['desktopStorage'])
+            self.assertTrue(image_config['gameChooser'])
+            self.assertNotIn('rehoming', image_config)
             self.assertEqual(contents(combined / 'petz'), contents(petz))
             self.assertEqual(contents(combined / 'oddballz'), contents(oddballz))
             self.assertEqual(contents(combined / 'babyz'), contents(out))
+            self.assertEqual(contents(combined / 'image-maker'), contents(image_maker))
 
             with self.assertRaisesRegex(ValueError, 'Standalone Babyz house'):
                 prepare_desktop('petz', root / 'web', root / 'bad-source', babyz_house=house)

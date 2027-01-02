@@ -45,6 +45,7 @@ fn game_identity(identifier: &str) -> Option<(u16, &'static str, &'static str, &
         "org.reframed.petz" => Some((47551, "/petz/", "petz", "Petz-Reframed")),
         "org.reframed.oddballz" => Some((47552, "/oddballz/", "oddballz", "Oddballz-Reframed")),
         "org.reframed.babyz" => Some((47553, "/babyz/", "babyz", "Babyz-Reframed")),
+        "org.reframed.image-maker" => Some((47554, "/tools/image-maker/", "image-maker", "Image-Maker-Reframed")),
         _ => None,
     }
 }
@@ -59,6 +60,7 @@ fn game_identity_maps_each_desktop_bundle_to_its_origin_port_and_label() {
     assert_eq!(game_identity("org.reframed.petz"), Some((47551, "/petz/", "petz", "Petz-Reframed")));
     assert_eq!(game_identity("org.reframed.oddballz"), Some((47552, "/oddballz/", "oddballz", "Oddballz-Reframed")));
     assert_eq!(game_identity("org.reframed.babyz"), Some((47553, "/babyz/", "babyz", "Babyz-Reframed")));
+    assert_eq!(game_identity("org.reframed.image-maker"), Some((47554, "/tools/image-maker/", "image-maker", "Image-Maker-Reframed")));
     assert_eq!(game_identity("org.reframed.other"), None);
 }
 
@@ -239,7 +241,7 @@ fn main() {
         } else { routes };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
         // Send report goes to the server chosen in Online Options in Petz and Oddballz.
-        let routes = if !smoke && game != "babyz" { reports::serve(routes, &origin) } else { routes };
+        let routes = if !smoke && !matches!(game, "babyz" | "image-maker") { reports::serve(routes, &origin) } else { routes };
         let routes = if matches!(game, "petz" | "babyz") {
             let cache = probe_profile.clone().unwrap_or(app.path().app_cache_dir()?);
             voice::serve(routes, &root, cache.join("voice-packages"), &origin)?
@@ -465,6 +467,21 @@ fn main() {
                  else bindDesktop();\
                  }",
             );
+        } else if game == "image-maker" {
+            window = window.inner_size(1280.0, 840.0).initialization_script(
+                "window.__REFRAMED_DESKTOP_IMAGE_MAKER__ = true;\
+                 if (window === window.top && location.pathname.startsWith('/tools/image-maker/')) {\
+                 if (document.documentElement) document.documentElement.dataset.reframedDesktop = 'true';\
+                 const bindDesktop = () => {\
+                 document.documentElement.dataset.reframedDesktop = 'true';\
+                 void import(location.origin + '/shared/browser-image-maker-desktop.js')\
+                 .then(({bindImageMakerDesktop}) => bindImageMakerDesktop(document, {win: window}))\
+                 .catch(error => console.error('Image Maker desktop controls could not be bound:', error));\
+                 };\
+                 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', bindDesktop, {once: true});\
+                 else bindDesktop();\
+                 }",
+            );
         } else {
             window = window.inner_size(1280.0, 800.0);
         }
@@ -494,7 +511,7 @@ fn main() {
         }
         #[cfg(target_os = "macos")]
         if game == "petz" { desktop_fullscreen::watch_space_transition(&main_window, mac_overlay); }
-        if matches!(game, "oddballz" | "babyz") && !smoke {
+        if matches!(game, "oddballz" | "babyz" | "image-maker") && !smoke {
             let game_app = app.handle().clone();
             let close_request = format!("if (window.dispatchEvent(new Event('reframed-close-request', {{cancelable:true}}))) location.assign('{origin}/__desktop/close')");
             main_window.on_window_event(move |event| {

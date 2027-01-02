@@ -18,6 +18,7 @@ const PETZ:&[(&str,&str,&str)]=&[
  ("clothes","Clothes","clo"),("toyz","Toyz","toy")];
 const ODD:&[(&str,&str,&str)]=&[("songs","Songs","wav"),("profiles","Profiles","json|ini"),
  ("eggs","Eggz","egg|ini|json"),("colours","Palettes","bmp"),("shelf","Skinz","bmp"),("toys","Toyz","bmp"),("splash","Splash","bmp")];
+const IMAGE_MAKER:&[(&str,&str,&str)]=&[("setups","Animations","json"),("palettes","Palettes","bmp|json|act"),("textures","Textures","bmp")];
 const MAX_FILE:u64=64*1024*1024;
 const TIMES:&str=".reframed-times.json";
 const JOURNAL:&str=".reframed-restore.json";
@@ -372,6 +373,7 @@ fn game_folders(game:&str)->io::Result<&'static [(&'static str,&'static str,&'st
  match game{
   "petz"=>Ok(PETZ),
   "oddballz"=>Ok(ODD),
+  "image-maker"=>Ok(IMAGE_MAKER),
   other=>Err(io::Error::new(io::ErrorKind::InvalidInput,format!("Desktop resources are not configured for {other}"))),
  }
 }

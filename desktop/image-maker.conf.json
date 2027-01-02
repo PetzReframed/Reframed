@@ -1,0 +1,15 @@
+{
+  "identifier": "org.reframed.image-maker",
+  "productName": "Image Maker Reframed",
+  "mainBinaryName": "image-maker-reframed",
+  "build": {
+    "frontendDist": "http://127.0.0.1:47554"
+  },
+  "bundle": {
+    "icon": [
+      "icons/image-maker.png",
+      "icons/image-maker.ico",
+      "icons/image-maker.icns"
+    ]
+  }
+}

@@ -571,13 +571,6 @@
             <label id="blink-row"><input type="checkbox" id="blink" checked> Blink</label>
             <button type="button" id="apply-camera-all-steps" class="link-button" hidden>Apply camera &amp; eyes to all steps</button>
           </div>
-          <div id="pose-preset-bar" class="pose-preset-bar">
-            <div class="pose-json-actions">
-              <button type="button" id="export-pose-json">Export pose JSON</button>
-              <label class="button">Import pose JSON…<input id="import-pose-json" type="file" accept=".json,application/json"></label>
-            </div>
-            <p id="pose-json-status" role="status" hidden></p>
-          </div>
           <div id="placement" class="placement" hidden>
             <p id="placement-hint" class="placement-hint">Drag handles on the preview to resize, stretch or rotate.</p>
             <div id="step-placement-controls" class="step-placement-controls" hidden>
@@ -611,6 +604,36 @@
               <button type="button" id="center-pet">Center pet</button>
               <button type="button" id="reset-box">Reset size &amp; angle</button>
             </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="saved-setups">
+          <legend>Saved animations <span id="saved-setups-count">0 saved</span></legend>
+          <div id="pose-preset-bar" class="pose-preset-bar">
+            <div class="saved-setups-toolbar">
+              <div class="field-row setup-format-row">
+                <label for="setup-archive-format">Export / import</label>
+                <select id="setup-archive-format">
+                  <option value="zip" selected>ZIP backup (.zip)</option>
+                  <option value="json">Pose JSON (.json)</option>
+                </select>
+              </div>
+              <button type="button" id="open-setups-manager">File Manager…</button>
+            </div>
+            <div class="save-setup-row">
+              <input id="save-setup-name" type="text" maxlength="95" autocomplete="off" spellcheck="false" placeholder="Animation setup name…" aria-label="Animation setup name">
+              <button type="button" id="save-setup-btn" disabled>Save setup</button>
+            </div>
+            <div id="saved-setups-list" class="saved-setups-list" role="listbox" aria-label="Saved animation setups"></div>
+            <div id="saved-setup-actions" class="saved-setup-actions" hidden>
+              <button type="button" id="apply-saved-setup" disabled>Apply setup</button>
+              <button type="button" id="delete-saved-setup">Delete</button>
+            </div>
+            <div class="pose-json-actions">
+              <button type="button" id="export-pose-json" disabled>Backup setups ZIP</button>
+              <label class="button"><span id="import-pose-label">Import setups ZIP…</span><input id="import-pose-json" type="file" accept=".zip,.json,application/zip,application/json" multiple></label>
+            </div>
+            <p id="pose-json-status" role="status" hidden></p>
           </div>
         </fieldset>
 

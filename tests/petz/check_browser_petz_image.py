@@ -550,7 +550,55 @@ def run_check(out_dir: Path | None = None) -> None:
                     _, _, encoded_chain_frames = count_gif_frames(chain_gif_path.read_bytes())
                     assert encoded_chain_frames == chained_frames, (encoded_chain_frames, chained_frames)
 
-                    # Verify Export pose JSON downloads a full multi-step chain preset and Import pose JSON restores all steps.
+                    # Verify saving an animation setup to the Saved animations list, default ZIP backup/import,
+                    # opening the File Manager modal, and switching the Export / import setting to Pose JSON (.json).
+                    assert page.locator('#setup-archive-format').input_value() == 'zip'
+                    page.locator('#save-setup-name').fill('Two Step Chain')
+                    page.locator('#save-setup-btn').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('saved-setups-count').textContent === '1 saved' && document.querySelectorAll('#saved-setups-list .saved-setup-item').length === 1",
+                        timeout=20000,
+                    )
+                    with page.expect_download(timeout=20000) as dl_zip_backup:
+                        page.locator('#export-pose-json').click()
+                    zip_dl = dl_zip_backup.value
+                    assert zip_dl.suggested_filename.endswith('.zip'), zip_dl.suggested_filename
+                    zip_backup_path = root / zip_dl.suggested_filename
+                    zip_dl.save_as(str(zip_backup_path))
+
+                    page.locator('#open-setups-manager').click()
+                    page.wait_for_function(
+                        "() => Boolean(document.querySelector('[data-browser-options=\"local-files\"] [data-local-files-row=\"Two Step Chain.json\"]'))",
+                        timeout=20000,
+                    )
+                    page.keyboard.press('Escape')
+                    page.wait_for_function(
+                        "() => !document.querySelector('[data-browser-options=\"local-files\"]')",
+                        timeout=10000,
+                    )
+
+                    page.locator('#delete-saved-setup').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('saved-setups-count').textContent === '0 saved'",
+                        timeout=15000,
+                    )
+                    page.locator('input[name="engineSpeed"][value="5"]').check()
+                    assert page.locator('#delay-value').inner_text() == '20 fps (50 ms)'
+                    page.locator('#chain-clear').click()
+                    page.wait_for_function("() => document.getElementById('chain-step-list').hidden && !document.getElementById('download').disabled", timeout=20000)
+                    page.locator('#view').select_option('back')
+                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=20000)
+
+                    page.locator('#import-pose-json').set_input_files(str(zip_backup_path))
+                    page.wait_for_function(
+                        "() => document.getElementById('saved-setups-count').textContent === '1 saved' && document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    assert page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
+
+                    # Switch Export / import setting to individual Pose JSON (.json) and verify round-trip.
+                    page.locator('#setup-archive-format').select_option('json')
                     with page.expect_download(timeout=20000) as dl_pose:
                         page.locator('#export-pose-json').click()
                     pose_dl = dl_pose.value
@@ -563,11 +611,9 @@ def run_check(out_dir: Path | None = None) -> None:
                     assert page.locator('#delay-value').inner_text() == '20 fps (50 ms)'
                     page.locator('#chain-clear').click()
                     page.wait_for_function("() => document.getElementById('chain-step-list').hidden && !document.getElementById('download').disabled", timeout=20000)
-                    page.locator('#view').select_option('back')
-                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=20000)
                     page.locator('#import-pose-json').set_input_files(str(pose_path))
                     page.wait_for_function(
-                        "() => document.getElementById('pose-json-status').textContent.includes('Loaded ') && document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        "() => document.getElementById('pose-json-status').textContent.includes('Applied ') && document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
                         timeout=30000,
                     )
                     assert page.locator('input[name="engineSpeed"][value="4"]').is_checked()

@@ -19,6 +19,7 @@ GAMES = {
     'petz': 'petz-reframed',
     'oddballz': 'oddballz-reframed',
     'babyz': 'babyz-reframed',
+    'image-maker': 'image-maker-reframed',
 }
 
 
@@ -126,6 +127,7 @@ def verify_windows_uninstall(game, exe, directory, release):
     resource_folder = {
         'petz': Path('Adopted Petz/retention.pet'),
         'oddballz': Path('Eggz/retention.egg'),
+        'image-maker': Path('Animations/retention.json'),
     }.get(game)
     if resource_folder is not None:
         resource = Path('resources') / game / resource_folder
