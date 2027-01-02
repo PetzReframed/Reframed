@@ -15,6 +15,10 @@
     {
       "type": "fix",
       "message": "Restored the always-visible hand mouse cursor across Babyz Reframed rooms (including Petz scruff-pickup grip animations when lifting the rabbit, plus toy grip and petting hand animations on hosted pages) and fixed Oddballz Reframed's hardware hand cursor so it renders reliably across browsers and recovers after releasing outside the playpen."
+    },
+    {
+      "type": "add",
+      "message": "Added Disable Refrigerator Hum to Petz Reframed's Scene menu in the Kitchen for both the Petz 4 and Petz 5 room sets, and added per-room Disable Outdoor Noises across outdoor scenes, rooms whose openable windows play outdoor sounds, and custom playscenes with ambient background audio."
     }
   ]
 }

@@ -117,7 +117,7 @@ export function createNativeSnowSceneLifecycle(world){
   const smoke=area.fieldce0;if(!world.restoredRoomSet?.['Snow Scene']&&!nil(smoke))smoke.execution.flag3c60=area.field690.flag14;
   const lights=area.fieldce4,random=world.nextRandom;if(typeof random!=='function')throw Error('Native Snow Scene requires nextRandom.');const draw=()=>random.call(world)>>2;
   if(!nil(lights)){if(area.field690.flag14){if(draw()%100<2){const current=area.fieldce4;current.execution.flag3c60=Number(!current.execution.flag3c60);}}else lights.execution.flag3c60=0;}
-  if((getShell.call(world).field368|0)%20===0){let range=world.rand2??rand2;const out=v.record(4,20),sound=(table,id,pan)=>invoke(area,table,0x130,out,id,0,100,pan,0);
+  if((getShell.call(world).field368|0)%20===0){const quiet=world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)===true;let range=world.rand2??rand2;const out=v.record(4,20),sound=(table,id,pan,slot=0x130)=>{if(quiet)return out;const res=invoke(area,table,slot,out,id,0,100,pan,0);world.nativeSceneOptions?.noteOutdoorSound?.(area,out);return res;};
    if(area.flagc90){if(draw()%100<30){const value=draw(),table=area.field0,pan=range.call(world,-100,100);sound(table,0xf2+value%6,pan);getShell=world.getShlGlobals;}
     else if(draw()%100<30){const value=draw(),table=area.field0,pan=range.call(world,-100,100);sound(table,0xf8+value%3,pan);range=world.rand2??rand2;getShell=world.getShlGlobals;}area.flagc90=Number(draw()%100<50);
    }else area.flagc90=Number(draw()%100<2);
@@ -129,7 +129,7 @@ export function createNativeSnowSceneLifecycle(world){
    else area.flagc9c=Number(draw()%100<1&&draw()%100<10);
    if(draw()%100<20){if(draw()%100<6){const table=area.field0,value=draw();sound(table,0xfd+value%4,0);if(draw()%100<20)event(area,'fieldcb4');}
     else if(draw()%100<1&&draw()%100<7){const value=draw(),table=area.field0,pan=range.call(world,-100,100);if(!world.restoredRoomSet?.['Snow Scene'])sound(table,0xf0+value%2,pan);
-     else if(area.restoredSnowActors&&!area.restoredSnowActors.slice(4).some(a=>a.execution.flag3c60)&&area.restoredGooseTick==null){invoke(area,table,0x12c,out,0xf0+value%2,0,100,pan,0);area.restoredGooseTick=(getShell.call(world).field368+40)|0;}}
+     else if(area.restoredSnowActors&&!area.restoredSnowActors.slice(4).some(a=>a.execution.flag3c60)&&area.restoredGooseTick==null){sound(table,0xf0+value%2,pan,0x12c);area.restoredGooseTick=(getShell.call(world).field368+40)|0;}}
     else if(draw()%100<1&&draw()%100<7){const table=area.field0,pan=range.call(world,-100,100);sound(table,0xfc,pan);}}
   }h.releaseStackStorage(raw);
  }catch(e){if(Number.isInteger(e?.nativeCode))h.releaseStackStorage(raw);throw e;}}

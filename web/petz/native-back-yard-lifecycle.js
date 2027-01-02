@@ -68,7 +68,8 @@ export function createNativeBackYardLifecycle(world){
   const place=name=>{const height=(bottom-top)|0,x=rand(),width=(right-left)|0,y=rand();if(height===0||width===0)throw Error('Native Back Yard integer divide by zero.');const out=v.record(8,8);out.field4=((y%height)+top)|0;out.field0=((x%width)+left)|0;world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring(name),0,out):call('initializeNativeHostToy',area,cstring(name),0,out);};
   if((Number(explicit)&255)===0)place('Watering Can');
   if(mode===1||mode===2)place('Stick');});}
- const sound=(area,out,id,loop,pan)=>createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,loop,100,pan,0);
+ const quiet=area=>world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)===true;
+ const sound=(area,out,id,loop,pan)=>{if(quiet(area))return out;const res=createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,loop,100,pan,0);world.nativeSceneOptions?.noteOutdoorSound?.(area,out);return res;};
  // A looping-style group (10001c26..10001e1f): while on, every timer expiry draws 90% to stay on
  // and plays its sound; while off, two 2% draws turn it on.
  function timed(area,out,flag,timer,period,id,pan){if(area[flag]&255){if(area[timer]<shell().field368){area[timer]=(shell().field368+period)|0;const on=rand()%100<90;area[flag]=Number(on);sound(area,out,id,0,area[pan]);}}
@@ -82,7 +83,7 @@ export function createNativeBackYardLifecycle(world){
   timed(area,out,'flagc7d','fieldc80',0xa0,0x10d,'fieldc84');
   if(area.flagca0&255){if(rand()%100<20){area.flagca0=Number(rand()%100<95);const x=rand();sound(area,out,0x10e+x%3,0,-90);}}else area.flagca0=Number(rand()%100<2&&rand()%100<2);
   if(area.flagca1&255){if(rand()%100<20){area.flagca1=Number(rand()%100<95);const x=rand();sound(area,out,0x102+x%6,0,area.fieldca4);
-    if(rand()%100<50){const empty='global66acf8'in world?world.global66acf8:call('getNativeNullSprite');createNativeAlpoDestruction(world).notify(13,area.fieldcb0,empty,0);}}} //PushEventToAllPetz 4cefd0
+    if(rand()%100<50&&!quiet(area)){const empty='global66acf8'in world?world.global66acf8:call('getNativeNullSprite');createNativeAlpoDestruction(world).notify(13,area.fieldcb0,empty,0);}}} //PushEventToAllPetz 4cefd0
   else area.flagca1=Number(rand()%100<2&&rand()%100<2);
   if(rand()%100<25){
    if(rand()%100<1){const x=rand();sound(area,out,0x10b+odd(x),0,0);for(const o of[0xc70,0xc74,0xc78])(world.restoredRoomSet?.['Back Yard']?props.start:props.playGroup)(area['field'+o.toString(16)],4+rand()%3);}

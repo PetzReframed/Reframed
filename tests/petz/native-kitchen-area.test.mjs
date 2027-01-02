@@ -7,6 +7,7 @@ import {isNativeSceneAreaTable,nativeSceneOfAreaTable,isNativeSceneDownloadTable
 import {createNativeSceneAreaVirtuals,nativeSceneAreaOverrides}from'../../web/petz/native-scene-area-virtuals.js';
 import {isNativeDownloadAreaDownloadTable,isNativeDownloadAreaBannerTable}from'../../web/petz/native-download-area-construction.js';
 import {runNativeSynchronousTask}from'../../web/petz/native-runtime-continuation.js';
+import {nativeSoundCacheStorage}from'../../web/petz/native-sound-cache-storage.js';
 // Kitchen.env Area_Kitchen: constructor 10002310, GetSprite 10003260,
 // RealInitArea 10002660, SetAdjRegion 10002d20, RealFillOnce 10002b00, RunUpdate 10002490.
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeKitchenInitializationStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),getNativeKitchenLifecycleStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},module={container:'Area/Kitchen.env',sha256:NATIVE_KITCHEN_MODULE_SHA256};return{heap,world,module,construct:raw=>createNativeKitchenConstruction(world).construct(raw,module),api:createNativeKitchenInitialization(world),life:createNativeKitchenLifecycle(world)};}
@@ -41,3 +42,50 @@ test('Kitchen refrigerator hum starts only on every twentieth tick, with its ori
   tick(60);assert.equal(area.flagc94,1,'draws below 95 keep the hum on');assert.equal(area.fieldc98,90);
   roll=4*99;tick(100);assert.equal(area.flagc94,1,'not before c9c+200');
   tick(240);assert.equal(area.flagc94,0,'a draw of 99 after c9c+200 stops the hum');});
+for(const restored of [false,true]){
+ const edition=restored?'restored':'stock';
+ test(`${edition} Kitchen Disable Refrigerator Hum stops an active hum immediately and resumes when unchecked`,()=>{
+  const f=fixture();if(restored)f.world.restoredRoomSet={Kitchen:{}};
+  const area=f.construct(f.world.allocateNativePetConstruction(0xcc0)),shell=f.heap.registerStaticStorage(new Uint8Array(0x400));
+  const view=new DataView(shell.buffer,shell.byteOffset,0x400);shell[0x3ed]=1;
+  const sounds=[],stopped=[];let bufferStatus=0;
+  const mixer={field0:{}},buffer={field0:{}};
+  const cacheRaw=f.heap.registerStaticStorage(new Uint8Array(80*0x15c));
+  f.heap.bytes(cacheRaw,8,8).set(new TextEncoder().encode('hum.wav\0'));
+  const field65b4c0=Array.from({length:80},(_,i)=>f.heap.bytes(cacheRaw,i*0x15c+8+0x120,4));
+  const mixerGlobals={field662070:{},field65b390:1,field65b4c0};
+  const [slot]=nativeSoundCacheStorage(mixerGlobals).slots;
+  slot.field120=buffer;slot.field124=100;slot.field128=-40;slot.field12c=0;slot.field134=0;slot.field14c=0;slot.flag150=1;
+  slot.handle[0]=0;slot.handle[1]=7;slot.handle[2]=1;slot.handle[3]=0;slot.handle[4]=99;
+  area.fieldae8.field28=mixer;
+  Object.assign(f.world,{
+   getShlGlobals:()=>Object.assign(shell,{get field368(){return view.getInt32(0x368,true);}}),
+   nextRandom:()=>0,
+   runNativeKitchenBaseAreaUpdateTask:()=>undefined,
+   getNativeDownloadAreaSoundStackBytes:n=>new Uint8Array(n),
+   playNativeDownloadAreaSound48c040:(_actor,out,id,fx)=>{
+    sounds.push([id,fx.flagc]);
+    out[0]=0;out[1]=7;out[2]=fx.flagc?1:0;out[3]=0;out[4]=99;
+   },
+   getNativeSoundMixerGlobals:()=>mixerGlobals,
+   enterCriticalSection(){},
+   leaveCriticalSection(){},
+   invokeNativeSoundBuffer:(_buf,_t,method)=>{if(method===0x48)return bufferStatus;if(method===0x34)stopped.push(method);return 0;},
+   nativeGameplay:{disableRefrigeratorHum:false},
+  });
+  area.fieldc6c={execution:{field353c:0}};area.fieldc9c=-9000;
+  const life=createNativeKitchenLifecycle(f.world),tick=n=>{view.setInt32(0x368,n,true);runNativeSynchronousTask(life.runUpdateTask(area,()=>{}));};
+  tick(40);assert.deepEqual(sounds,[[0xf0,0]]);assert.equal(area.flagc94,1);
+  tick(100);assert.deepEqual(sounds,[[0xf0,0],[0xf1,1]]);assert.equal(area.flagca8,1);
+  // Toggling Disable Refrigerator Hum stops the looping hum on the next tick without waiting for a 20-tick boundary or playing 0xf2.
+  f.world.nativeGameplay.disableRefrigeratorHum=true;
+  tick(101);
+  assert.equal(area.flagc94,0);assert.equal(area.fieldc98,-1);assert.equal(area.flagca8,0);
+  assert.deepEqual(stopped,[0x34]);
+  assert.deepEqual(sounds,[[0xf0,0],[0xf1,1]]);
+  tick(4000);assert.deepEqual(sounds,[[0xf0,0],[0xf1,1]],'no new hum starts while disabled');
+  f.world.nativeGameplay.disableRefrigeratorHum=false;
+  tick(4020);assert.deepEqual(sounds,[[0xf0,0],[0xf1,1],[0xf0,0]],'hum cycle resumes when re-enabled');
+  assert.equal(area.flagc94,1);
+ });
+}

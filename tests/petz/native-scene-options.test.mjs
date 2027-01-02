@@ -10,6 +10,16 @@ import {nativeBackYardTables,NATIVE_BACK_YARD_MODULE_SHA256} from '../../web/pet
 import {nativeKitchenTables,NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
 import {nativeSalonTables,NATIVE_SALON_MODULE_SHA256} from '../../web/petz/native-salon-construction.js';
 import {nativeSouthSeasTables,NATIVE_SOUTH_SEAS_MODULE_SHA256} from '../../web/petz/native-south-seas-construction.js';
+import {nativeBeachTables,NATIVE_BEACH_MODULE_SHA256} from '../../web/petz/native-beach-construction.js';
+import {nativeArabiaTables,NATIVE_ARABIA_MODULE_SHA256} from '../../web/petz/native-arabia-construction.js';
+import {nativeAsianTempleTables,NATIVE_ASIAN_TEMPLE_MODULE_SHA256} from '../../web/petz/native-asian-temple-construction.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
+import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../../web/petz/native-wild-west-area-construction.js';
+import {nativeSnowSceneTables,NATIVE_SNOW_SCENE_MODULE_SHA256} from '../../web/petz/native-snow-scene-construction.js';
+import {nativeFantasyCastleTables,NATIVE_FANTASY_CASTLE_MODULE_SHA256} from '../../web/petz/native-fantasy-castle-construction.js';
+import {nativeHauntedMansionTables,NATIVE_HAUNTED_MANSION_MODULE_SHA256} from '../../web/petz/native-haunted-mansion-construction.js';
+import {nativeNurseryTables,NATIVE_NURSERY_MODULE_SHA256} from '../../web/petz/native-nursery-construction.js';
+import {nativeAdoptionAreaTables} from '../../web/petz/native-download-area-construction.js';
 import {nativeEditorAreaTables} from '../../web/petz/native-editor-area-construction.js';
 import {createNativeBackyardAnts} from '../../web/petz/native-backyard-ants.js';
 import {createBrowserGameplaySettings,browserGameplayWorldFlags} from '../../web/petz/browser-general-options-extension.js';
@@ -25,6 +35,16 @@ const TABLES={
  kitchen:root(nativeKitchenTables,'Area/Kitchen.env',NATIVE_KITCHEN_MODULE_SHA256),
  salon:root(nativeSalonTables,'Area/Salon.env',NATIVE_SALON_MODULE_SHA256),
  southSeas:root(nativeSouthSeasTables,'Area/South Seas.env',NATIVE_SOUTH_SEAS_MODULE_SHA256),
+ beach:root(nativeBeachTables,'Area/Beach.env',NATIVE_BEACH_MODULE_SHA256),
+ arabia:root(nativeArabiaTables,'Area/Arabia.env',NATIVE_ARABIA_MODULE_SHA256),
+ asianTemple:root(nativeAsianTempleTables,'Area/AsianTemple.env',NATIVE_ASIAN_TEMPLE_MODULE_SHA256),
+ circus:root(nativeCircusAreaTables,'Area/Circus.env',NATIVE_CIRCUS_MODULE_SHA256),
+ wildWest:root(nativeWildWestAreaTables,'Area/Wild West.env',NATIVE_WILD_WEST_MODULE_SHA256),
+ snowScene:root(nativeSnowSceneTables,'Area/Snow Scene.env',NATIVE_SNOW_SCENE_MODULE_SHA256),
+ fantasyCastle:root(nativeFantasyCastleTables,'Area/Fantasy Castle.env',NATIVE_FANTASY_CASTLE_MODULE_SHA256),
+ hauntedMansion:root(nativeHauntedMansionTables,'Area/Haunted Mansion.env',NATIVE_HAUNTED_MANSION_MODULE_SHA256),
+ nursery:root(nativeNurseryTables,'Area/Nursery.env',NATIVE_NURSERY_MODULE_SHA256),
+ adoptionCenter:root(nativeAdoptionAreaTables,'Area/Adoption Center.env','45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'),
  editor:root(nativeEditorAreaTables,'Area/Editor.env','7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'),
 };
 // species: Shell +278 (0 cats only, 1 dogs only, 2 both). live: the game runs (Shell +2c), so an option is stored.
@@ -99,7 +119,7 @@ test('every playable room offers mice and cockroaches with original defaults',()
  }
  assert.deepEqual(f.kinds(f.area(NATIVE_AREA_TABLES.root)),[]);
  assert.deepEqual(f.kinds(f.area({})),[]);
- assert.deepEqual(BROWSER_SCENE_ROWS.map(r=>r.kind),['mouse-holes','ants','cockroaches','leaking-faucet','mosquito','ship','waves','weather','lighting','room-items']);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(r=>r.kind),['mouse-holes','ants','cockroaches','leaking-faucet','refrigerator-hum','mosquito','ship','waves','outdoor-noises','weather','lighting','room-items']);
 });
 
 test('Room Items is available in a room even without weather or lighting controls',()=>{
@@ -140,7 +160,9 @@ test('opening a formerly empty room requests native entrances and closing it doe
 });
 
 test('dog-only mode retains the native mouse restriction',()=>{
- const f=fixture({species:1});assert.deepEqual(f.kinds(f.area('familyRoom')),['cockroaches']);
+ const f=fixture({species:1});
+ assert.deepEqual(f.kinds(f.area('familyRoom')),['cockroaches','outdoor-noises']);
+ assert.deepEqual(f.kinds(f.area('salon')),['cockroaches']);
 });
 
 test('waves are independently saved and other scene switches retain their polarity',()=>{
@@ -175,4 +197,92 @@ test('separate custom scenes keep separate choices',()=>{
  f.options.refresh(first);f.options.rows()[0].toggle();
  f.options.refresh(second);assert.equal(f.options.rows()[0].checked,true);
  f.options.refresh(first);assert.equal(f.options.rows()[0].checked,false);
+});
+
+test('Disable Refrigerator Hum is offered in both Kitchen room sets and Disable Outdoor Noises only in rooms with outdoor sounds',()=>{
+ const saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},f=fixture({storage});
+ const kitchen=f.area('kitchen');
+ f.options.refresh(kitchen);
+ assert.ok(f.options.rows().some(r=>r.kind==='refrigerator-hum'));
+ assert.ok(!f.options.rows().some(r=>r.kind==='outdoor-noises'),'classic Kitchen windows have no outdoor ambience');
+ f.options.rows().find(r=>r.kind==='refrigerator-hum').toggle();
+ assert.equal(f.gameplay.disableRefrigeratorHum.enabled,true);
+ f.world.restoredRoomSet={Kitchen:{}};
+ f.options.refresh(kitchen);
+ assert.ok(f.options.rows().some(r=>r.kind==='refrigerator-hum'));
+ assert.ok(f.options.rows().some(r=>r.kind==='outdoor-noises'),'restored Kitchen windows play outdoor ambience');
+ for(const room of ['adoptionCenter','familyRoom','nursery','backYard','beach','southSeas','arabia','asianTemple','circus','wildWest','snowScene']){
+  assert.ok(f.kinds(f.area(room)).includes('outdoor-noises'),room);
+  assert.ok(!f.kinds(f.area(room)).includes('refrigerator-hum'),room);
+ }
+ for(const room of ['playpen','salon','fantasyCastle','hauntedMansion']){
+  assert.ok(!f.kinds(f.area(room)).includes('outdoor-noises'),room);
+  assert.ok(!f.kinds(f.area(room)).includes('refrigerator-hum'),room);
+ }
+ const silentCustom=f.area('editor'),ambientCustom=f.area('editor');
+ f.heap.bytes(silentCustom,0x32a,256).set(new TextEncoder().encode('Quiet Room'));
+ f.heap.bytes(ambientCustom,0x32a,256).set(new TextEncoder().encode('Garden Scene'));
+ const ambientBytes=f.heap.bytes(ambientCustom);
+ new DataView(ambientBytes.buffer,ambientBytes.byteOffset,ambientBytes.byteLength).setInt32(0xd48,2,true);
+ assert.ok(!f.kinds(silentCustom).includes('outdoor-noises'));
+ assert.ok(f.kinds(ambientCustom).includes('outdoor-noises'));
+ // Toggling Disable Outdoor Noises saves per room and immediately stops active tracked outdoor sounds for that room.
+ const stopped=[];
+ f.world.stopNativeOutdoorSound=(actor,handle)=>stopped.push([actor,handle.field0,handle.flag8]);
+ const yard=f.area('backYard'),beach=f.area('beach'),soundActor=f.world.allocateNativePetConstruction(0x40);
+ const handle=f.world.allocateNativePetConstruction(20),handleBytes=f.heap.bytes(handle,0,20),view=new DataView(handleBytes.buffer,handleBytes.byteOffset,20);
+ view.setInt32(0,7,true);handleBytes[8]=1;
+ f.options.noteOutdoorSound(yard,handle,soundActor);
+ f.options.refresh(yard);
+ assert.equal(f.options.outdoorNoisesDisabled(yard),false);
+ f.options.rows().find(r=>r.kind==='outdoor-noises').toggle();
+ assert.equal(f.options.outdoorNoisesDisabled(yard),true);
+ assert.equal(f.options.outdoorNoisesDisabled(beach),false);
+ assert.deepEqual(stopped,[[soundActor,7,1]]);
+ const reloaded=fixture({storage});
+ assert.equal(reloaded.options.outdoorNoisesDisabled(reloaded.area('backYard')),true);
+ assert.equal(reloaded.options.outdoorNoisesDisabled(reloaded.area('beach')),false);
+});
+
+test('Disable Outdoor Noises silences outdoor ambience while keeping visual props and random draws intact',async()=>{
+ const {createNativeBackYardConstruction}=await import('../../web/petz/native-back-yard-construction.js');
+ const {createNativeBackYardProps}=await import('../../web/petz/native-back-yard-props.js');
+ const {createNativeBackYardLifecycle}=await import('../../web/petz/native-back-yard-lifecycle.js');
+ function runYard(disabled){
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),sounds=[],blinds=[];
+  let draws=0;
+  const seq=[0,80,16,400,400,400,400,400,400,400,400,0,0,8,0,0,20,20,20,20,0];
+  const shell=heap.registerStaticStorage(new Uint8Array(0x400));shell[0x3ed]=1;shell.field368=100;
+  const world={...heap.hostServices,
+   restoredRoomSet:{'Back Yard':{}},
+   getNativeAreaConstructionScratch:()=>new Uint8Array(52),
+   getScriptCallbackGlobals:()=>({field4fc:3}),
+   getShlGlobals:()=>shell,
+   nextRandom:()=>seq[(draws++)%seq.length],
+   getNativeBackYardLifecycleStackBytes:(_a,n)=>new Uint8Array(n),
+   getNativeBackYardPropsStackBytes:(_a,n)=>new Uint8Array(n),
+   getNativeDownloadAreaSoundStackBytes:n=>new Uint8Array(n),
+   playNativeDownloadAreaSound48c040:(_actor,out,id)=>{out[0]=10+sounds.length;out[2]=1;sounds.push(id);},
+   getAlpoInitializationRegistry:()=>({count:0,actors:[]}),
+   global66a85c:heap.hostServices.allocateNativePetConstruction(4),
+   global66a860:0,
+   global66acf8:{},
+   nativeSceneOptions:{outdoorNoisesDisabled:()=>disabled},
+  };
+  const module={container:'Area/Back Yard.env',sha256:NATIVE_BACK_YARD_MODULE_SHA256};
+  const area=createNativeBackYardConstruction(world).construct(world.allocateNativePetConstruction(0xd00),module);
+  const props=createNativeBackYardProps(world);
+  for(const key of ['fieldc6c','fieldc70','fieldc74','fieldc78'])area[key]=props.constructProp(world.allocateNativePetConstruction(0x3cb4),module);
+  area.flagc7c=1;area.flagca1=1;area.fieldca8=500;
+  world.invokeNativeBackYardPropVirtual=(_a,_t,slot)=>{if(slot===0x2dc)blinds.push(slot);};
+  world.global66a810={field4:{fieldc:area}};world.global66a820=area;
+  createNativeBackYardLifecycle(world).ambience(area);
+  return{draws,sounds,blinds};
+ }
+ const loud=runYard(false),quiet=runYard(true);
+ assert.ok(loud.sounds.length>0);
+ assert.deepEqual(quiet.sounds,[]);
+ assert.ok(loud.blinds.length>0);
+ assert.equal(quiet.draws,loud.draws,'exact CRT random stream is preserved');
+ assert.deepEqual(quiet.blinds,loud.blinds,'visual prop animations remain intact');
 });

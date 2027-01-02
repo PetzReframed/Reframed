@@ -45,7 +45,7 @@ export function createNativeAdoptionAreaUpdate(world,updateScenePhase){
   if((shell().field368|0)%20!==0){heap.releaseStackStorage(raw);return;}
   const random=world.nextRandom;if(typeof random!=='function')throw Error('Native Adoption Area update requires nextRandom.');const sample=()=>random.call(world)>>2,areaBytes=heap.bytes(area),data=new DataView(areaBytes.buffer,areaBytes.byteOffset,areaBytes.length);
   if(data.getUint8(0xc6c)){
-   if(sample()%100<30){const selection=sample(),table=area.field0,pan=world.randomNativeAreaRange490bc0===undefined?(((call('nextRandom')>>2)%201)-100):call('randomNativeAreaRange490bc0',-100,100);(world.invokeNativeAdoptionAreaUpdateVirtual===undefined?createNativeDownloadAreaSound(world).invoke:(_area,_table,...args)=>call('invokeNativeAdoptionAreaUpdateVirtual',_area,_table,...args))(area,table,0x130,views.record(0x18,24),selection%13+240,0,100,pan,0);shellGetter=world.getShlGlobals;}
+   if(sample()%100<30){const selection=sample(),table=area.field0,pan=world.randomNativeAreaRange490bc0===undefined?(((call('nextRandom')>>2)%201)-100):call('randomNativeAreaRange490bc0',-100,100);if(world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)!==true){const out=views.record(0x18,24);(world.invokeNativeAdoptionAreaUpdateVirtual===undefined?createNativeDownloadAreaSound(world).invoke:(_area,_table,...args)=>call('invokeNativeAdoptionAreaUpdateVirtual',_area,_table,...args))(area,table,0x130,out,selection%13+240,0,100,pan,0);world.nativeSceneOptions?.noteOutdoorSound?.(area,out);}shellGetter=world.getShlGlobals;}
    data.setUint8(0xc6c,sample()%100<90?1:0);
   }else data.setUint8(0xc6c,sample()%100<3?1:0);
   const currentShell=shell();if(data.getInt32(0xc70,true)<(currentShell.field368|0)){

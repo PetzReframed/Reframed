@@ -1356,6 +1356,8 @@
   "menu.scene.disableAnts": "Disable Ants",
   "menu.scene.disableCockroaches": "Disable Cockroaches",
   "menu.scene.leakingFaucet": "Disable Leaking Faucet",
+  "menu.scene.disableRefrigeratorHum": "Disable Refrigerator Hum",
+  "menu.scene.disableOutdoorNoises": "Disable Outdoor Noises",
   "menu.scene.disableMosquito": "Disable Mosquito",
   "menu.scene.disableShip": "Disable Ship",
   "menu.scene.disableWaves": "Disable Waves",

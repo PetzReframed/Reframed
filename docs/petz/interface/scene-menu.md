@@ -20,15 +20,17 @@ shows it only where the game gives it rows.
 | Disable Ants | 61221 | The Back Yard. |
 | Disable Cockroaches | 61222 | Every playable room. |
 | Disable Leaking Faucet | 61223 | The Kitchen in both room sets. |
+| Disable Refrigerator Hum | 61231 | The Kitchen in both room sets. |
 | Disable Mosquito | 61224 | South Seas in both room sets. |
 | Disable Ship | 61225 | South Seas in both room sets. |
 | Disable Waves | 61226 | Beach and South Seas in both room sets. |
+| Disable Outdoor Noises | 61232 | Outdoor rooms, rooms whose openable windows play outdoor sounds (Family Room, Nursery and the Petz 4 Kitchen), and custom scenes with ambient background sounds. |
 | Weather Effects | 61227 | Rooms with rain, snow or sandstorms, including window effects. |
 | Day-Night Effects | 61228 | Rooms with native lighting or a loaded alternate lighting picture. |
 | Room Items... | 61229 | Every room, including rooms with no items of their own. |
 
-The first seven rows are switches. A tick shows which ones are on.
-Mouse Holes Closed, Disable Cockroaches and Disable Waves are saved per room.
+The first nine rows are switches. A tick shows which ones are on.
+Mouse Holes Closed, Disable Cockroaches, Disable Waves and Disable Outdoor Noises are saved per room.
 Classic and extended views of that room share the same choice. The other switches retain their existing shared settings.
 
 The game decides which rows a room has. Once in every world update it asks the current room
@@ -90,6 +92,15 @@ resume. The choice applies in both room sets and is retained across room travel
 and game restarts.
 Opening either tap manually still pours water and plays the running-water sound.
 
+## Disable Refrigerator Hum
+
+This setting starts unchecked, allowing the Kitchen's periodic refrigerator
+compressor start, looping hum and stop sounds in both room sets. Checking it
+stops any active compressor hum loop immediately and prevents new compressor
+cycles from starting while checked. Unchecking it lets the compressor schedule
+resume. Opening and closing the refrigerator door and its door sounds remain
+unchanged.
+
 ## Disable Mosquito
 
 The Mosquito is one of the themed toys South Seas can make when the game enters it
@@ -144,6 +155,21 @@ wave without deleting a toy it was carrying. Disabling the restored South Seas w
 removes its water-contact region and cancels its schedule. Re-enabling it waits a fresh initial delay.
 The wave's audio plays once when it starts and respects the Area Sounds setting.
 
+## Disable Outdoor Noises
+
+Rooms that play periodic outdoor background audio offer a separate per-room choice:
+
+- Outdoor scenes (Adoption Center, Back Yard, Beach, South Seas, Arabia, Asian Temple, Circus, Wild West and Snow).
+- Indoor rooms whose openable windows let in outdoor sounds when open (Family Room, Nursery and the Petz 4 Kitchen).
+- Custom Playscene Editor scenes that include periodic ambient background sound groups.
+
+Indoor rooms without outdoor ambience (Playpen, the Petz 5 Kitchen, Salon, Fantasy Castle, Haunted Mansion, the
+restored closets and custom scenes without ambient sound groups) omit the row. Checking it stops any currently
+playing tracked outdoor clip for that room and silences further periodic outdoor noises while preserving the room's
+random draw sequence, visual prop animations (drifting clouds, planes, rustling leaves, window blinds, pirate ship,
+flying geese and butterflies) and interactive window, tap and toy sounds. Beach and restored South Seas wave splash
+sounds stay controlled by **Disable Waves**.
+
 ## Room Items
 
 Open **Scene > Room Items...** to see the current room and its [available items](menus.md#native-page-menus-go-to-and-options).
@@ -161,9 +187,11 @@ Bringing an item takes effect immediately.
 | Disable Ants | The browser's `petz-port.disable-ants`. | Yes. | Back to off. |
 | Disable Cockroaches | `petz-port.scene-options`, by room. | Yes. | Original room defaults. |
 | Disable Waves | `petz-port.scene-options`, by room. | Yes. | Back to off. |
+| Disable Outdoor Noises | `petz-port.scene-options`, by room. | Yes. | Back to off. |
 | Weather Effects | `petz-port.scene-options`, by room. | Yes. | Use Global. |
 | Day-Night Effects | `petz-port.room-lighting`, by room. | Yes. | Use Global. |
 | Disable Leaking Faucet | The browser's `petz-port.leaking-faucet`, with the inverse checkbox value. | Yes. | Unchecked, allowing leaks. |
+| Disable Refrigerator Hum | The browser's `petz-port.disable-refrigerator-hum`. | Yes. | Back to off. |
 | Disable Mosquito | The browser's `petz-port.disable-mosquito`. | Yes. | Back to off. |
 | Disable Ship | The browser's `petz-port.disable-ship`. | Yes. | Back to off. |
 
@@ -171,7 +199,8 @@ The shared browser settings are entries of the port's gameplay toggles (`BROWSER
 `web/petz/browser-general-options-extension.js`, marked `menu: 'scene'`). They are stored, handed to the game's
 worker and read by the game like the toggles of General Options' Gameplay group, without a row in that group. The
 game reads them live (`world.nativeGameplay.disableAnts`,
-`world.nativeGameplay.leakingFaucet`, `world.nativeGameplay.disableMosquito` and
+`world.nativeGameplay.leakingFaucet`, `world.nativeGameplay.disableRefrigeratorHum`,
+`world.nativeGameplay.disableMosquito` and
 `world.nativeGameplay.disableShip`), so a click
 applies at once. The legacy `petz-port.disable-cockroaches` value seeds original-room defaults
 but is no longer changed by the Scene row. Per-room choices use the versioned `petz-port.scene-options` record,
@@ -191,9 +220,11 @@ checkbox is inverted, preserving existing saved choices. The default remains
 | `menu.scene.disable_ants`, `command.61221` | Disable Ants. |
 | `menu.scene.disable_cockroaches`, `command.61222` | Disable Cockroaches. |
 | `menu.scene.leaking_faucet`, `command.61223` | Disable Leaking Faucet. |
+| `menu.scene.disable_refrigerator_hum`, `command.61231` | Disable Refrigerator Hum. |
 | `menu.scene.disable_mosquito`, `command.61224` | Disable Mosquito. |
 | `menu.scene.disable_ship`, `command.61225` | Disable Ship. |
 | `menu.scene.disable_waves`, `command.61226` | Disable Waves. |
+| `menu.scene.disable_outdoor_noises`, `command.61232` | Disable Outdoor Noises. |
 | `menu.scene.weather_effects`, `command.61227` | Weather Effects. |
 | `menu.scene.day_night_effects`, `command.61228` | Day-Night Effects. |
 | `menu.scene.room_items`, `command.61229` | Room Items... also respects `menu.options.cheat_options.room_item`, `menu.options.cheat_options` and `command.61202`. |

@@ -129,7 +129,7 @@ export function createNativeArabiaLifecycle(world){
   for(let i=0;i<4;i++){const lid=area[lidKey(i)];if(Number(lids.invoke(lid,lid.execution.field0,0x2dc))&255)continue;lids.invoke(lid,lid.execution.field0,0x2d8,1);lids.playAnim(lid,i);
    frame(area,0x10,(h,raw,v)=>{const strip=lid.execution.field3c24;if(strip.field8?.address!==0x5a8a54||strip.fieldc!==1)throw Error('Native Arabia requires a loaded Petz5Filmstrip for its bounds (439490).');
     const bounds=createNativeFilmstripFrames(world).rectangle(strip,v.record(0,16),0);lids.invoke(lid,lid.execution.field0,0x48,bounds,1);});}}
- const sound=(area,out,id,pan)=>createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,0,100,pan,0);
+ const sound=(area,out,id,pan)=>{if(world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)===true)return out;const res=createNativeDownloadAreaSound(world).invoke(area,area.field0,0x130,out,id,0,100,pan,0);world.nativeSceneOptions?.noteOutdoorSound?.(area,out);return res;};
  const rand2=()=>((rand()%201)-100)|0; //rand2(-100,100) 490bc0
  // 100013f0: on every twentieth tick a 25% chance of one street sound.
  function streetSounds(area){if((shell().field368%20)!==0)return;if(rand()%100>=25)return;frame(area,20,(h,raw,v)=>{const out=v.record(0,20);

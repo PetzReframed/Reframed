@@ -50,7 +50,7 @@ export function createNativeCircusAreaLifecycle(world){
   }
   if((getShell.call(world).field368|0)%20===0){
    const random=world.nextRandom;if(typeof random!=='function')throw Error('Native Circus lifecycle requires nextRandom.');
-   if(((random.call(world)>>2)%100)<1){const table=area.field0,id=0xf0+((random.call(world)>>2)%16);invoke(area,table,0x130,f.views.record(0,20),id,0,100,0,0);}
+   if(((random.call(world)>>2)%100)<1){const table=area.field0,id=0xf0+((random.call(world)>>2)%16);if(world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)!==true){const out=f.views.record(0,20);invoke(area,table,0x130,out,id,0,100,0,0);world.nativeSceneOptions?.noteOutdoorSound?.(area,out);}}
   }f.release();
  }catch(error){if(Number.isInteger(error?.nativeCode))f.release();throw error;}}
  function invoke(area,table,slot,...args){

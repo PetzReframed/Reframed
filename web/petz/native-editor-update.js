@@ -68,7 +68,7 @@ export function createNativeEditorUpdate(world,updateScenePhase){
    if(now<old)set(area,0xf30,0);
    if(elapsed>1000){set(area,0xf30,(get(area,0xf30)+Math.imul(Math.floor(elapsed/1000),1000))|0);local.field4=4;let frequency=0xd74,soundCount=0xd48;
     do{const index=Math.trunc(Math.imul((get(area,0xf0c)-1)|0,get(area,frequency))/100),divisor=Math.max(get(ptr(area,0xf08),index*4),1),sample=call('nextRandom')|0;
-     if(sample%divisor===0&&get(area,soundCount)>0&&call('getShlGlobals').flag3ed){const count=get(area,soundCount),selection=call('nextRandom')|0;if(count===0)fail('nonzero native ambient divisor');play(area,ptr(ptr(area,soundCount-4),(selection%count)*4),0);}
+     if(sample%divisor===0&&get(area,soundCount)>0&&call('getShlGlobals').flag3ed){const count=get(area,soundCount),selection=call('nextRandom')|0;if(count===0)fail('nonzero native ambient divisor');if(world.nativeSceneOptions?.outdoorNoisesDisabled?.(area)!==true)play(area,ptr(ptr(area,soundCount-4),(selection%count)*4),0);}
      frequency+=4;soundCount+=12;local.field4=(local.field4-1)|0;
     }while(local.field4!==0);
    }
