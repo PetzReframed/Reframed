@@ -201,7 +201,7 @@ function parsePaintEntry(line) {
   const dy = Number(nums[3]) || 0;
   const dz = Number(nums[4]) || 0;
   const dirLen = Math.hypot(dx, dy, dz);
-  if (!dirLen || !Number.isFinite(dirLen)) return null;
+  if (!Number.isFinite(dirLen)) return null;
   const color = nativeDefinitionColor(clampInt32(nums[5]));
   const outlineColor = nativeDefinitionColor(clampInt32(nums[6]));
   const fuzz = nums.length > 7 ? clampInt32(nums[7]) : 0;
@@ -212,7 +212,7 @@ function parsePaintEntry(line) {
   return {
     ball,
     sizePercent,
-    direction: normalizedDirection(dx, dy, dz),
+    direction: dirLen ? normalizedDirection(dx, dy, dz) : [0, 0, 0],
     colorIndex: color,
     outlineColorIndex: outlineColor,
     outline,

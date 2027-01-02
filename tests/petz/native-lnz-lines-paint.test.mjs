@@ -127,12 +127,15 @@ test("paint normalization retains x87 exponent range for huge, tiny and subnorma
   assert.ok(data(row(g)).getFloat64(8, true) > 0); // final subnormal is retained
 });
 
-test("zero and infinite paint directions preserve masked x87 indefinite and signed zeros", () => {
-  for (const [direction, nanOffsets] of [["0 0 0", [0,8,16]], ["1e309 -1 -1e309", [0,16]]]) {
-    const f = fixture(); f.paints([`0 20 ${direction}`]); const result = data(row(f));
-    for (const offset of nanOffsets) assert.equal(result.getBigUint64(offset, true), 0xfff8000000000000n);
-    if (nanOffsets.length === 2) assert.ok(Object.is(result.getFloat64(8, true), -0));
-  }
+test("zero paint directions stay finite for centered marks while infinite directions preserve masked x87 indefinite", () => {
+  const zero = fixture(); zero.paints(["0 20 0 -0 0 245 -1 -1 1 1 0 0"]); const zeroResult = data(row(zero));
+  assert.ok(Object.is(zeroResult.getFloat64(0, true), 0));
+  assert.ok(Object.is(zeroResult.getFloat64(8, true), -0));
+  assert.ok(Object.is(zeroResult.getFloat64(16, true), 0));
+  assert.equal(zeroResult.getUint8(0x44), 0);
+  const inf = fixture(); inf.paints(["0 20 1e309 -1 -1e309"]); const infResult = data(row(inf));
+  for (const offset of [0, 16]) assert.equal(infResult.getBigUint64(offset, true), 0xfff8000000000000n);
+  assert.ok(Object.is(infResult.getFloat64(8, true), -0));
 });
 
 test("paint special outline modes suppress transformed outline color; absent projection stays1", () => {

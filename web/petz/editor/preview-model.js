@@ -642,7 +642,7 @@ function paintballSpecs(sections, ballCount, colors, { loose = false, textureCou
     }
     if (ball >= ballCount) continue;
     const length = Math.hypot(row[2], row[3], row[4]);
-    if (length === 0 || !Number.isFinite(length)) {
+    if (!Number.isFinite(length) || (length === 0 && !loose)) {
       if (loose) continue;
       fail("model.paintDirection");
     }

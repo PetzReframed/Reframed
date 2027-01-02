@@ -8,7 +8,7 @@
 import {localFileDigest,localFileIdValid} from '../shared/browser-local-files-store-core.js';
 
 export const BROWSER_PREPARED_ITEMS_DATABASE='petz-local-files.prepared-items.v1';
-export const PREPARED_ITEMS_CACHE_VERSION=2;
+export const PREPARED_ITEMS_CACHE_VERSION=3;
 const STORE='items';
 const encoder=new TextEncoder();
 

@@ -2854,11 +2854,14 @@ function agePaintballs(adult, juvenile, weight) {
     if (matches?.length !== counts.get(ball)) return mark;
     const index = next.get(ball) ?? 0, child = matches[index];
     next.set(ball, index + 1);
-    const from = normalizedDirection(...mark.direction), to = normalizedDirection(...child.direction);
+    const unit = v => v[0] === 0 && v[1] === 0 && v[2] === 0 ? [0, 0, 0] : normalizedDirection(...v);
+    const from = unit(mark.direction), to = unit(child.direction);
+    const bothZero = from.every(v => v === 0) && to.every(v => v === 0);
     const blended = from.map((value, axis) => value + (to[axis] - value) * weight * 0.01);
     // Opposite normals cancel at half growth. Keep that state explicit so the
     // player can serialize it without converting a NaN vector to nulls.
-    const direction = blended.some(v => v !== 0) ? { direction: normalizedDirection(...blended) } : { cancelledDirection: true };
+    const direction = bothZero ? { direction: [0, 0, 0] }
+      : blended.some(v => v !== 0) ? { direction: normalizedDirection(...blended) } : { cancelledDirection: true };
     return { ...mark, ...direction,
       sizePercent: nativeAgeValue(mark.sizePercent, child.sizePercent, weight),
       fuzz: nativeAgeValue(mark.fuzz, child.fuzz, weight) };

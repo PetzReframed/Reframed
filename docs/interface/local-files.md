@@ -411,11 +411,15 @@ Despawn Phaser or Sleep Ray. These toys only appear after import. Reframed
 handles [their effects](../petz/world/toys-in-the-port.md#rays-imported-through-file-manager)
 without running Windows code from the file.
 
-Custom copies of the Coal Bag, individual treat boxes, Olive Treat Dish,
-Water, Flea and Perfume Spray Bottles, Xmas Light Box and Xmas Ornament
-Box can use their own pictures for what they dispense. Some toys with
-several parts, such as a Paint Can and its brush, still need the original
-ID to replace the stock toy.
+Custom copies of the Coal Bag, individual treat boxes, Candy Hearts, Olive
+Treat Dish, Cheese, Water, Flea, Perfume and Love Potion Spray Bottles, Xmas
+Light Box, Xmas Ornament Box and Yellow Cat Dancer can use their own pictures
+for what they dispense. Retail Petz 4 and Petz 5 items whose colour, flavour
+or other adjective values were edited in place (for example with Tinker), as
+well as custom `.toy` and `.clo` modules compiled with the C++ item SDK, map
+to the matching stock template and apply their configured adjectives without
+running Windows code from the file. Some toys with several parts, such as a
+Paint Can and its brush, still need the original ID to replace the stock toy.
 
 Compatible changes to sprites, textures, colors and model data are read
 from the file. Petz 4 shelf pictures keep

@@ -1028,11 +1028,15 @@ export function compileBallzScenePrimitivesInto(scenePose,t,scratch){
     for(let r=pCount-1;r>=0;r--){
      const P=paints[pStart+r];
      const diameter=Math.trunc(Math.imul(P.sizePct,pSize)/100)|0;
-     const norm=P.norm??Math.sqrt(P.nx*P.nx+P.ny*P.ny+P.nz*P.nz);
-     const scale=halfRad/norm;
-     xyz[0]=round87(P.nx*scale);
-     xyz[1]=round87(P.ny*scale);
-     xyz[2]=round87(P.nz*scale);
+     if(P.nx===0&&P.ny===0&&P.nz===0){
+      xyz[0]=0;xyz[1]=0;xyz[2]=0;
+     }else{
+      const norm=P.norm??Math.sqrt(P.nx*P.nx+P.ny*P.ny+P.nz*P.nz);
+      const scale=halfRad/norm;
+      xyz[0]=round87(P.nx*scale);
+      xyz[1]=round87(P.ny*scale);
+      xyz[2]=round87(P.nz*scale);
+     }
      rotateNativeAddedOffsetInPlace(xyz,br0,br1,br2);
      if(isHead)rotateHeadPointInPlace(xyz,h0,h1,h2);
      rotateNativeActorPointInPlace(xyz,yaw,pitch,roll,tilt);

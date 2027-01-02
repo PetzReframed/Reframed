@@ -217,6 +217,7 @@ export function createNativeLnzLinesPaint(world, { nextLine }) {
     for (const offset of [0x30, 0x2c, 0x28]) data.setInt32(offset, 0, true);
     stream.integer(dword(data, 0x18)); stream.skipComma();
     for (const offset of [0, 8, 0x10]) { readNativeLnzDouble(stream, data, offset); stream.skipComma(); }
+    const parsedDirection = !(stream.state & 2);
     for (const offset of [0x38, 0x54, 0x58, 0x68, 0x48, 0x34]) {
       stream.integer(dword(data, offset)); stream.skipComma();
     }
@@ -229,7 +230,9 @@ export function createNativeLnzLinesPaint(world, { nextLine }) {
     data.setInt32(0x50, data.getInt32(0x38, true), true);
     if ([-1, -4, -3].includes(data.getInt32(0x68, true))) data.setInt32(0x54, -1, true);
     const x = data.getFloat64(0, true), y = data.getFloat64(8, true), z = data.getFloat64(0x10, true);
-    const direction = normalizedDirection(x, y, z);
+    // Repair authored 0, 0, 0 paintball directions (PetzA compatibility) while keeping
+    // failed extractions, non-zero vectors and infinite vectors on the native x87 normalizer.
+    const direction = parsedDirection && x === 0 && y === 0 && z === 0 ? [x, y, z] : normalizedDirection(x, y, z);
     for (const [index, offset] of [0, 8, 0x10].entries()) {
       const normalized = direction[index];
       if (Number.isNaN(normalized)) {

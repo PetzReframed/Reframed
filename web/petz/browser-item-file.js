@@ -2,10 +2,12 @@
 // Its PE code identifies the stock implementation and is never loaded.
 import {customBreedSha256,identityStrings,readItemModule} from './custom-breed-file.js';
 import {NATIVE_CLOTHING_CATEGORIES} from './native-clothing-categories.js';
+import {primaryAdjectiveSlice,scanSetAdjectiveCalls} from './native-item-adjective-code.js';
 import {NATIVE_LEGACY_TOY_LOAD_INFO,legacyToyChildren,legacyToyChildSprites,validNativeItemId} from './native-legacy-toy-load-info.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from './native-item-code-evidence.js';
+import {NATIVE_ITEM_PROGRAM_SIGNATURES} from './native-item-program-signatures.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
-import {filmstripSprite,validateToySprite} from './browser-item-sprites.js';
+import {filmstripSprite,scan,validateToySprite} from './browser-item-sprites.js';
 import {isNativeResourceName,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {localFileNameWith} from '../shared/browser-local-files-core.js';
 import {
@@ -69,6 +71,16 @@ const legacyToyAdjectives=new Map([
 ]);
 
 const stock=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>!row.petz4);
+const itemAdjectiveFieldById=new Map(Object.entries(itemAdjectiveFields).map(([key,id])=>[id,key]));
+const allStockLeafRtti=new Set(
+ Object.values(NATIVE_ITEM_PROGRAM_SIGNATURES).flatMap(sig=>sig.leafRtti.map(name=>name.toLowerCase()))
+);
+const commonRttiNames=new Set([
+ 'AlpoSprite','Area','BannerAble','Filmstrip','Host','Petz5Filmstrip',
+ 'ScriptSprite','Sprite_Clot_More','ToySprite','XAbstractDraw','XDLink',
+ 'XDownload','XDownloadBase','XSmartObject','XSound','XSprite','type_info',
+]);
+const requiredItemExports=['GetDLLVersion','GetFilmstrip','GetLoadInfo','GetSprite'];
 const lower=value=>value.toLowerCase();
 const same=(a,b)=>lower(a)===lower(b);
 const slice=(bytes,row)=>bytes.subarray(row.offset,row.offset+row.size);
@@ -84,20 +96,297 @@ export function stockItemById(id){
  return stock.find(row=>row.id===id||row.variantIds?.includes(id));
 }
 
+function rvaToOffset(sections,rva,minBytes=1){
+ const section=sections.find(s=>s.rva<=rva&&rva+minBytes<=s.rva+s.rawSize);
+ return section?section.offset+rva-section.rva:-1;
+}
+
+function readAsciiZ(bytes,offset,maxLen=128){
+ if(offset<0||offset>=bytes.length)return null;
+ const limit=Math.min(bytes.length,offset+maxLen);
+ let end=offset;
+ while(end<limit&&bytes[end]!==0){
+  if(bytes[end]<32||bytes[end]>126)return null;
+  end++;
+ }
+ return end>offset&&end<bytes.length&&bytes[end]===0?String.fromCharCode(...bytes.subarray(offset,end)):null;
+}
+
+function exportDirectoryInfo(bytes,sections,codeSection){
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ const pe=view.getUint32(60,true),directory=pe+24+96;
+ if(directory+8>bytes.length)return null;
+ const rva=view.getUint32(directory,true),size=view.getUint32(directory+4,true);
+ if(!rva||size<40)return null;
+ const start=rvaToOffset(sections,rva,size);
+ if(start<0)return null;
+ const nameRva=view.getUint32(start+12,true);
+ const dllName=nameRva>=rva+40&&nameRva<rva+size?readAsciiZ(bytes,start+nameRva-rva,Math.min(97,rva+size-nameRva)):null;
+ const numFuncs=view.getUint32(start+20,true),numNames=view.getUint32(start+24,true);
+ const funcsRva=view.getUint32(start+28,true),namesRva=view.getUint32(start+32,true),ordsRva=view.getUint32(start+36,true);
+ let validItemExports=false;
+ if(codeSection&&numFuncs>=4&&numFuncs<=64&&numNames>=4&&numNames<=64){
+  const funcsOff=rvaToOffset(sections,funcsRva,numFuncs*4);
+  const namesOff=rvaToOffset(sections,namesRva,numNames*4);
+  const ordsOff=rvaToOffset(sections,ordsRva,numNames*2);
+  if(funcsOff>=0&&namesOff>=0&&ordsOff>=0){
+   const codeLimit=codeSection.rva+Math.min(codeSection.virtualSize,codeSection.rawSize);
+   const found=new Set();
+   for(let i=0;i<numNames;i++){
+    const symOff=rvaToOffset(sections,view.getUint32(namesOff+i*4,true),1);
+    const sym=readAsciiZ(bytes,symOff,64);
+    const ord=view.getUint16(ordsOff+i*2,true);
+    if(!sym||ord>=numFuncs)continue;
+    const fnRva=view.getUint32(funcsOff+ord*4,true);
+    if((fnRva>=rva&&fnRva<rva+size)||fnRva<codeSection.rva||fnRva>=codeLimit)continue;
+    found.add(sym);
+   }
+   validItemExports=requiredItemExports.every(sym=>found.has(sym));
+  }
+ }
+ return {dllName,validItemExports};
+}
+
 // Renamed Petz 4 clothes can share the exact same program and carry new
 // names in every resource. The export directory still names the original
 // garment. Use that name only to choose among verified program matches.
 function exportName(bytes,sections){
+ return exportDirectoryInfo(bytes,sections,null)?.dllName??undefined;
+}
+
+function importDirectoryNames(bytes,sections){
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
- const directory=view.getUint32(60,true)+24+96;
+ const pe=view.getUint32(60,true),directory=pe+24+104;
+ if(directory+8>bytes.length)return null;
  const rva=view.getUint32(directory,true),size=view.getUint32(directory+4,true);
- const section=sections.find(s=>s.rva<=rva&&rva+size<=s.rva+s.rawSize);
- if(!section||size<40)return;
- const start=section.offset+rva-section.rva;
- const offset=view.getUint32(start+12,true)-rva;
- if(offset<40||offset>=size)return;
- const name=bytes.subarray(start+offset,start+Math.min(size,offset+97)),end=name.indexOf(0);
- if(end>0)return String.fromCharCode(...name.subarray(0,end));
+ if(!rva||size<20)return null;
+ const start=rvaToOffset(sections,rva,Math.min(size,20));
+ if(start<0)return null;
+ const names=[];
+ for(let off=0;off+20<=size&&start+off+20<=bytes.length;off+=20){
+  const origThunk=view.getUint32(start+off,true);
+  const nameRva=view.getUint32(start+off+12,true);
+  const thunk=view.getUint32(start+off+16,true);
+  if(!origThunk&&!nameRva&&!thunk)break;
+  const dll=readAsciiZ(bytes,rvaToOffset(sections,nameRva,1),96);
+  if(!dll||names.length>=32)return null;
+  names.push(dll);
+ }
+ return names.length?names:null;
+}
+
+function extractModuleRtti(bytes,sections){
+ const classes=new Set();
+ const decoder=new TextDecoder('latin1');
+ for(const section of sections){
+  if(section.name==='.rsrc'||section.rawSize<=0)continue;
+  const text=decoder.decode(bytes.subarray(section.offset,section.offset+section.rawSize));
+  for(const match of text.matchAll(/\.\?AV([A-Za-z0-9_]+)@@/g))classes.add(match[1]);
+ }
+ return [...classes].sort();
+}
+
+function flhSequenceCount(bytes){
+ if(bytes.length<12)return 0;
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ if(view.getUint32(0,true)!==101)return 0;
+ const frames=view.getUint16(4,true);
+ if(bytes.length<12+frames*40)return 0;
+ let count=0;
+ for(let i=0;i<frames;i++)if(bytes[12+i*40+16]!==0)count++;
+ return count;
+}
+
+// Verify a retail Petz 4 or Petz 5 binary whose SetAdjValue immediates were
+// modified in place (for example with Tinker) by restoring stock immediates
+// and checking the resulting .text SHA-256 against NATIVE_ITEM_CODE_EVIDENCE.
+function matchRetailAdjectiveEdit(codeBytes,directory,exported,container,sourceKey,id){
+ const calls=scanSetAdjectiveCalls(codeBytes);
+ if(!calls.length)return null;
+ const primary=primaryAdjectiveSlice(calls);
+ const primaryStart=calls.length-primary.length;
+ const candAdj2=primary.find(c=>c.adj===2)?.value??null;
+ const candidates=[];
+ const seen=new Set();
+ const pushCandidate=templateId=>{
+  if(!templateId||seen.has(templateId)||!templateId.startsWith(directory+'/'))return;
+  const sig=NATIVE_ITEM_PROGRAM_SIGNATURES[templateId];
+  if(!sig||sig.slots.length!==calls.length||sig.adj2!==candAdj2)return;
+  for(let i=0;i<calls.length;i++)if(sig.slots[i][0]!==calls[i].adj)return;
+  seen.add(templateId);
+  candidates.push([templateId,sig]);
+ };
+ if(exported)pushCandidate(directory+'/'+exported);
+ pushCandidate(container);
+ for(const row of NATIVE_ITEM_CODE_EVIDENCE){
+  if(!row.templateId.startsWith(directory+'/'))continue;
+  if(row.id===id||(row.key&&sourceKey&&same(row.key,sourceKey)))pushCandidate(row.templateId);
+ }
+ for(const templateId of Object.keys(NATIVE_ITEM_PROGRAM_SIGNATURES))pushCandidate(templateId);
+
+ for(const [templateId,sig] of candidates){
+  const restored=codeBytes.slice();
+  const view=new DataView(restored.buffer);
+  const overrides={};
+  let valid=true,changed=false;
+  for(let i=0;i<calls.length;i++){
+   const call=calls[i],slot=sig.slots[i];
+   if(call.value===null||slot[1]===null){
+    if(call.value!==slot[1]){valid=false;break;}
+    continue;
+   }
+   if(call.kind==='imm8'||call.kind==='imm32'){
+    if(slot.length!==2){valid=false;break;}
+    if(call.value!==slot[1]){
+     const field=itemAdjectiveFieldById.get(call.adj);
+     if(!field){valid=false;break;}
+     const [min,max]=itemAdjectiveRange(field);
+     if(call.value<min||call.value>max){valid=false;break;}
+     if(call.kind==='imm8'){
+      if(slot[1]<-128||slot[1]>127){valid=false;break;}
+      view.setInt8(call.valueOffset,slot[1]);
+     }else{
+      view.setInt32(call.valueOffset,slot[1],true);
+     }
+     if(i>=primaryStart)overrides[field]=call.value;
+     changed=true;
+    }
+   }else if(call.kind==='rand'){
+    if(slot.length!==3){valid=false;break;}
+    if(call.value!==slot[1]||call.mod!==slot[2]){
+     const field=itemAdjectiveFieldById.get(call.adj);
+     if(!field||call.mod<1||call.mod>101){valid=false;break;}
+     const [min,max]=itemAdjectiveRange(field);
+     if(call.value<min||call.value>max){valid=false;break;}
+     if(call.value!==slot[1]){
+      if(call.baseOffset<0){valid=false;break;}
+      if(call.baseWidth===1){
+       if(slot[1]<-128||slot[1]>127){valid=false;break;}
+       view.setInt8(call.baseOffset,slot[1]);
+      }else{
+       view.setInt32(call.baseOffset,slot[1],true);
+      }
+     }
+     if(call.mod!==slot[2])view.setInt32(call.modOffset,slot[2],true);
+     if(i>=primaryStart)overrides[field]=call.value;
+     changed=true;
+    }
+   }else{valid=false;break;}
+  }
+  if(!valid||!changed)continue;
+  const restoredSha=customBreedSha256(restored);
+  const matches=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>row.sha256===restoredSha&&row.templateId===templateId);
+  if(matches.length)return {
+   matches,
+   adjectives:Object.keys(overrides).length?overrides:undefined,
+  };
+ }
+ return null;
+}
+
+// Identify a community C++ SDK or Petz 3 compiled .toy / .clo PE32 DLL that
+// exports the four standard Petz entry points, imports a classic Petz host
+// executable, carries matching C++ RTTI and SetAdjValue initializers, and is
+// provably distinct from a corrupted retail Petz 4/5 binary.
+function matchCompiledItemModule(bytes,sections,codeSection,codeBytes,directory,toy,exported,sourceKey,childSlug,count,rows){
+ const expInfo=exportDirectoryInfo(bytes,sections,codeSection);
+ if(!expInfo?.validItemExports)return null;
+ const imports=importDirectoryNames(bytes,sections);
+ if(!imports)return null;
+ const lowerImports=imports.map(lower);
+ const exeImport=lowerImports.find(name=>/^(?:petz|dogz|catz) (?:ii|3|4|5)\.exe$/.test(name));
+ if(!exeImport)return null;
+ const targetGame=/(?:ii|3)\.exe$/.test(exeImport)?'Petz 3':/4\.exe$/.test(exeImport)?'Petz 4':'Petz 5';
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ const pe=view.getUint32(60,true);
+ const majorLinker=bytes[pe+26],minorLinker=bytes[pe+27];
+ const modernToolchain=majorLinker!==6||minorLinker!==0||
+  lowerImports.some(name=>/^(?:vcruntime|api-ms-win-crt-|ucrtbase|msvcp)/.test(name)||(/^msvcr\d/.test(name)&&name!=='msvcrt.dll'));
+
+ const allRtti=extractModuleRtti(bytes,sections);
+ if(!allRtti.includes('ToySprite')||(toy?allRtti.includes('Clot'):!allRtti.includes('Clot')))return null;
+ const ownLeaves=new Set([sourceKey&&'sprite_'+lower(sourceKey),childSlug&&'sprite_'+lower(childSlug)].filter(Boolean));
+ const hasCustomLeafRtti=allRtti.some(cls=>{
+  const lc=lower(cls);
+  return ownLeaves.has(lc)&&!allStockLeafRtti.has(lc);
+ });
+ if(!modernToolchain&&targetGame!=='Petz 3'&&!hasCustomLeafRtti)return null;
+
+ const hasMoreClot=allRtti.includes('Sprite_Clot_More');
+ const baseRtti=allRtti.filter(cls=>{
+  if(commonRttiNames.has(cls))return false;
+  const lc=lower(cls);
+  if(ownLeaves.has(lc)||allStockLeafRtti.has(lc))return false;
+  return !/^Sprite_Clot_/.test(cls);
+ });
+ if(!toy&&hasMoreClot&&!baseRtti.includes('ToySprite3D')){
+  baseRtti.push('ToySprite3D');
+  baseRtti.sort();
+ }
+
+ const calls=scanSetAdjectiveCalls(codeBytes);
+ const primary=primaryAdjectiveSlice(calls);
+ const adj2Call=primary.find(c=>c.adj===2&&(c.kind==='imm8'||c.kind==='imm32'));
+ if(!adj2Call)return null;
+ const candAdj2=adj2Call.value;
+ const candConsts=new Map();
+ for(const c of primary){
+  if(c.adj!==2&&(c.kind==='imm8'||c.kind==='imm32')&&!candConsts.has(c.adj))candConsts.set(c.adj,c.value);
+ }
+
+ const usesFlh=[...rows.keys()].some(k=>k.startsWith('FLH:'))&&![...rows.keys()].some(k=>k.startsWith('SPR:'));
+ const hasLnz=[...rows.keys()].some(k=>k.startsWith('LNZ:'));
+ const hasClz=[...rows.keys()].some(k=>k.startsWith('CLZ:'));
+ if(!toy&&!hasClz)return null;
+ let mainGroups=0;
+ if(toy&&sourceKey){
+  const upperKey=sourceKey.toUpperCase();
+  const flhRow=rows.get('FLH:'+upperKey),sprRow=rows.get('SPR:'+upperKey);
+  if(flhRow)mainGroups=flhSequenceCount(slice(bytes,flhRow));
+  else if(sprRow){try{mainGroups=scan(slice(bytes,sprRow),()=>true,true).length;}catch{return null;}}
+ }
+
+ const rttiKey=baseRtti.join(',');
+ const candidates=stock.filter(s=>{
+  if(!s.templateId.startsWith(directory+'/')||!(s.flags&2))return false;
+  if(count===2?!legacyToyChildren.has(s.templateId):Boolean(s.variantIds?.length))return false;
+  const sig=NATIVE_ITEM_PROGRAM_SIGNATURES[s.templateId];
+  if(!sig||sig.adj2!==candAdj2||sig.rtti.join(',')!==rttiKey)return false;
+  if(!toy)return Boolean(sig.clz);
+  if(hasLnz)return Boolean(sig.lnz);
+  return mainGroups>0&&sig.groups===mainGroups;
+ });
+ if(!candidates.length)return null;
+
+ const candColor=candConsts.get(6),candMat=candConsts.get(7);
+ const chosen=(exported&&candidates.find(s=>same(s.templateId,directory+'/'+exported)))??
+  (candMat!==undefined&&candColor!==undefined&&candidates.find(s=>{
+   const d=NATIVE_ITEM_PROGRAM_SIGNATURES[s.templateId].defaults;
+   return d[7]===candMat&&d[6]===candColor;
+  }))??
+  (candMat!==undefined&&candidates.find(s=>NATIVE_ITEM_PROGRAM_SIGNATURES[s.templateId].defaults[7]===candMat))??
+  candidates[0];
+
+ const chosenDefaults=NATIVE_ITEM_PROGRAM_SIGNATURES[chosen.templateId].defaults;
+ const overrides={};
+ for(const [adj,val] of candConsts){
+  const field=itemAdjectiveFieldById.get(adj);
+  if(!field)continue;
+  const [min,max]=itemAdjectiveRange(field);
+  if(val>=min&&val<=max&&chosenDefaults[adj]!==val)overrides[field]=val;
+ }
+ const petz4=targetGame!=='Petz 5'||usesFlh;
+ return {
+  parent:{
+   templateId:chosen.templateId,
+   id:chosen.id,
+   flags:chosen.flags,
+   key:chosen.key,
+   petz4,
+   sdkSource:targetGame==='Petz 3'?'Petz 3':petz4?'Petz 4':'Petz 5',
+  },
+  adjectives:Object.keys(overrides).length?overrides:undefined,
+ };
 }
 
 function moduleData(bytes){
@@ -107,19 +396,21 @@ function moduleData(bytes){
  check(code.length===1,'program','Missing or ambiguous item program.');
  const {offset,virtualSize,rawSize}=code[0],size=Math.min(virtualSize,rawSize);
  check(size>0,'program','Missing item program.');
- const sha256=customBreedSha256(bytes.subarray(offset,offset+size));
+ const codeBytes=bytes.subarray(offset,offset+size);
+ const sha256=customBreedSha256(codeBytes);
  const rows=new Map();
  let total=0;
  for(const row of module.resources){
   const {type,name,language}=row,key=type+':'+name.toUpperCase();
-  if(!visuals.has(type)&&type!=='FLH'&&type!=='FLM'&&key!=='6:63'&&key!=='10:1003')continue;
+  const bannerTxt=type==='TXT'&&/^BEVENT_[A-Z0-9_]+$/i.test(name);
+  if(!visuals.has(type)&&type!=='FLH'&&type!=='FLM'&&!bannerTxt&&key!=='6:63'&&key!=='10:1003')continue;
   total+=row.size;
   check(isNativeResourceName(name)&&/^\d{1,5}$/.test(language)&&Number(language)<=65535&&
    row.size>0&&total<=bytes.length&&!rows.has(key)&&module.sections.some(s=>!(s.flags&0x20000000)&&
     s.offset<=row.offset&&row.offset+row.size<=s.offset+s.rawSize),'resource','Invalid or duplicate item resource.');
   rows.set(key,row);
  }
- return {sha256,rows,sections:module.sections};
+ return {sha256,codeSection:code[0],codeBytes,rows,sections:module.sections};
 }
 
 export function itemNameWithId(name,id){
@@ -131,7 +422,7 @@ function identify(filename,bytes,stored=false){
  const extension=typeof filename==='string'&&/\.(toy|clo)$/i.exec(filename)?.[0].toLowerCase();
  check(extension,'file','Choose a .toy or .clo file.');
  const toy=extension==='.toy',kind=toy?'toy':'clothes',directory=toy?'Toyz':'Clothes';
- const {sha256,rows,sections}=moduleData(bytes);
+ const {sha256,codeSection,codeBytes,rows,sections}=moduleData(bytes);
  const block=rows.get('6:63'),record=rows.get('10:1003');
  check(block&&block.size<=8192&&record?.size>=76,'identity','Missing item name or ID.');
  let strings;
@@ -146,21 +437,37 @@ function identify(filename,bytes,stored=false){
  check(validNativeItemId(kind,id),'id','The item ID does not match its file type.');
  if(toy&&sha256==='ce6a791586a5d2fdb51b7d67a699c90ba3f36f8e270dff85652ef69a32d1aa4c')
   throw new ItemFileError('program','This toy is for Babyz. Choose the Petz version.');
+ const internal=String.fromCharCode(...slice(bytes,record).subarray(4,36)).split('\0',1)[0];
+ const rawChildSlug=count>=2?String.fromCharCode(...slice(bytes,record).subarray(76,108)).split('\0',1)[0].replace(/^Sprite_/i,''):'';
+ const exported=exportName(bytes,sections);
  const legacy=toy&&legacyToyPrograms.get(sha256);
- const matches=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>legacy?row.petz4&&row.templateId==='Toyz/'+legacy+'.toy':
+ let matches=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>legacy?row.petz4&&row.templateId==='Toyz/'+legacy+'.toy':
   row.sha256===sha256&&row.templateId.startsWith(directory+'/'));
+ let extractedAdjectives,sdkMatch=null;
+ if(!matches.length){
+  const editedRetail=matchRetailAdjectiveEdit(codeBytes,directory,exported,container,sourceKey,id);
+  if(editedRetail){
+   matches=editedRetail.matches;
+   extractedAdjectives=editedRetail.adjectives;
+  }else{
+   sdkMatch=matchCompiledItemModule(bytes,sections,codeSection,codeBytes,directory,toy,exported,sourceKey,rawChildSlug,count,rows);
+   if(sdkMatch){
+    matches=[sdkMatch.parent];
+    extractedAdjectives=sdkMatch.adjectives;
+   }
+  }
+ }
  check(matches.length,'program','This item does not use a supported game template.');
  // Some families share their program. An original ID or an internal resource
  // key disambiguates them, even when the displayed filename has changed.
- const internal=String.fromCharCode(...slice(bytes,record).subarray(4,36)).split('\0',1)[0];
  const hasResource=key=>toy?rows.has('LNZ:'+key)||rows.has('SPR:'+key)||rows.has('FLH:'+key):rows.has('CLZ:'+key);
  const byResource=matches.filter(row=>row.key&&hasResource(row.key.toUpperCase()));
- let parent=matches.find(row=>row.id===id&&same(row.templateId,container))??
+ let parent=sdkMatch?sdkMatch.parent:
+  matches.find(row=>row.id===id&&same(row.templateId,container))??
   matches.find(row=>row.key&&same(row.key,sourceKey))??matches.find(row=>row.id===id)??
   matches.find(row=>same(row.templateId,container))??matches.find(row=>row.key&&same('Sprite_'+row.key,internal))??
   (byResource.length===1?byResource[0]:matches.length===1?matches[0]:null);
  if(!parent&&!stockItemById(id)&&sourceKey&&hasResource(sourceKey.toUpperCase())){
-  const exported=exportName(bytes,sections);
   const named=matches.filter(row=>same(row.templateId,directory+'/'+exported));
   if(named.length===1)parent=named[0];
   else if(toy&&exported&&same(exported,name)&&matches.every(row=>!legacyToyChildren.has(row.templateId)&&(stock.find(s=>s.templateId===row.templateId)?.flags??0)&2))
@@ -172,11 +479,15 @@ function identify(filename,bytes,stored=false){
  const replaces=id===parent.id||id===original.id;
  const child=toy&&legacyToyChildren.get(templateId);
  let childKey;
- if(legacy||child&&!replaces){
+ if(!toy&&sdkMatch&&!replaces){
+  check(count===1&&(flags&2)&&sourceKey&&same(internal,'Sprite_'+sourceKey)&&hasResource(sourceKey.toUpperCase()),
+   'identity','Missing or mismatched clothing definition.');
+ }else if(toy&&(legacy||sdkMatch||child&&!replaces)){
   const hasStrip=key=>petz4?rows.has('FLH:'+key.toUpperCase())&&rows.has('FLM:'+key.toUpperCase()):
    rows.has('SPR:'+key.toUpperCase())||rows.has('FLH:'+key.toUpperCase())&&rows.has('FLM:'+key.toUpperCase());
   const hasMain=sourceKey&&(hasStrip(sourceKey)||[...rows.keys()].some(k=>k.startsWith('LNZ:')));
-  check(count===(child?2:1)&&(flags&~128)===original.flags&&(flags&2)&&same(internal,'Sprite_'+sourceKey)&&
+  const flagsOk=sdkMatch?((flags&~129)===(original.flags&~129))&&(flags&2):(flags&~128)===original.flags&&(flags&2);
+  check(count===(child?2:1)&&flagsOk&&same(internal,'Sprite_'+sourceKey)&&
    hasMain&&hasStrip(sourceKey+'_AWAY'),'identity','Missing or mismatched toy filmstrips.');
   if(child){
    const second=String.fromCharCode(...slice(bytes,record).subarray(76,108)).split('\0',1)[0];
@@ -214,7 +525,9 @@ function identify(filename,bytes,stored=false){
  // A saved garment path has 64 bytes including the directory and NUL.
  check(toy||name.length<=38,'name','Use at most 34 characters for the clothing name.');
  const info={kind,folder:lower(directory),name,id:replaces?original.id:id,flags,container,path:'C:\\Petz\\Resource\\'+directory+'\\'+name,
-  templateId,originalId:original.id,key:original.key,petz4,source:parent.shared?'Petz 4 / 5':petz4?'Petz 4':'Petz 5',replaces:replaces?name:null};
+  templateId,originalId:original.id,key:original.key,petz4,
+  source:parent.sdkSource??(parent.shared?'Petz 4 / 5':petz4?'Petz 4':'Petz 5'),replaces:replaces?name:null};
+ if(extractedAdjectives)info.adjectives={...extractedAdjectives};
  // The phasers share a program. The two descriptor keys distinguish
  // who can fire them, even when File Manager renames the download.
  if(sha256===phaserProgram||sha256===sleepRayProgram){
@@ -579,6 +892,22 @@ export function clothingBitmap(bytes){
  return out;
 }
 
+function prepareTreatBannerText(bytes){
+ check(bytes.length>0&&bytes.length<=65536&&
+  !bytes.some(b=>(b<32||b>126)&&b!==9&&b!==10&&b!==13),'appearance','Invalid item banner text.');
+ const raw=new TextDecoder('latin1').decode(bytes);
+ const lines=raw.split(/\r\n|\r|\n/).filter(line=>line.length>0);
+ check(lines.length>=1&&lines.length<=256,'appearance','Invalid item banner line count.');
+ const out=[];
+ for(const line of lines){
+  const cols=line.split('\t');
+  check(cols.length>=2&&cols.length<=20&&cols.every(c=>c.length<250),'appearance','Invalid item banner row.');
+  if(/^\s+$/.test(cols[0]))cols[0]='0';
+  out.push(cols.join('\t'));
+ }
+ return new TextEncoder().encode(out.join('\r\n')+'\r\n');
+}
+
 // A renamed item can rename its inner resource identifiers too. Nothing
 // outside known visual rows crosses into the stock provider.
 function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallback){
@@ -609,6 +938,9 @@ function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallbac
  const childPairs=candidate.childKey?legacyToyChildSprites(info.templateId,candidate.childKey):null;
  const candidateLnzRows=stockLnzCount===1?[...candidate.rows.values()].filter(row=>row.type==='LNZ'):[];
  const resolve=(type,name)=>{
+  if(type==='TXT'&&info.templateId==='Toyz/Candy Hearts.toy'&&name.toUpperCase()==='BEVENT_TREA_H1'&&candidate.childKey){
+   return candidate.rows.get('TXT:BEVENT_'+candidate.childKey.toUpperCase())??candidate.rows.get('TXT:BEVENT_TREA_H1');
+  }
   if(childPairs){
    const upper=name.toUpperCase();
    for(const [stockChild,candidateChild] of childPairs){
@@ -631,8 +963,15 @@ function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallbac
   if(type==='LNZ'&&candidateLnzRows.length===1)return candidateLnzRows[0];
  };
  for(const {type,name,language,bytes:original} of originals){
-  if(!visuals.has(type)||type==='LNZ'&&info.kind!=='toy'||type==='CLZ'&&info.kind!=='clothes')continue;
+  const treatBanner=type==='TXT'&&info.templateId==='Toyz/Candy Hearts.toy'&&name.toUpperCase()==='BEVENT_TREA_H1';
+  if((!visuals.has(type)&&!treatBanner)||type==='LNZ'&&info.kind!=='toy'||type==='CLZ'&&info.kind!=='clothes')continue;
   const replacement=resolve(type,name);
+  if(treatBanner){
+   if(!replacement||pristine(replacement))continue;
+   const edited=prepareTreatBannerText(slice(bytes,replacement));
+   if(!equal(original,edited))result.push({type,name,language,bytes:edited});
+   continue;
+  }
   if(type==='SPR'&&!replacement){
    const header=resolve('FLH',name),pixels=resolve('FLM',name);
    if(!header&&!pixels)continue;

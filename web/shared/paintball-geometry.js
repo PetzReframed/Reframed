@@ -126,7 +126,7 @@ export function preparePaintballFrames(model, cameraAngle = 0, history = [], par
     if (!mark || !Number.isInteger(mark.ball) || mark.ball < 0 || mark.ball >= count) {
       throw new Error("Paintball parent must reference a ball in the prepared model.");
     }
-    nativePaintballGeometry({ ...mark, parentExtent: 0 });
+    nativePaintballGeometry({ ...mark, allowZeroDirection: !mark.cancelledDirection, parentExtent: 0 });
   }
   return model.frameRadii.map((radii, frame) => markings.map((mark, index) => {
     const ball = model.balls[mark.ball];
@@ -134,6 +134,7 @@ export function preparePaintballFrames(model, cameraAngle = 0, history = [], par
     return nativePaintballGeometry({
       parentExtent: nativeBallSize(radii[mark.ball], ball.fuzz).extent,
       sizePercent: mark.sizePercent, direction: mark.direction, project: mark.project, cancelledDirection: mark.cancelledDirection,
+      allowZeroDirection: !mark.cancelledDirection,
       rotation: model.frameRotations[frame][mark.ball],
       headRotation: head.has(mark.ball) ? model.headRotationFrames[frame] : null,
       actorYaw: model.motionFrames?.[frame].yaw ?? 0, cameraAngle,
